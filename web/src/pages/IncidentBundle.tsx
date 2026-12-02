@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { authHeaders } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { bundleFileName, verifySummary, bundleQuery, bundleSections, headline, rowCount, truncatedLists, type BundleDoc } from '../lib/incidentBundle';
+import ErrorNote from '../components/ui/ErrorNote';
+import { CopyValue } from '../components/ui/CopyButton';
 
 export default function IncidentBundle() {
   const [doc, setDoc] = useState<BundleDoc>();
@@ -158,7 +160,7 @@ export default function IncidentBundle() {
             </label>
           ))}
         </div>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} />
         {verifyMsg && <p className="empty-state">{verifyMsg}</p>}
       </section>
 
@@ -228,7 +230,7 @@ export default function IncidentBundle() {
                 </li>
               ))}
             </ul>
-            <p className="empty-state">Integrity head {doc.integrity?.head}. A hash chain shows tampering; it is not a signature.</p>
+            <p className="empty-state">Integrity head <CopyValue value={doc.integrity?.head} label="integrity head" />. A hash chain shows tampering; it is not a signature.</p>
           </section>
 
           <section className="card span3">

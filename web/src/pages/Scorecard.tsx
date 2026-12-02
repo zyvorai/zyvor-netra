@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone, scoreTone } from '../components/kit/tone';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Card = {
   score?: number;
@@ -42,7 +43,7 @@ export default function Scorecard() {
         <p className="eyebrow">SCORECARD</p>
         <h2 className="card-title">What moved the score · {card?.band || 'unknown'} band</h2>
         <p>Observe-only rollup of health, coverage, and blocked events.</p>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} onRetry={() => void load()} />
         {card && (
           <div className="list">
             {!(card.notes || []).length && <p className="empty-state">No notes — every input is within its normal range.</p>}

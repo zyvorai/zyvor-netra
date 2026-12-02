@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api';
+import ErrorNote from './ui/ErrorNote';
 
 type Hit = { type: string; value: string; kind: string; node: string; namespace?: string; pod?: string; subject: string; packets: number; blocked: number };
 type Issue = { line: number; message: string };
@@ -41,7 +42,7 @@ export default function WatchlistMatch() {
           {busy ? 'Checking…' : 'Check'}
         </button>
       </p>
-      {err && <p className="warning">{err}</p>}
+      <ErrorNote error={err} />
       {resp && (
         <div className="list">
           <div className="agent wide">

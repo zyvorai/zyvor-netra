@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Finding = {
   severity?: string;
@@ -152,7 +153,7 @@ export default function Netlink() {
 
       {err && (
         <section className="card span3">
-          <p className="warning">{err}</p>
+          <ErrorNote error={err} onRetry={() => void load()} />
         </section>
       )}
 

@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { navigate, useRoute } from '../hooks/useInvestigation';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type HistoryRec = {
   observedAt?: string;
@@ -189,7 +190,7 @@ export default function FlowObservePage() {
             Hubble stream
           </button>
         </div>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} />
       </section>
 
       <section className="card span3">

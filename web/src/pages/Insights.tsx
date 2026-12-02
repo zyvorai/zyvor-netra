@@ -5,6 +5,9 @@ import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
 import Reveal from '../components/Reveal';
 import BaselineAge from '../components/BaselineAge';
+import ErrorNote from '../components/ui/ErrorNote';
+import { confirmAction } from '../lib/confirm';
+import { useMessage } from '../hooks/useMessage';
 
 type Summary = {
   dependencyEdges: number; externalEdges: number; baselineEntries: number; driftFindings: number; recommendations: number;
@@ -36,7 +39,7 @@ export default function Insights() {
   const [baseline, setBaseline] = useState<any>(null);
   const [rateBaseline, setRateBaseline] = useState<any>(null);
   const [window, setWindow] = useState('5m');
-  const [msg, setMsg] = useState('');
+  const { msg, setMsg, isError: msgIsError, fail: failMsg } = useMessage();
   const [reviews, setReviews] = useState<Record<string, any>>({});
   const [reviewErr, setReviewErr] = useState<Record<string, string>>({});
   const [blastRoot, setBlastRoot] = useState('');
@@ -64,7 +67,7 @@ export default function Insights() {
       setSummary(s); setGraph(g); setDrift(d); setRateDrift(rd); setExposure(ex.items || []);
       setRecommendations(r.items || []); setCiliumEnabled(Boolean(r.ciliumEnabled)); setRateBaseline(rb); setBaseline(b);
       setRemediations(rem.items || []); setRates(rt); setMsg('');
-    } catch (e) { setMsg(String(e)); }
+    } catch (e) { failMsg(e); }
   }
   useEffect(() => { void refresh(); }, [window]);
   useEffect(() => {
@@ -76,10 +79,10 @@ export default function Insights() {
   const nodeByID = useMemo(() => new Map((graph?.nodes || []).map((n) => [n.id, n])), [graph]);
   const label = (id: string) => { const n = nodeByID.get(id); if (!n) return id; if (n.kind === 'external') return n.ip || n.name; return `${n.namespace || ''}/${n.name}`.replace(/^\//, ''); };
 
-  async function captureBehavior() { try { const x = await api<any>('/api/v1/insights/baseline', { method: 'POST' }); setMsg(`Behavior baseline captured with ${x.baseline?.entries?.length || 0} entries.`); await refresh(); } catch (e) { setMsg(String(e)); } }
-  async function clearBehavior() { if (!confirm('Clear the known-good behavior baseline?')) return; try { await api('/api/v1/insights/baseline', { method: 'DELETE', headers: { 'X-Netra-Confirm-Baseline-Clear': 'clear' } }); await refresh(); } catch (e) { setMsg(String(e)); } }
-  async function captureRate() { try { const x = await api<any>(`/api/v1/insights/rate-baseline?window=${encodeURIComponent(window)}`, { method: 'POST' }); setMsg(`Rate baseline captured with ${x.baseline?.entries?.length || 0} entries.`); await refresh(); } catch (e) { setMsg(String(e)); } }
-  async function clearRate() { if (!confirm('Clear the traffic-rate baseline?')) return; try { await api('/api/v1/insights/rate-baseline', { method: 'DELETE', headers: { 'X-Netra-Confirm-Rate-Baseline-Clear': 'clear' } }); await refresh(); } catch (e) { setMsg(String(e)); } }
+  async function captureBehavior() { try { const x = await api<any>('/api/v1/insights/baseline', { method: 'POST' }); await refresh(); setMsg(`Behavior baseline captured with ${x.baseline?.entries?.length || 0} entries.`); } catch (e) { failMsg(e); } }
+  async function clearBehavior() { if (!(await confirmAction({ title: 'Clear the known-good behavior baseline?', body: 'Drift detection has nothing to compare against until a new baseline is captured. This cannot be undone.', typed: 'clear baseline', confirmLabel: 'Clear baseline', danger: true }))) return; try { await api('/api/v1/insights/baseline', { method: 'DELETE', headers: { 'X-Netra-Confirm-Baseline-Clear': 'clear' } }); await refresh(); setMsg('Behavior baseline cleared. Capture a new one to resume drift detection.'); } catch (e) { failMsg(e); } }
+  async function captureRate() { try { const x = await api<any>(`/api/v1/insights/rate-baseline?window=${encodeURIComponent(window)}`, { method: 'POST' }); await refresh(); setMsg(`Rate baseline captured with ${x.baseline?.entries?.length || 0} entries.`); } catch (e) { failMsg(e); } }
+  async function clearRate() { if (!(await confirmAction({ title: 'Clear the traffic-rate baseline?', body: 'Rate drift has nothing to compare against until a new baseline is captured. This cannot be undone.', typed: 'clear baseline', confirmLabel: 'Clear baseline', danger: true }))) return; try { await api('/api/v1/insights/rate-baseline', { method: 'DELETE', headers: { 'X-Netra-Confirm-Rate-Baseline-Clear': 'clear' } }); await refresh(); setMsg('Traffic-rate baseline cleared. Capture a new one to resume rate drift.'); } catch (e) { failMsg(e); } }
 
   async function reviewRecommendation(id: string) {
     try {
@@ -107,7 +110,7 @@ export default function Insights() {
       headline={summary ? (driftN + rateN ? `${driftN + rateN} behavior change${driftN + rateN === 1 ? '' : 's'} to review.` : expN ? `${expN} workload${expN === 1 ? '' : 's'} highly exposed.` : 'Behavior matches the learned baseline.') : undefined}
       tone={summary && (driftN + rateN || expN) ? 'warn' : undefined}
       tick={summary}
-      error={msg && /error/i.test(msg) ? msg : undefined}
+      error={msg && msgIsError ? msg : undefined}
       figures={[
         { label: 'dependency edges', value: summary ? (summary.dependencyEdges ?? 0) : undefined },
         { label: 'behavior drift', value: summary ? driftN : undefined, tone: summary ? countTone(driftN) : undefined },
@@ -120,7 +123,7 @@ export default function Insights() {
       <p className="eyebrow">CONTROLS</p>
       <h2 className="card-title">Rate window and baselines</h2>
       <div className="toolbar"><label>Rate window <select value={window} onChange={e => setWindow(e.target.value)}><option>1m</option><option>5m</option><option>15m</option><option>30m</option><option>1h</option></select></label><button className="btn-refresh" onClick={refresh}>Refresh</button></div>
-      {msg && <p className="warning">{msg}</p>}
+      {msg && (msgIsError ? <ErrorNote error={msg} /> : <p className="status-ok" role="status">{msg}</p>)}
       {summary?.rateWarming && <p className="warning">Rate engine is warming up. At least two fresh agent reports are required before rate drift is evaluated.</p>}
     </section>
 

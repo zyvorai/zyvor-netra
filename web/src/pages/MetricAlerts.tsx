@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { navigate } from '../hooks/useInvestigation';
 import { formatValue } from '../lib/metrics';
+import ErrorNote from '../components/ui/ErrorNote';
+import Time from '../components/ui/Time';
 
 type Alert = {
   id: string;
@@ -109,7 +111,7 @@ export default function MetricAlerts() {
     <div className="grid">
       {err && (
         <section className="card span3">
-          <p className="warning">{err}</p>
+          <ErrorNote error={err} />
         </section>
       )}
       {note && <p className="kit-caption span3">{note}</p>}
@@ -232,7 +234,7 @@ export default function MetricAlerts() {
                     <td>{e.sink}</td>
                     <td className="num">{e.pointsSent ?? 0}</td>
                     <td className="num">{e.failures ?? 0}</td>
-                    <td>{e.lastSend ? new Date(e.lastSend).toLocaleString() : '—'}</td>
+                    <td><Time value={e.lastSend} /></td>
                     <td>{e.lastError || '—'}</td>
                   </tr>
                 ))}
@@ -263,7 +265,7 @@ export default function MetricAlerts() {
                     <td>{s.rule || '*'}</td>
                     <td>{s.node || '*'}</td>
                     <td>{s.chart || '*'}</td>
-                    <td>{new Date(s.until).toLocaleString()}</td>
+                    <td><Time value={s.until} /></td>
                     <td>{s.createdBy}</td>
                     <td>{s.comment}</td>
                     <td>

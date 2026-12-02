@@ -7,6 +7,7 @@ import MetricChart from '../components/MetricChart';
 import { navigate, useRoute } from '../hooks/useInvestigation';
 import { useMetricStream } from '../hooks/useMetricStream';
 import { formatValue, streamId, windows, type MetricResult } from '../lib/metrics';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Ranked = { node: string; context: string; chart: string; dimension: string; units?: string; anomalyRate: number; score: number };
 type NodeRate = { node: string; anomalyRate: number; dimensions: number; anomalousDimensions: number; timeline?: { t: number; rate: number | null }[] };
@@ -79,7 +80,7 @@ export default function MetricAnomalies() {
     <div className="grid">
       {err && (
         <section className="card span3">
-          <p className="warning">{err}</p>
+          <ErrorNote error={err} />
         </section>
       )}
       <div className="span3 metrics-toolbar">

@@ -3,6 +3,9 @@ import { api, authHeaders } from '../api';
 import Reveal from '../components/Reveal';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
+import { confirmAction } from '../lib/confirm';
+import { useMessage } from '../hooks/useMessage';
+import Time from '../components/ui/Time';
 
 
 const sample = JSON.stringify(
@@ -77,7 +80,7 @@ export default function Policies() {
   const [ns, setNs] = useState('default');
   const [list, setList] = useState<any>(undefined);
   const [text, setText] = useState(sample);
-  const [msg, setMsg] = useState('');
+  const { msg, setMsg, isError: msgIsError, fail: failMsg } = useMessage();
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [simulation, setSimulation] = useState<SimulationResponse | null>(null);
   const [gitopsStatus, setGitopsStatus] = useState<GitOpsStatus | null>(null);
@@ -89,7 +92,7 @@ export default function Policies() {
   const refresh = () =>
     api(`/api/v1/policies?namespace=${encodeURIComponent(ns)}`)
       .then(setList)
-      .catch((e) => setMsg(String(e)));
+      .catch((e) => failMsg(e));
 
   useEffect(() => {
     void refresh();
@@ -115,7 +118,7 @@ export default function Policies() {
       await refreshGitOps();
       await refresh();
     } catch (e) {
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
@@ -125,7 +128,7 @@ export default function Policies() {
       setHistory(x.items || []);
       setHistoryTarget({ namespace, name });
     } catch (e) {
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
@@ -151,7 +154,7 @@ export default function Policies() {
       setPlan(null);
       setMsg('Guided policy generated. Run Preflight before apply.');
     } catch (e) {
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
@@ -166,7 +169,7 @@ export default function Policies() {
       setMsg(x.dryRun.passed ? 'Preflight passed. The apply receipt is valid for five minutes and only for these exact policy bytes.' : 'Preflight found a Kubernetes dry-run failure.');
     } catch (e) {
       setPlan(null);
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
@@ -181,12 +184,19 @@ export default function Policies() {
       setMsg('Simulated against observed traffic — additive evidence, not a substitute for Preflight.');
     } catch (e) {
       setSimulation(null);
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
   async function removePolicy(namespace: string, name: string) {
-    if (!confirm(`Delete CiliumNetworkPolicy ${namespace}/${name}? A rollback checkpoint will be retained by this controller.`)) return;
+    const ok = await confirmAction({
+      title: `Delete CiliumNetworkPolicy ${namespace}/${name}?`,
+      body: 'The policy stops applying to its workloads immediately, which can open or close traffic. A rollback checkpoint is kept by this controller, so it can be restored from the revision history.',
+      typed: `${namespace}/${name}`,
+      confirmLabel: 'Delete policy',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api(`/api/v1/policies/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`, { method: 'DELETE' });
       setMsg(`Deleted ${namespace}/${name}; rollback checkpoint recorded.`);
@@ -194,7 +204,7 @@ export default function Policies() {
       await refresh();
       await loadHistory(namespace, name);
     } catch (e) {
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
@@ -206,7 +216,7 @@ export default function Policies() {
           return;
         }
         const risk = plan.plan.risk.toLowerCase();
-        if ((risk === 'high' || risk === 'critical') && !confirm(`Preflight risk is ${risk.toUpperCase()}. Apply this Cilium policy anyway?`)) return;
+        if ((risk === 'high' || risk === 'critical') && !(await confirmAction({ title: `Apply a ${risk.toUpperCase()}-risk policy?`, body: 'Preflight rated this change high risk. Review the findings above first.', confirmLabel: 'Apply anyway', danger: true }))) return;
       }
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (!dry && plan?.receipt?.token) {
@@ -229,7 +239,7 @@ export default function Policies() {
         if (parsed?.metadata?.name) await loadHistory(parsed.metadata.namespace || 'default', parsed.metadata.name);
       }
     } catch (e) {
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
@@ -246,7 +256,7 @@ export default function Policies() {
       URL.revokeObjectURL(href);
       setMsg('Policy history archive exported.');
     } catch (e) {
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
@@ -263,7 +273,7 @@ export default function Policies() {
       setMsg(`Imported ${result.imported || 0} revision(s).`);
       if (historyTarget) await loadHistory(historyTarget.namespace, historyTarget.name);
     } catch (e) {
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
@@ -278,7 +288,7 @@ export default function Policies() {
       }
       const risk = String(preview.plan?.risk || 'low').toLowerCase();
       const detail = (preview.plan?.changes || []).join('\n• ');
-      if (!confirm(`Rollback ${namespace}/${name} to revision #${revision.id}?\nRisk: ${risk.toUpperCase()}${detail ? `\n• ${detail}` : ''}`)) return;
+      if (!(await confirmAction({ title: `Roll back ${namespace}/${name} to revision #${revision.id}?`, body: `Risk: ${risk.toUpperCase()}${detail ? `\n• ${detail}` : ''}`, confirmLabel: 'Roll back', danger: risk === 'high' || risk === 'critical' }))) return;
       const q = risk === 'high' || risk === 'critical' ? `?confirmRisk=${encodeURIComponent(risk)}` : '';
       const restored = await api<any>(`/api/v1/policies/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/rollback/${revision.id}${q}`, { method: 'POST' });
       setText(JSON.stringify(restored, null, 2));
@@ -287,7 +297,7 @@ export default function Policies() {
       await refresh();
       await loadHistory(namespace, name);
     } catch (e) {
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
@@ -321,7 +331,7 @@ export default function Policies() {
           <button className="btn-secondary" onClick={() => apply(true)}>Server dry-run</button>
           <button className="primary" onClick={() => apply(false)}>Apply CRD</button>
         </div>
-        {msg && <p className={/^error/i.test(msg) ? 'warning' : undefined}>{msg}</p>}
+        {msg && <p className={msgIsError ? 'warning' : undefined}>{msg}</p>}
       </section>
 
       <section className="card span2">
@@ -447,7 +457,7 @@ export default function Policies() {
         <div className="revisionlist">
           {history.map((r) => (
             <div className="revisionrow" key={r.id}>
-              <span>#{r.id}</span><b>{r.action}</b><span>{new Date(r.at).toLocaleString()}</span><span>{r.actor}</span>
+              <span>#{r.id}</span><b>{r.action}</b><span><Time value={r.at} /></span><span>{r.actor}</span>
               <button className="btn-secondary" onClick={() => { setText(JSON.stringify(r.manifest, null, 2)); setPlan(null); }}>Load</button>
               <button className="btn-warn" onClick={() => rollback(r)}>Rollback</button>
             </div>

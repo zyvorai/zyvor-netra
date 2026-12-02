@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { navigate } from '../hooks/useInvestigation';
+import ErrorNote from './ui/ErrorNote';
 
 type History = {
   records?: Array<{
@@ -88,7 +89,7 @@ export default function FlowObserve() {
         </button>
         .
       </p>
-      {error && <p className="warning">{error}</p>}
+      <ErrorNote error={error} />
       <div className="list">
         {(history?.records || []).length === 0 && <p className="empty-state">No flow history yet. The first sample of each flow is a baseline and is not shown.</p>}
         {(history?.records || []).map((rec, i) => (

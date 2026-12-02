@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { TableWrap } from '../components/Toolbar';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type FeatureStatus = {
   id: string;
@@ -89,7 +90,7 @@ export default function Features() {
           Toggle observe-only detectors, optional integrations, and agent coverage. This does not flip enforce mode or
           apply deny rules. Durable desired state: <code>netractl features enable NAME --yes</code> (Helm).
         </p>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} />
         {msg && <p className="warning">{msg}</p>}
       </section>
 

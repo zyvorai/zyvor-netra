@@ -4,6 +4,7 @@ import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
 import { classifyMissingMaps } from '../lib/missingMaps';
 import { navigate } from '../hooks/useInvestigation';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type FleetNode = {
   node?: string; stale?: boolean; mode?: string; ageSeconds?: number; hooks?: number; programs?: number; attached?: number; workloads?: number; destinations?: number; events?: number;
@@ -58,7 +59,7 @@ export default function Fleet() {
         <p className="eyebrow">FLEET</p>
         <h2 className="card-title">{inv?.agentCount ?? 0} agents · {inv?.staleAgents ?? 0} stale</h2>
         <p>Compact per-node agent inventory. Observe-only.</p>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} onRetry={() => void load()} />
         <div className="list">
           {(inv?.nodes || []).length === 0 && <p className="empty-state">No agents reporting yet.</p>}
           {(inv?.nodes || []).map((n, i) => (

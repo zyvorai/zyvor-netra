@@ -5,6 +5,7 @@ import { api } from '../api';
 import { navigate } from '../hooks/useInvestigation';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Finding = {
   kind?: string;
@@ -137,7 +138,7 @@ export default function Detect() {
 
       {err && (
         <section className="card span3">
-          <p className="warning">{err}</p>
+          <ErrorNote error={err} onRetry={() => void load()} />
         </section>
       )}
 

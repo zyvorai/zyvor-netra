@@ -6,6 +6,7 @@ import PagePulse from '../components/kit/PagePulse';
 import RankedList from '../components/kit/RankedList';
 import { countTone } from '../components/kit/tone';
 import { endpointName, tuple, verdictClass } from '../lib/flow';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Filter = {
   direction: string;
@@ -165,7 +166,7 @@ export default function Flows() {
       <section className="card">
         <p className="eyebrow">FLOW SUMMARY</p>
         <h2 className="card-title">Why flows dropped</h2>
-        {summaryError && <p className="warning">{summaryError}</p>}
+        <ErrorNote error={summaryError} />
         <RankedList
           limit={4}
           mono={false}
@@ -228,7 +229,7 @@ export default function Flows() {
       <section className="card span3">
         <p className="eyebrow">DROP EXPLAIN</p>
         <h2 className="card-title">Recent drop findings</h2>
-        {dropError && <p className="warning">{dropError}</p>}
+        <ErrorNote error={dropError} />
         {drops.length === 0 && (
           <p className="empty-state">Use "Explain recent drops" to fetch recent denied flows for the current namespace/pod scope.</p>
         )}

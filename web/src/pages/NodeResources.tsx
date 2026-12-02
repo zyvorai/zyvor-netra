@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { useSeries } from '../components/kit/useSeries';
+import ErrorNote from '../components/ui/ErrorNote';
 
 const gb = (b: number | undefined) => ((b || 0) / (1024 ** 3)).toFixed(1);
 const pct = (n: number | undefined) => `${(n || 0).toFixed(0)}%`;
@@ -23,7 +24,7 @@ export default function NodeResources() {
   const memSeries = useSeries(data ? memPct : undefined, data);
 
   return <div className="grid">
-    {err && <section className="card span3"><p className="warning">{err}</p></section>}
+    {err && <section className="card span3"><ErrorNote error={err} onRetry={() => void load()} /></section>}
 
     <PagePulse
       headline={data ? `${pct(s.avgCpuPercent)} average CPU across ${s.nodes || 0} node${s.nodes === 1 ? '' : 's'}.` : undefined}

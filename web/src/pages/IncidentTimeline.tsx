@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { navigate } from '../hooks/useInvestigation';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Entry = {
   kind?: string;
@@ -92,7 +93,7 @@ export default function IncidentTimeline() {
             Export JSON
           </button>
         </div>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} />
         {data?.narrative && <p>{data.narrative}</p>}
         {data?.note && <p className="empty-state">{data.note}</p>}
       </section>

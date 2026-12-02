@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { navigate } from '../hooks/useInvestigation';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Item = {
   name?: string;
@@ -82,7 +83,7 @@ export default function SLO() {
             Ask Netra
           </button>
         </div>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} />
         {!err && data?.enabled === false && <p className="empty-state">Enable workload SLOs in operator config to populate this board.</p>}
         <div className="list">
           {items.map((it, i) => (

@@ -6,6 +6,7 @@ import { api } from '../api';
 import ExplainFinding from '../components/ExplainFinding';
 import { navigate, useRoute } from '../hooks/useInvestigation';
 import { routeHash } from '../lib/investigation';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Event = {
   ts?: string;
@@ -171,7 +172,7 @@ export default function InvestigateConnection() {
             Ask Netra
           </button>
         </form>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} />
         <div className="chips" style={{ marginTop: '0.75rem' }}>
           {['Why did this connection fail?', 'Any DNS failure before the drop?', 'Is netlink churn involved?'].map((q) => (
             <button key={q} type="button" className="btn-secondary" onClick={() => navigate('ai', { query: q })}>

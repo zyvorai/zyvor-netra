@@ -8,6 +8,7 @@ import { countTone } from '../components/kit/tone';
 import DenyCensus from '../components/DenyCensus';
 import LeaseClock from '../components/LeaseClock';
 import WatchlistMatch from '../components/WatchlistMatch';
+import Time from '../components/ui/Time';
 
 type UnifiedRule = { id?: string; type: string; value: string; detail: string; extra: string; created?: string; raw?: any; del?: () => void };
 
@@ -414,7 +415,7 @@ export default function EBPF() {
                 {history.length === 0 && <p className="empty-state">No edit history for this rule.</p>}
                 {history.map((h: any) => (
                   <div key={h.id} className="agent wide">
-                    <b>{new Date(h.at).toLocaleString()}</b><span>{h.actor}</span>
+                    <b><Time value={h.at} /></b><span>{h.actor}</span>
                     <small><code>{JSON.stringify(h.before)}</code> → <code>{JSON.stringify(h.after)}</code></small>
                     <button className="btn-warn" onClick={() => rollback(r.id!, h.id)}>undo this edit</button>
                   </div>

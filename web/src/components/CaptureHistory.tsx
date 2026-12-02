@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, authHeaders } from '../api';
+import ErrorNote from './ui/ErrorNote';
 
 type HistoryEntry = {
   node: string;
@@ -159,7 +160,7 @@ export default function CaptureHistory({ onRepeat }: { onRepeat: (e: HistoryEntr
             Artifact <code>{ctxId}</code>
           </h3>
           <p>Comm-only process tops beside the PCAP — no argv, environ or Secret contents.</p>
-          {ctxErr && <p className="warning">{ctxErr}</p>}
+          <ErrorNote error={ctxErr} onRetry={() => void load()} />
           {!ctx && !ctxErr && <p className="empty-state">Loading context…</p>}
           {ctx && (
             <pre tabIndex={0} className="code" style={{ maxHeight: '20rem', overflow: 'auto' }}>

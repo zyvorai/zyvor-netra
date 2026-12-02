@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { formatTime, formatValue } from '../lib/metrics';
+import ErrorNote from './ui/ErrorNote';
 
 export type EvidenceTarget = { context: string; node?: string; labels?: Record<string, string>; after: number; before: number };
 
@@ -60,7 +61,7 @@ export default function MetricEvidence({ target, onClose }: { target: EvidenceTa
           ×
         </button>
       </div>
-      {err && <p className="warning">{err}</p>}
+      <ErrorNote error={err} />
       {!ev && !err && <p className="muted">Loading…</p>}
       {ev && (
         <>

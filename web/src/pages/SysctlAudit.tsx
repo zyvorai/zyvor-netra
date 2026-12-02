@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
+import ErrorNote from '../components/ui/ErrorNote';
 
 const CATEGORY_LABELS: Record<string, string> = {
   security: 'Security',
@@ -37,7 +38,7 @@ export default function SysctlAudit() {
     <div className="grid">
       {err && (
         <section className="card span3">
-          <p className="warning">{err}</p>
+          <ErrorNote error={err} />
         </section>
       )}
       <PagePulse

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { auditActionClass } from './audit';
+import { auditActionClass, filterAudit } from './audit';
 
 describe('auditActionClass', () => {
   it('classifies delete and deny actions as destructive', () => {
@@ -24,5 +24,21 @@ describe('auditActionClass', () => {
     expect(auditActionClass('insights.baseline.capture')).toBe('');
     expect(auditActionClass(undefined)).toBe('');
     expect(auditActionClass('')).toBe('');
+  });
+});
+
+describe('filterAudit', () => {
+  const rows = [
+    { actor: 'admin', action: 'ebpf.deny.add', target: '203.0.113.5/32' },
+    { actor: 'ci', action: 'policy.apply', target: 'prod/web' },
+    { actor: 'admin', action: 'capture.start', target: 'node-a' },
+  ];
+  it('returns everything for an empty query', () => {
+    expect(filterAudit(rows, '  ')).toHaveLength(3);
+  });
+  it('needs every word to match somewhere in actor, action or target', () => {
+    expect(filterAudit(rows, 'admin deny')).toEqual([rows[0]]);
+    expect(filterAudit(rows, 'PROD')).toEqual([rows[1]]);
+    expect(filterAudit(rows, 'admin nothing')).toEqual([]);
   });
 });
