@@ -14,7 +14,7 @@ Standalone mode requires Linux with cgroup v2, bpffs at `/sys/fs/bpf`, and kerne
 
 Before deploying the privileged node agent, run `netra-doctor` (see `docs/host-readiness.md`) to verify cgroup v2, bpffs, BTF, tracefs and related host gates. Use `--require-tcx` / `--require-drop-reasons` when those optional features are mandatory.
 
-Build requirements are Go 1.27, Node 22 and Clang/LLVM with a BPF target.
+Build requirements are Go 1.27 (toolchain 1.27.4 in CI), Node 24 (the version CI uses) and Clang/LLVM with a BPF target.
 
 ## Build
 
