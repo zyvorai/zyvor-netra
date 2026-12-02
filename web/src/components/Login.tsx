@@ -26,9 +26,12 @@ async function probeBearer(bearer: string): Promise<'ok' | 'unauthorized' | 'unr
 export default function Login({
   onLogin,
   initialError = '',
+  returnTo,
 }: {
   onLogin: () => void;
   initialError?: string;
+  /** Label of the page the person was on; shown so they know sign-in does not lose their place. */
+  returnTo?: string;
 }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -44,6 +47,14 @@ export default function Login({
     e.preventDefault();
     const user = username.trim();
     const candidates = bearerCandidates(user, password);
+    if (!user) {
+      setError('Enter the username (admin).');
+      return;
+    }
+    if (password === '') {
+      setError('Enter the password: the controller’s API key.');
+      return;
+    }
     if (!candidates.length) {
       setError(WRONG);
       return;
@@ -91,6 +102,7 @@ export default function Login({
       </div>
       <form className="card login-card" onSubmit={submit} noValidate>
         <h1>Sign in.</h1>
+        {returnTo && !error ? <p className="login-hint">After signing in you will return to {returnTo}.</p> : null}
         <label className="tokenbox">
           Username
           <input
@@ -119,6 +131,9 @@ export default function Login({
             aria-invalid={Boolean(error)}
           />
         </label>
+        <p className="login-hint">
+          The username is <code>admin</code>. The password is the controller’s API key (<code>NETRA_API_KEY</code>).
+        </p>
         {error ? (
           <p className="login-error" role="alert" aria-live="assertive">
             {error}

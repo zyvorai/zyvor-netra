@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Nav, { Page } from './components/Nav';
 import Overview from './pages/Overview';
 import Connections from './pages/Connections';
@@ -57,6 +57,12 @@ import PageHero from './components/PageHero';
 import Login from './components/Login';
 import { sessionAlive } from './api';
 import { logout } from './auth';
+import ToastHost from './components/ui/ToastHost';
+import ConfirmHost from './components/ui/ConfirmHost';
+import ErrorBoundary from './components/ui/ErrorBoundary';
+import CommandPalette from './components/ui/CommandPalette';
+import NoAgentsBanner from './components/ui/NoAgentsBanner';
+import { isSearchShortcut, pageLabel } from './lib/palette';
 
 const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: string }>> = {
   connections: {
@@ -337,7 +343,7 @@ export default function App() {
 
   useEffect(() => {
     const onExpired = () => {
-      setAuthError('Wrong username or password — the controller rejected the API token.');
+      setAuthError('Your session expired, or the controller no longer accepts it. Sign in again; you will come back to this page.');
       setLoggedIn(false);
     };
     window.addEventListener('netra-auth-expired', onExpired);
@@ -363,10 +369,48 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  if (loggedIn === null) return null;
+  const mainRef = useRef<HTMLElement>(null);
+  const firstPage = useRef(true);
+
+  // The tab title names the page (history, bookmarks and screen readers read it), and after a
+  // menu navigation focus moves to the page so keyboard users do not have to tab back through
+  // the whole menu. Not on first load: that would steal focus from the address bar flow.
+  useEffect(() => {
+    const label = pageLabel(page);
+    document.title = page === 'overview' ? 'Netra' : /netra/i.test(label) ? label : `${label} · Netra`;
+    if (firstPage.current) {
+      firstPage.current = false;
+      return;
+    }
+    mainRef.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [page]);
+
+  // "/" jumps to the page's search or filter box, like most consoles.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isSearchShortcut(e, e.target as HTMLElement | null)) return;
+      const box = document.querySelector<HTMLInputElement>('main input[type="search"], main input.input-field, main input[placeholder*="ilter" i]');
+      if (!box) return;
+      e.preventDefault();
+      box.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  if (loggedIn === null) {
+    return (
+      <div className="splash" role="status">
+        <img src="/zyvor-logomark.svg" alt="" aria-hidden width="32" height="32" />
+        <p>Checking your session…</p>
+      </div>
+    );
+  }
   if (!loggedIn) {
     return (
       <Login
+        returnTo={page === 'overview' ? undefined : pageLabel(page)}
         initialError={authError}
         onLogin={() => {
           setAuthError('');
@@ -436,6 +480,12 @@ export default function App() {
 
   return (
     <>
+      <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); mainRef.current?.focus(); }}>
+        Skip to content
+      </a>
+      <ToastHost />
+      <ConfirmHost />
+      <CommandPalette onGo={goPage} />
       <Nav
         page={page}
         setPage={goPage}
@@ -444,15 +494,16 @@ export default function App() {
           setLoggedIn(false);
         }}
       />
-      <main>
+      <main id="main" ref={mainRef} tabIndex={-1}>
         {/* Keyed on `page` so the hero and body remount (rather than just
             re-render in place) on every navigation, re-triggering their
             fadeRise entrance animations — otherwise PageHero, being
             the same component type at the same tree position across page
             switches, would just update props with no visible transition. */}
         <div key={page}>
+          <NoAgentsBanner page={page} onGo={goPage} />
           {hero && <PageHero eyebrow={hero.eyebrow} title={hero.title} lede={hero.lede} />}
-          {body}
+          <ErrorBoundary pageLabel={pageLabel(page)}>{body}</ErrorBoundary>
         </div>
       </main>
     </>

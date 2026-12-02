@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import DigestChip from './DigestChip';
 import ThemeMenu from './ThemeMenu';
+import { OPEN_PALETTE_EVENT } from './ui/CommandPalette';
 
 import { navGroups, type Page } from '../lib/navGroups';
 
@@ -136,6 +137,18 @@ export default function Nav({
         </div>
         <div className="nav-actions">
           <DigestChip onOpen={() => setPage('ai')} />
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+            aria-label="Go to page (Ctrl+K)"
+            title="Go to page (Ctrl+K or ⌘K)"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+            </svg>
+          </button>
           <button type="button" className="theme-toggle" onClick={onLogout} aria-label="Log out" title="Log out">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
               <path d="M15 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8" strokeLinecap="round" strokeLinejoin="round" />
