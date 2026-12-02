@@ -118,7 +118,7 @@ export default function EbpfMaps() {
                 <th>BPF map</th>
                 <th className="num">Count</th>
                 <th className="num">Limit</th>
-                <th />
+                <th><span className="visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>

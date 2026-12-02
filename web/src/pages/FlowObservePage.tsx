@@ -207,7 +207,7 @@ export default function FlowObservePage() {
                 <th>Process</th>
                 <th className="num">Packets</th>
                 <th className="num">Blocked</th>
-                <th />
+                <th><span className="visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>
