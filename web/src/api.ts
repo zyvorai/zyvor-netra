@@ -62,14 +62,78 @@ export function errorMessage(body: string): string {
   return text;
 }
 
+/**
+ * A failed API call. `message` is written for the person looking at the page (never the raw JSON
+ * envelope, never an "Error: " prefix), `detail` keeps what the controller said, and `toString()`
+ * returns the message so the many `setErr(String(e))` call sites show it as is.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly detail: string;
+  constructor(status: number, detail: string) {
+    super(friendlyError(status, detail));
+    this.name = 'ApiError';
+    this.status = status;
+    this.detail = detail;
+  }
+  override toString(): string {
+    return this.message;
+  }
+}
+
+/** Go's connection errors name a host, a port and a resolver; none of that helps the person reading a page. */
+const NO_CLUSTER = /kubernetes\.default\.svc|kubeconfig|in-cluster|no such host|connection refused|dial tcp|i\/o timeout|KUBERNETES_SERVICE/i;
+const NO_HUBBLE = /rpc error|name resolver|hubble|produced zero addresses/i;
+
+/** What a status means to an operator, with what the controller said appended when it adds something. */
+export function friendlyError(status: number, detail: string): string {
+  const said = detail.trim().replace(/^Error:\s*/i, '');
+  const tail = said ? ` (${said})` : '';
+  const gateway = status === 502 || status === 503 || status === 504;
+  if (gateway && NO_HUBBLE.test(said)) {
+    return 'Hubble Relay is not reachable from the controller. Flow observe and the other pages that use agent reports work without it.';
+  }
+  if (gateway && NO_CLUSTER.test(said)) {
+    return 'The controller cannot reach a Kubernetes cluster, which this page reads pods and workloads from. Run the controller in a cluster or give it a kubeconfig; pages built from agent reports still work.';
+  }
+  switch (status) {
+    case 0:
+      return 'Cannot reach the controller. Check the network connection; live pages retry on their own.';
+    case 401:
+      return 'Your session has expired. Sign in again to continue.';
+    case 403:
+      return `You do not have permission to do this${tail}.`;
+    case 404:
+      return said ? `Not found: ${said}` : 'The controller does not have this resource, or this build does not support it.';
+    case 409:
+      return said || 'This conflicts with the current state. Refresh and try again.';
+    case 429:
+      return 'Too many requests. Wait a few seconds and try again.';
+    case 502:
+    case 503:
+    case 504:
+      return said
+        ? `${said}. The controller could not get an answer from the backend behind this page.`
+        : 'The controller could not get an answer from the backend behind this page.';
+    default:
+      return said || `The controller answered ${status}.`;
+  }
+}
+
 export async function api<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
-  const r = await fetch(path, { ...init, headers: headers((init.headers as Record<string, string>) || {}) });
+  let r: Response;
+  try {
+    r = await fetch(path, { ...init, headers: headers((init.headers as Record<string, string>) || {}) });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new ApiError(0, e instanceof Error ? e.message : '');
+  }
   if (!r.ok) {
     if (r.status === 401) {
       clearSession();
       window.dispatchEvent(new Event('netra-auth-expired'));
     }
-    throw new Error(errorMessage(await r.text()) || r.statusText);
+    throw new ApiError(r.status, errorMessage(await r.text()) || r.statusText);
   }
   return r.json();
 }
