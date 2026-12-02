@@ -9,7 +9,7 @@ deck and brochure in this folder.
 | [Product Perspective](./Zyvor-Netra-Product-Perspective.pdf) (PPTX too) | Short exec briefing |
 | [Product Brochure](./Zyvor-Netra-Product-Brochure.pdf) (DOCX too) | Capability depth + suite placement |
 | This guide | Evaluation narrative + P0–P5 feature map |
-| Technical catalog | [`../p0-p5-surfaces.md`](../p0-p5-surfaces.md) |
+| Technical catalog | [`../p0-p5-surfaces.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/p0-p5-surfaces.md) |
 
 Web downloads: https://zyvorai.github.io/netra/resources
 
@@ -82,7 +82,7 @@ risk — without decrypt?”* Netra answers with observe-only surfaces.
 All of the above are wired into the Netra dashboard **Surfaces** page
 (Diagnostics + Security), with summaries on **L7**, **Fleet**, and **Report**.
 
-Full technical map: [`../p0-p5-surfaces.md`](../p0-p5-surfaces.md).
+Full technical map: [`../p0-p5-surfaces.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/p0-p5-surfaces.md).
 
 ---
 
@@ -94,6 +94,7 @@ Workloads (pods / VMs / host)
 eBPF hooks (cgroup skb · connect · sockops · optional TCX/XDP)
         ↓
 Netra maps under /sys/fs/bpf/netra  (agent-owned; never Cilium maps)
+Inspect desired contents:  netractl ebpf maps   (docs/ebpf-maps.md)
         ↓
 netra-agent → reports, capture stream, lease sync
         ↓
@@ -126,9 +127,9 @@ netrad (API · UI · HA) → operators (dashboard, CLI, MCP, ChatOps, SIEM)
 | Remote users | ZTNA | VPN / SD-WAN | Out of scope |
 
 Internal strategy docs: SSE and NGFW comparisons avoid brand names
-([`../competitive-sse.md`](../competitive-sse.md), [`../competitive-quantum.md`](../competitive-quantum.md)).
+([`../competitive-sse.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/competitive-sse.md), [`../competitive-quantum.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/competitive-quantum.md)).
 Peer eBPF observability gaps, which do name those products:
-[`../competitive-observability.md`](../competitive-observability.md).
+[`../competitive-observability.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/competitive-observability.md).
 
 ---
 
@@ -152,7 +153,7 @@ Peer eBPF observability gaps, which do name those products:
 | Policy | Review-only drafts; enforce time-leased | Durable Cilium policy |
 
 Same cluster is allowed; do not dual-own long-lived deny. Details:
-[`../packetwolf.md`](../packetwolf.md).
+[`../packetwolf.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/packetwolf.md).
 
 ## Talk to us
 
