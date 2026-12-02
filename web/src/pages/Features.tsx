@@ -100,7 +100,7 @@ export default function Features() {
               <th>Feature</th>
               <th>Scope</th>
               <th>State</th>
-              <th></th>
+              <th><span className="visually-hidden">Actions</span></th>
             </tr>
           </thead>
           <tbody>

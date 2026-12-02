@@ -153,7 +153,7 @@ export default function MetricAnomalies() {
                 <th>Dimension</th>
                 <th className="num">Anomaly rate</th>
                 <th className="num">Score</th>
-                <th />
+                <th><span className="visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>

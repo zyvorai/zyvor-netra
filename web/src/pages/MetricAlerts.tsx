@@ -131,7 +131,7 @@ export default function MetricAlerts() {
                   <th>Chart</th>
                   <th className="num">Value</th>
                   <th>For</th>
-                  <th />
+                  <th><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -254,7 +254,7 @@ export default function MetricAlerts() {
                   <th>Until</th>
                   <th>By</th>
                   <th>Comment</th>
-                  <th />
+                  <th><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
