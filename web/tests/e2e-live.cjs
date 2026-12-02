@@ -118,6 +118,8 @@ const check = (cond, msg, failures) => { if (!cond) { failures.push(msg); consol
     const text = await page.evaluate(() => document.body.innerText || '');
     const b = bucket(id);
     check(text.trim().length > 40, `${id}: the page is empty`, failures);
+    if (id !== 'overview') check(/Netra/.test(await page.title()) && (await page.title()) !== 'Netra · Zyvor', `${id}: the browser tab title does not name the page (${await page.title()})`, failures);
+    check(!/dial tcp|kubernetes\.default\.svc|^Error: /m.test(text), `${id}: a raw Go/transport error is shown to the user`, failures);
     check(!/Something went wrong|Application error|Unexpected Application Error|Minified React error/i.test(text), `${id}: an error screen is showing`, failures);
     check(b.pageErrors.length === 0, `${id}: uncaught exception(s): ${b.pageErrors.join(' | ')}`, failures);
     const bad = b.consoleErrors.filter((m) => /Uncaught|TypeError|ReferenceError|Cannot read|is not a function|is not defined/.test(m));
