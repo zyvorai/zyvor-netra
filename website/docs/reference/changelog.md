@@ -14,6 +14,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 - **Appearance menu.** Light, Dark or System, in the navigation bar and on the sign-in page. System is now the default and follows the operating system live; a previously chosen dark theme is kept. The theme is applied before first paint by a served script (`/theme-init.js`), because the controller's `script-src 'self'` policy blocked the earlier inline one.
 - **Console on phones.** The navigation menus open on narrow screens (the panel was masked away), and tables, the congestion map, ranked lists and long error messages scroll or wrap instead of being cut off at the right edge.
 - **Console accessibility.** WCAG AA text contrast in both themes, an always-visible focus ring, keyboard access to every scrolling table, log and code block, the Surfaces board pickers exposed as toggle buttons, and reduced motion honoured everywhere.
+- **Empty table headers.** The empty actions-column headers on Features, Flow observe, eBPF maps, Metric anomalies and Metric alerts now carry a visually hidden "Actions" label for screen readers, and a test fails if any page renders an empty header.
 
 ## 0.33.0 — 2026-11-25
 
