@@ -51,7 +51,7 @@ export function LivePill({ tick, error, paused }: { tick?: unknown; error?: stri
   }, []);
   const state = paused ? 'paused' : error ? 'stale' : at ? 'live' : 'idle';
   const text =
-    state === 'paused' ? 'Paused' : state === 'stale' ? `Stale${at ? ' · last ' + ago(now - at) : ''}` : state === 'live' ? `Live · updated ${ago(now - at!)}` : 'Loading…';
+    state === 'paused' ? 'Paused' : state === 'stale' ? (at ? `Stale · last updated ${ago(now - at)}, retrying` : 'Could not load · retrying') : state === 'live' ? `Live · updated ${ago(now - at!)}` : 'Loading…';
   return (
     <span className={`kit-live kit-live--${state}`} title={error || undefined}>
       <i aria-hidden="true" /> {text}
