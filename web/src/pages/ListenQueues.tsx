@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { navigate } from '../hooks/useInvestigation';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Top = {
   node?: string;
@@ -106,7 +107,7 @@ export default function ListenQueues() {
             Export JSON
           </button>
         </div>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} />
         {bucketEntries.length > 0 && (
           <div className="chips" style={{ marginTop: '0.75rem' }}>
             {bucketEntries.map(([b, n]) => (

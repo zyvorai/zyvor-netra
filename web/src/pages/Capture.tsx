@@ -13,6 +13,7 @@ import { decodeDetailed, decodeL3L4, hexDump, layerClass } from '../lib/packetDe
 import { buildIPIndex, labelForIP } from '../lib/workloadAttribution';
 import { bucketRates, toCSV, type ExportRow } from '../lib/captureExport';
 import { loadPresets, savePresets, upsertPreset, removePreset, type CapturePreset } from '../lib/capturePresets';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type KernelFindingAlert = { node: string; signal: string; explanation?: string };
 
@@ -351,7 +352,7 @@ export default function Capture() {
           { label: 'throughput', value: rates.bytesPerSec.length ? rates.bytesPerSec[rates.bytesPerSec.length - 1] : live ? 0 : undefined, format: bytesRate, series: rates.bytesPerSec },
         ]}
       />
-      {err && <section className="card span3"><p className="warning">{err}</p></section>}
+      {err && <section className="card span3"><ErrorNote error={err} /></section>}
       {active.length > 0 && (
         <section className="card span3">
           <p className="warning">Capturing full packet bytes on {active.length} node{active.length === 1 ? '' : 's'} — captured traffic may contain sensitive application data (auth headers, tokens, cookies).</p>

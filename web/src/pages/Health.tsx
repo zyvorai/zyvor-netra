@@ -11,6 +11,7 @@ import RankedList from '../components/kit/RankedList';
 import Section from '../components/kit/Section';
 import { countTone, scoreTone } from '../components/kit/tone';
 import { useSeries } from '../components/kit/useSeries';
+import ErrorNote from '../components/ui/ErrorNote';
 
 const ms = (us: number | undefined) => ((us || 0) / 1000).toFixed((us || 0) >= 100000 ? 0 : 1);
 const pct = (n: number, d: number) => d ? `${(n * 100 / d).toFixed(1)}%` : '0%';
@@ -45,19 +46,19 @@ export default function Health() {
 
   return <div className="grid">
     <PagePulse
-      headline={data ? (anomalies.length ? `${anomalies.length} health signal${anomalies.length === 1 ? '' : 's'} in the latest reports.` : `Health ${s.healthScore ?? 100}/100 — TCP and DNS look normal.`) : undefined}
+      headline={data && agents.length === 0 ? 'No agent is reporting, so health cannot be scored yet.' : data ? (anomalies.length ? `${anomalies.length} health signal${anomalies.length === 1 ? '' : 's'} in the latest reports.` : `Health ${s.healthScore ?? 100}/100 — TCP and DNS look normal.`) : undefined}
       tone={data && anomalies.length ? 'warn' : undefined}
       tick={data}
       error={err || undefined}
       figures={[
-        { label: 'health score /100', value: data ? (s.healthScore ?? 100) : undefined, tone: data ? scoreTone(s.healthScore ?? 100) : undefined, series: scoreSeries },
-        { label: 'avg SRTT', value: data ? `${ms(s.averageSrttUs)} ms` : undefined },
+        { label: 'health score /100', value: data && agents.length ? (s.healthScore ?? 100) : undefined, tone: data && agents.length ? scoreTone(s.healthScore ?? 100) : undefined, series: scoreSeries },
+        { label: 'avg SRTT', value: data && agents.length ? `${ms(s.averageSrttUs)} ms` : undefined },
         { label: 'retransmits', value: data ? (s.tcpRetransmissions || 0) : undefined, series: retransSeries },
         { label: 'DNS failure rate', value: data ? pct(s.dnsFailures || 0, s.dnsResponses || 0) : undefined, tone: data ? (dnsFailRate > 0.05 ? 'warn' : 'ok') : undefined },
         { label: 'est. TCP failures', value: data ? (s.estimatedConnectFailures || 0) : undefined, tone: data ? countTone(s.estimatedConnectFailures || 0) : undefined },
       ]}
     />
-    {err && <section className="card span3"><p className="warning">{err}</p></section>}
+    {err && <section className="card span3"><ErrorNote error={err} onRetry={() => void load()} /></section>}
 
     <Section eyebrow="TCP pulse" title="Sockops connection health" span={2}>
       <div className="metrics">

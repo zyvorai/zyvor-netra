@@ -14,6 +14,7 @@ import {
   type ExplainReport,
   type ExplainScope,
 } from '../lib/explain';
+import ErrorNote from '../components/ui/ErrorNote';
 
 const KIND_TONE: Record<string, Tone> = { 'observed-block': 'bad', 'tcp-loss-signal': 'warn' };
 
@@ -97,7 +98,7 @@ export default function Explain() {
             {loading ? 'Explaining…' : 'Explain'}
           </button>
         </div>
-        {error && <p className="warning">{error}</p>}
+        <ErrorNote error={error} />
       </Section>
 
       {report && (

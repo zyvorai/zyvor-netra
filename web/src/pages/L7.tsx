@@ -6,6 +6,7 @@ import { countTone } from '../components/kit/tone';
 import { useRate } from '../components/kit/useSeries';
 import { useSeries } from '../components/kit/useSeries';
 import { navigate } from '../hooks/useInvestigation';
+import ErrorNote from '../components/ui/ErrorNote';
 
 export default function L7() {
   const [data, setData] = useState<any>();
@@ -47,7 +48,7 @@ export default function L7() {
   const connections = useMemo(() => (data?.connections || []).slice(0, 200), [data]);
 
   return <div className="grid">
-    {err && <section className="card span3"><p className="warning">{err}</p></section>}
+    {err && <section className="card span3"><ErrorNote error={err} onRetry={() => void load()} /></section>}
 
     <PagePulse
       headline={data ? ((sum.http5xx || 0) ? `${sum.http5xx} HTTP/1 5xx responses observed.` : `${(sum.uniqueSni || 0) + (sum.uniqueHttpHosts || 0)} named hosts seen — no payloads.`) : undefined}

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { navigate } from '../hooks/useInvestigation';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Bucket = { action?: string; reason?: string; count?: number; packets?: number; blocked?: number };
 type Resp = {
@@ -78,7 +79,7 @@ export default function DropReasons() {
             Export JSON
           </button>
         </div>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} />
         <div className="list">
           {rows.length === 0 && !err && <p className="empty-state">No reason buckets yet.</p>}
           {rows.map((r, i) => (

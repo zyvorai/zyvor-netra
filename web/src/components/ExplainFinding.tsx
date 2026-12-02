@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api';
+import ErrorNote from './ui/ErrorNote';
 
 export function draftQuestionFromFinding(kind: string, subject: string, message: string): string | null {
   const blob = `${kind} ${subject} ${message}`;
@@ -73,7 +74,7 @@ export default function ExplainFinding(props: {
       </button>
       {open && (
         <div className="explain-pop">
-          {err && <p className="warning">{err}</p>}
+          <ErrorNote error={err} />
           {brief && (
             <>
               <p>

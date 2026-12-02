@@ -7,6 +7,7 @@ import ExplainFinding from '../components/ExplainFinding';
 import { navigate } from '../hooks/useInvestigation';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
+import Time from '../components/ui/Time';
 
 type FP = {
   ja3?: string;
@@ -241,7 +242,7 @@ export default function TlsFingerprints() {
                     </td>
                     <td>{r.node || '—'}</td>
                     <td className="num">{r.count || 0}</td>
-                    <td>{r.lastSeen ? new Date(r.lastSeen).toLocaleString() : '—'}</td>
+                    <td><Time value={r.lastSeen} /></td>
                   </tr>
                 ))}
               </tbody>

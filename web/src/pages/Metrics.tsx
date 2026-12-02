@@ -8,6 +8,7 @@ import MetricEvidence, { type EvidenceTarget } from '../components/MetricEvidenc
 import { useMetricStream } from '../hooks/useMetricStream';
 import { useRoute } from '../hooks/useInvestigation';
 import { familyOf, groupContexts, streamId, windows, type ContextInfo, type StreamQuery } from '../lib/metrics';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type NodeInfo = { node: string; lastIngest: string; stats?: { series?: number } };
 type MetricsSummary = {
@@ -112,7 +113,7 @@ export default function Metrics() {
     <div className="grid">
       {(err || error) && (
         <section className="card span3">
-          <p className="warning">{err || error}</p>
+          <ErrorNote error={err || error} />
         </section>
       )}
       {(summary?.available || totals) && (

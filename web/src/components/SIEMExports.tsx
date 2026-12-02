@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import ErrorNote from './ui/ErrorNote';
 
 type Kind = 'blocks' | 'audit' | 'events' | 'flows';
 type Row = { at?: string; severity?: string; action?: string; target?: string; subject?: string; message?: string; kind?: string; node?: string };
@@ -58,7 +59,7 @@ export default function SIEMExports() {
           </button>
         ))}
       </div>
-      {err && <p className="warning">{err}</p>}
+      <ErrorNote error={err} />
       <div className="list">
         {(data?.items || []).length === 0 && !err && <p className="empty-state">No rows for this export yet.</p>}
         {(data?.items || []).map((r, i) => (

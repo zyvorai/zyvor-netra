@@ -5,6 +5,7 @@ import Sparkline from '../components/Sparkline';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
 import { navigate } from '../hooks/useInvestigation';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type KernelFinding = {
   severity: string;
@@ -332,7 +333,7 @@ function ListenQueuesStrip() {
       <p className="eyebrow">LISTEN QUEUES</p>
       <h2 className="card-title">inet_diag backlog depth</h2>
       <p>Observe-only TCP listen queue snapshots. Never changes backlog tunables.</p>
-      {err && <p className="warning">{err}</p>}
+      <ErrorNote error={err} />
       {!err && rows.length === 0 && <p className="empty-state">No listen-queue samples yet.</p>}
       <div className="list">
         {rows.map((r, i) => (
@@ -370,7 +371,7 @@ function StackHistogramsStrip() {
       <p className="eyebrow">STACK HISTOGRAMS</p>
       <h2 className="card-title">Softirq / softnet / listen-depth buckets</h2>
       <p>Observe-only pressure buckets from agent reports — not entry→exit softirq latency.</p>
-      {err && <p className="warning">{err}</p>}
+      <ErrorNote error={err} />
       {!err && nodes.length === 0 && <p className="empty-state">No stack histogram samples yet.</p>}
       <div className="list">
         {nodes.map((n) => (
@@ -489,7 +490,7 @@ export default function CongestionMap() {
       />
       {err && (
         <section className="card span3">
-          <p className="warning">{err}</p>
+          <ErrorNote error={err} onRetry={() => void load()} />
         </section>
       )}
       {brief && (

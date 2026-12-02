@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import ErrorNote from './ui/ErrorNote';
 
 type Finding = { severity?: string; kind?: string; subject?: string; message: string };
 type Brief = {
@@ -251,7 +252,7 @@ export default function AskNetra() {
       {status && (
         <p className="ask-netra-meta">{aiStatusLine(status)}</p>
       )}
-      {err && <p className="warning">{err}</p>}
+      <ErrorNote error={err} />
       {shown.map((ex, i) => {
         const b = ex.brief;
         const engine = b.engine === 'llm' ? `LLM${b.model ? ` · ${b.model}` : ''}` : 'Heuristic brief';

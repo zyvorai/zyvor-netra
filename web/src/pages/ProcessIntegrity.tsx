@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { navigate } from '../hooks/useInvestigation';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Finding = {
   severity?: string;
@@ -135,7 +136,7 @@ export default function ProcessIntegrity() {
             Export JSON
           </button>
         </div>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} />
       </section>
 
       <FindingsList title="CAPABILITY DRIFT" empty="No capability-change findings." data={cap} />

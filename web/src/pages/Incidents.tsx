@@ -4,6 +4,7 @@ import ExplainFinding from '../components/ExplainFinding';
 import PagePulse from '../components/kit/PagePulse';
 import { ToneDot, type Tone } from '../components/kit/tone';
 import { INCIDENT_SIGNAL_LIMIT, visibleSignals } from '../lib/incidents';
+import Time from '../components/ui/Time';
 
 type Finding = { kind: string; severity: string; joinConfidence?: string; subject: string; message: string; at: string };
 type Cluster = { generatedAt: string; sourceKey: string; subject: string; severity: string; findings: Finding[] };
@@ -69,7 +70,7 @@ export default function Incidents() {
             <div className={`insightrow ${f.severity}`} key={i}>
               <b>{KIND_LABEL[f.kind] || f.kind}</b>
               <span>{f.joinConfidence ? `${f.joinConfidence} match` : ''}</span>
-              <span className="truncate" title={new Date(f.at).toLocaleString()}>{new Date(f.at).toLocaleString()}</span>
+              <span><Time value={f.at} /></span>
               <small>{f.message}</small>
               <ExplainFinding page="incidents" kind={f.kind} subject={c.subject} message={f.message} severity={f.severity} />
             </div>

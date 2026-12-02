@@ -10,6 +10,8 @@ import { ListEmpty, Toolbar } from '../components/Toolbar';
 import PagePulse from '../components/kit/PagePulse';
 import { ToneDot } from '../components/kit/tone';
 import { Boxes, MousePointerClick } from 'lucide-react';
+import ErrorNote from '../components/ui/ErrorNote';
+import { useMessage } from '../hooks/useMessage';
 
 type Kind = 'pod' | 'vm';
 type Detail = {
@@ -39,7 +41,7 @@ export default function Workloads({ kind }: { kind: Kind }) {
   const [loaded, setLoaded] = useState<unknown>(undefined);
   const [selected, setSelected] = useState<any>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [msg, setMsg] = useState('');
+  const { msg, setMsg, isError: msgIsError, fail: failMsg } = useMessage();
   const [candidate, setCandidate] = useState('');
   const [receipt, setReceipt] = useState<any>(null);
   const [page, setPage] = useState(1);
@@ -65,7 +67,7 @@ export default function Workloads({ kind }: { kind: Kind }) {
       setItems(x.items || []);
       setLoaded(x);
     } catch (e) {
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
@@ -90,7 +92,7 @@ export default function Workloads({ kind }: { kind: Kind }) {
         )
       );
     } catch (e) {
-      setMsg(String(e));
+      failMsg(e);
     }
   }
 
@@ -189,7 +191,7 @@ export default function Workloads({ kind }: { kind: Kind }) {
         headline={loaded ? (unhealthy ? `${unhealthy} of ${items.length} ${noun}s are pending or failing.` : `All ${items.length} ${noun}s healthy.`) : undefined}
         tone={loaded && unhealthy ? 'warn' : undefined}
         tick={loaded}
-        error={/^error/i.test(msg) ? msg : undefined}
+        error={msgIsError ? msg : undefined}
         figures={[
           { label: `${noun}s`, value: loaded ? items.length : undefined },
           { label: 'running', value: loaded ? running : undefined },
@@ -218,7 +220,7 @@ export default function Workloads({ kind }: { kind: Kind }) {
             </>
           }
         />
-        {msg && <p className={/^error/i.test(msg) ? 'warning' : undefined}>{msg}</p>}
+        {msgIsError ? <ErrorNote error={msg} onRetry={() => void refresh()} /> : msg && <p>{msg}</p>}
       </section>
       <section className="card span2">
         <h2 className="card-title">{title}</h2>
@@ -253,8 +255,16 @@ export default function Workloads({ kind }: { kind: Kind }) {
             </>
           )}
         </div>
-        {pageItems.length === 0 && (
-          <ListEmpty compact icon={Boxes} title={`No ${kind === 'pod' ? 'pods' : 'VMs'} match these filters.`} description="Clear the search or widen the namespace pattern." />
+        {pageItems.length === 0 && !loaded && msgIsError && (
+          <ListEmpty compact icon={Boxes} title={`${kind === 'pod' ? 'Pods' : 'VMs'} could not be listed`} description="The message above says why. Nothing is wrong with the filters; retry once the controller can reach the cluster." />
+        )}
+        {pageItems.length === 0 && !(!loaded && msgIsError) && (
+          <ListEmpty
+            compact
+            icon={Boxes}
+            title={loaded && items.length === 0 ? `No ${kind === 'pod' ? 'pods' : 'VMs'} in the cluster view` : `No ${kind === 'pod' ? 'pods' : 'VMs'} match these filters.`}
+            description={loaded && items.length === 0 ? 'The cluster returned an empty list.' : 'Clear the search or widen the namespace pattern.'}
+          />
         )}
         <div className="list">
           {pageItems.map((x) => {

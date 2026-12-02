@@ -5,6 +5,7 @@ import { api } from '../api';
 import { navigate, useRoute } from '../hooks/useInvestigation';
 import { surfaceRowHandoff } from '../lib/surfaceHandoff';
 import PagePulse from '../components/kit/PagePulse';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Board = {
   id: string;
@@ -293,7 +294,7 @@ export default function Surfaces() {
         </h2>
         {note && <p>{note}</p>}
         {loading && <p className="empty-state">Loading…</p>}
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} onRetry={() => void load()} />
         {!loading && !err && list.length === 0 && <p className="empty-state">{active?.empty || 'No rows yet — observe traffic or wait for agent sync.'}</p>}
         <div className="list">
           {list.slice(0, 200).map((row, i) => {

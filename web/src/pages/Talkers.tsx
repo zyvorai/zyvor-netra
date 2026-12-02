@@ -3,6 +3,7 @@ import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import RankedList from '../components/kit/RankedList';
 import { countTone } from '../components/kit/tone';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Row = { destination?: string; packets?: number; bytes?: number; blocked?: number; nodes?: number };
 type Board = { rows?: Row[]; count?: number };
@@ -37,7 +38,7 @@ export default function Talkers() {
         <p className="eyebrow">TALKERS</p>
         <h2 className="card-title">Top destinations</h2>
         <p>Packet counts from current agent reports. Observe-only, no payloads.</p>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} onRetry={() => void load()} />
         <RankedList
           limit={30}
           empty="No talkers observed yet."

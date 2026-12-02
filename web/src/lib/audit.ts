@@ -10,3 +10,15 @@ export function auditActionClass(action?: string): string {
   if (a.endsWith('.start') || a.endsWith('.stop') || a.endsWith('.rollback')) return 'action-lifecycle';
   return '';
 }
+
+type AuditRow = { at?: string; actor?: string; action?: string; target?: string };
+
+/** Case-insensitive match of every word in the query against actor, action and target. */
+export function filterAudit<T extends AuditRow>(items: T[], query: string): T[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return items;
+  return items.filter((x) => {
+    const hay = `${x.actor || ''} ${x.action || ''} ${x.target || ''}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}

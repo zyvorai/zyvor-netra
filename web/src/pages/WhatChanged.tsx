@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { classTone, headline, splitEntries, type ChangeEntry, type ChangesResult } from '../lib/changes';
+import ErrorNote from '../components/ui/ErrorNote';
 
 const when = (e: ChangeEntry) => (e.at ? new Date(e.at).toLocaleTimeString() : '—');
 
@@ -69,7 +70,7 @@ export default function WhatChanged() {
             Node <input value={node} onChange={(e) => setNode(e.target.value)} placeholder="optional" />
           </label>
         </div>
-        {err && <p className="warning">{err}</p>}
+        <ErrorNote error={err} />
         {data?.caveat && <p className="empty-state">{data.caveat}</p>}
       </section>
 

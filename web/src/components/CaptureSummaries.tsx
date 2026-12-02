@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import ErrorNote from './ui/ErrorNote';
 
 type Active = {
   node?: string;
@@ -44,7 +45,7 @@ export default function CaptureSummaries() {
         {active.length} active · {hist.length} recent
       </h2>
       <p>{data?.note || 'Bounded session metadata — no PCAP bytes. MCP: netra_capture_summaries.'}</p>
-      {err && <p className="warning">{err}</p>}
+      <ErrorNote error={err} />
       <div className="list">
         {active.length === 0 && hist.length === 0 && !err && <p className="empty-state">No capture sessions yet.</p>}
         {active.map((a, i) => (

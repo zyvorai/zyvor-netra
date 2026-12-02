@@ -4,6 +4,7 @@ import ExplainFinding from '../components/ExplainFinding';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
 import { useSeries } from '../components/kit/useSeries';
+import ErrorNote from '../components/ui/ErrorNote';
 
 export default function Drops() {
   const [data, setData] = useState<any>();
@@ -47,7 +48,7 @@ export default function Drops() {
     <div className="grid">
       {err && (
         <section className="card span3">
-          <p className="warning">{err}</p>
+          <ErrorNote error={err} onRetry={() => void load()} />
         </section>
       )}
       <PagePulse

@@ -11,6 +11,7 @@ import { ToneDot, type Tone } from '../components/kit/tone';
 import { bytesRate, compact } from '../components/kit/format';
 import { PULSE_INTERVAL_MS, useOverviewPulse } from '../hooks/useOverviewPulse';
 import { ctaLabel, rankOverviewActions } from '../lib/overviewActions';
+import ErrorNote from '../components/ui/ErrorNote';
 
 type Navigate = (page: Page) => void;
 
@@ -136,15 +137,19 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
   const ds = drops?.summary || {};
   const ins = insights || {};
   const agents = data?.agents ?? 0;
+  // Zeros before an agent has ever reported are absence of data, not "all clear".
+  const noAgents = data !== undefined && agents === 0;
   const stale = data?.staleAgents ?? 0;
   const healthAnoms = hs.anomalies || [];
   const pathAnoms = ps.anomalies || [];
   const dropAnoms = ds.anomalies || [];
   const score = typeof hs.healthScore === 'number' ? hs.healthScore : undefined;
 
-  const healthTone: Tone = score === undefined ? 'idle' : healthAnoms.length || score < 80 ? 'warn' : 'ok';
+  const healthTone: Tone = score === undefined || noAgents ? 'idle' : healthAnoms.length || score < 80 ? 'warn' : 'ok';
   const healthTitle =
-    score === undefined
+    noAgents
+      ? 'No agent is reporting, so there are no TCP or DNS samples yet.'
+      : score === undefined
       ? 'Waiting for TCP and DNS samples.'
       : healthAnoms.length
         ? `${healthAnoms.length} health signal${healthAnoms.length === 1 ? '' : 's'} need a look.`
@@ -202,11 +207,13 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
     scanFindings: scanList,
     limit: 8,
   });
-  const actionTone: Tone = !worst ? 'ok' : worst.tone;
-  const actionEyebrow = actionItems.length ? 'Needs action' : 'All clear';
+  const actionTone: Tone = !worst ? (noAgents ? 'idle' : 'ok') : worst.tone;
+  const actionEyebrow = actionItems.length ? 'Needs action' : noAgents ? 'No data yet' : 'All clear';
   const actionTitle = worst
     ? digest?.headline || worst.title
-    : digest?.headline || 'Nothing needs you right now.';
+    : noAgents
+      ? 'Nothing can be judged until a node agent reports.'
+      : digest?.headline || 'Nothing needs you right now.';
   const datapathPressure: Tone =
     actionTone === 'bad' || dropTone === 'warn' || (rates?.blocked ?? 0) > 0 ? (actionTone === 'bad' ? 'bad' : 'warn') : agents ? 'ok' : 'idle';
 
@@ -283,7 +290,9 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
               {actionEyebrow}
             </p>
             <h2 id="overview-action-title">{actionTitle}</h2>
-            {actionItems.length === 0 ? (
+            {actionItems.length === 0 && noAgents ? (
+              <p>Counters read zero because no node agent is reporting, not because the network is quiet. Deploy the agent and watch it appear under Fleet.</p>
+            ) : actionItems.length === 0 ? (
               <p>Incidents, metric alerts, congestion and detectors are quiet. Keep watching the live datapath above.</p>
             ) : (
               <p>
@@ -487,7 +496,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
 
       <Reveal>
         <section className="overview-platform" aria-label="Datapath capabilities">
-          {err && <p className="warning">{err}</p>}
+          <ErrorNote error={err} />
           <ul>
             <li><span>Datapath</span><b>{data?.datapath || '—'}</b></li>
             <li><span>Fast path</span><b>{fp?.mode || '—'}</b></li>

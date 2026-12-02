@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
+import Time from '../components/ui/Time';
+import { CopyValue } from '../components/ui/CopyButton';
 
 export type Lease = {
   owner: string;
@@ -118,7 +120,7 @@ export default function DenyLeases() {
       <section className="card span3">
         <p className="eyebrow">ACTIVE</p>
         <h2 className="card-title">All deny leases</h2>
-        {leases.length === 0 && <p className="empty-state">No leases.</p>}
+        {leases.length === 0 && <p className="empty-state">No deny leases are active. A lease exists while a declarative denyset holds a time-boxed deny rule; create one with <code>netractl denyset apply</code> and it appears here with its countdown.</p>}
         {leases.length > 0 && (
           <table>
             <thead>
@@ -134,7 +136,7 @@ export default function DenyLeases() {
               {leases.map((l) => (
                 <tr key={`${l.owner}|${l.rule}`}>
                   <td>{l.owner}</td>
-                  <td>{l.rule}</td>
+                  <td><CopyValue value={l.rule} label="rule id" /></td>
                   <td>{formatRemaining(l.remainingSeconds)}</td>
                   <td>{Math.round(l.leaseSeconds / 60)}m{l.extensions ? ` (+${l.extensions})` : ''}</td>
                   <td>{l.createdBy}</td>
@@ -152,7 +154,7 @@ export default function DenyLeases() {
         <div className="list">
           {events.map((e, i) => (
             <div className="row" key={`${e.at}|${i}`}>
-              <code>{new Date(e.at).toLocaleString()}</code> <strong>{e.action}</strong> {e.rule} <em>{e.owner}</em> by {e.actor || 'system'}
+              <code><Time value={e.at} /></code> <strong>{e.action}</strong> {e.rule} <em>{e.owner}</em> by {e.actor || 'system'}
               {e.rails && e.rails.length > 0 && <span className="warning"> rails: {e.rails.join(', ')}</span>}
               {e.breakGlass && <span className="warning"> break-glass: {e.reason}</span>}
               {!e.breakGlass && e.reason && <span> ({e.reason})</span>}
