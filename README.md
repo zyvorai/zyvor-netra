@@ -15,7 +15,7 @@
 
 [![Book a demo](https://img.shields.io/badge/Book_a_demo-0071e3?style=for-the-badge)](https://zyvor.dev/schedule?utm_source=github&utm_medium=netra&utm_campaign=readme_hero)
 [![Paid production pilot](https://img.shields.io/badge/Paid_production_pilot-000000?style=for-the-badge)](mailto:sales@zyvor.dev?subject=Netra%20production%20pilot)
-[![Quickstart](https://img.shields.io/badge/Install_with_netractl_in_a_minute-63e6be?style=for-the-badge)](#quickstart)
+[![Quickstart](https://img.shields.io/badge/Install_with_Helm-63e6be?style=for-the-badge)](#quickstart)
 
 ### See every packet's story. Contain the bad ones. Let go automatically.
 
@@ -33,7 +33,9 @@
 
 ## What's new
 
-From [CHANGELOG.md](CHANGELOG.md) (0.28.2 to 0.33.0):
+From [CHANGELOG.md](CHANGELOG.md) (0.28.2 to 0.33.0).
+
+On `main` and not yet in a release (the published 0.33.0 images do not include it): a redesigned console with a Light, Dark or System appearance menu (System is the default), readable load errors with Retry, a first-run banner when no node agent is reporting, phone and accessibility fixes, and the deny and allow APIs answer 400 for IPv4-mapped IPv6 and zoned addresses, which the agent does not program. [Unreleased →](CHANGELOG.md#unreleased)
 
 | | |
 |---|---|
@@ -157,9 +159,14 @@ To use the `netractl` CLI, build it first (needs `make` and Go 1.27; no release 
 
 ```bash
 make install                              # netractl → /usr/local/bin (or PREFIX=$HOME/.local)
-netractl install --namespace netra-system # Helm install: controller + node agent DaemonSet
+# With the Helm install above and its port-forward running (netractl defaults to https://127.0.0.1:30870):
+export NETRA_API_KEY="$(kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d)"
 netractl status
 ```
+
+`netractl install --namespace netra-system`, run from the checkout (it uses `./helm/netra`; `helm` must be on
+`PATH`), is an alternative to the `helm` command above: it installs the controller and the node agent DaemonSet,
+generates new API and agent keys and prints the API key.
 
 ### Dashboard login (testers)
 
@@ -173,7 +180,7 @@ Open `https://<node-ip>:30870` (accept the self-signed TLS warning). There is **
 **Where the key is:**
 
 ```bash
-# After deploy-remote / make install on the controller host:
+# After scripts/deploy-remote.sh, on the controller host:
 cat ~/.netra/api-key
 # or:
 grep NETRA_API_KEY ~/.netra/env
@@ -186,7 +193,7 @@ kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | ba
 
 ![Sign in](docs/ux/07-login.png)
 
-Requires Linux with cgroup v2 and bpffs; practical baseline Linux 5.8+ (TCX 6.6+). Run `netra-doctor` first. Full steps, Helm values, Cilium/Hubble and CLI examples: **[Install guide](docs/install.md)**.
+Requires Linux with cgroup v2 and bpffs; practical baseline Linux 5.8+ (TCX 6.6+). Run [`netra-doctor`](docs/host-readiness.md) on a node first (`go build ./cmd/netra-doctor && sudo ./netra-doctor`). Full steps, Helm values, Cilium/Hubble and CLI examples: **[Install guide](docs/install.md)**.
 
 ---
 
@@ -196,7 +203,7 @@ A native Mac client for a running Netra controller, for operators who want the d
 
 | | |
 |---|---|
-| **Get it** | [Netra 0.4.1](https://github.com/zyvorai/zyvor-netra/releases/tag/macos-v0.4.1): `Netra-0.4.1.dmg` (SHA-256 `033624d44c07ea6b5cc9f0364343cd08a1a67c369cdb73d809947605f2328a95`, also in the release notes and in `Netra-0.4.1.dmg.sha256`) |
+| **Get it** | [Netra 0.4.1](https://github.com/zyvorai/zyvor-netra/releases/tag/macos-v0.4.1): `Netra-0.4.1.dmg` (SHA-256 `0ea685a6526771e25e3d71d6d123cdfb6604a147db48ff5d1a9cba5461c9f9fc`, also in the release notes and in `Netra-0.4.1.dmg.sha256`) |
 | **Trial key** | The app runs without a key. For a 30-day trial key, email **sales@zyvor.dev**. The app checks the signed key (`ZYV1.`) offline. The 30-day trial applies to the paid production licence and support; no data is lost when it ends. |
 | **Requirements** | macOS 15 or later, Apple silicon or Intel |
 | **Notarized** | Developer ID signed and notarized by Apple |
