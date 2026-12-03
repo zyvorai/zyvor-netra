@@ -35,7 +35,7 @@
 
 From [CHANGELOG.md](CHANGELOG.md) (0.28.2 to 0.33.0).
 
-On `main` and not yet in a release (the published 0.33.0 images do not include it): a redesigned console with a Light, Dark or System appearance menu (System is the default), readable load errors with Retry, a first-run banner when no node agent is reporting, phone and accessibility fixes, and the deny and allow APIs answer 400 for IPv4-mapped IPv6 and zoned addresses, which the agent does not program. [Unreleased →](CHANGELOG.md#unreleased)
+On `main` and not yet in a release (the published 0.33.0 images do not include it): a redesigned console with a Light, Dark or System appearance menu (System is the default), readable load errors with Retry, a first-run banner when no node agent is reporting, and phone and accessibility fixes. [Unreleased →](CHANGELOG.md#unreleased)
 
 | | |
 |---|---|
