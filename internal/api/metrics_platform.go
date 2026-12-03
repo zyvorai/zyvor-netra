@@ -4,6 +4,7 @@
 package api
 
 import (
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -79,6 +80,19 @@ func queryInt(q url.Values, key string, d int64) int64 {
 	return d
 }
 
+// queryNativeInt is queryInt for an int: a value outside the 32 bit range is
+// clamped to it, so it never truncates on a 32 bit build.
+func queryNativeInt(q url.Values, key string, d int) int {
+	n := queryInt(q, key, int64(d))
+	if n > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if n < math.MinInt32 {
+		return math.MinInt32
+	}
+	return int(n)
+}
+
 var allowedGroups = map[string]bool{"": true, "avg": true, "min": true, "max": true, "sum": true, "last": true, "p50": true, "p90": true, "p95": true, "p99": true}
 var allowedAggregates = map[string]bool{"": true, "sum": true, "avg": true, "min": true, "max": true}
 
@@ -93,7 +107,7 @@ func parseMetricQuery(q url.Values) (tsdb.Query, string) {
 		Labels:     parseLabels(q.Get("labels")),
 		After:      queryInt(q, "after", -600),
 		Before:     queryInt(q, "before", 0),
-		Points:     int(queryInt(q, "points", 0)),
+		Points:     queryNativeInt(q, "points", 0),
 		Group:      q.Get("group"),
 		GroupBy:    q.Get("group_by"),
 		Aggregate:  q.Get("aggregate"),

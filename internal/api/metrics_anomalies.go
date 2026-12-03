@@ -34,7 +34,7 @@ func (s *Server) metricsAnomalies(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, http.StatusBadRequest, "window is limited to 31 days")
 		return
 	}
-	top := int(queryInt(q, "top", 30))
+	top := queryNativeInt(q, "top", 30)
 	if top <= 0 || top > 500 {
 		top = 30
 	}
