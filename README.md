@@ -141,6 +141,20 @@ Overview, the Firewall page's unified rules table and NetPol v2 allow-list, then
 
 ## Quickstart
 
+You need a Kubernetes cluster, `helm` and a kubeconfig (on a k3s server: `export KUBECONFIG=/etc/rancher/k3s/k3s.yaml`,
+run as root). From a checkout of this repository, Helm alone installs the published images:
+
+```bash
+helm upgrade --install netra ./helm/netra --namespace netra-system --create-namespace \
+  --set auth.apiKey="$(openssl rand -hex 32)" --set auth.agentKey="$(openssl rand -hex 32)"
+kubectl -n netra-system port-forward svc/netra 30870:30870   # then https://127.0.0.1:30870
+```
+
+The service is `ClusterIP` by default; add `--set service.type=NodePort --set service.nodePort=30870` (or
+`netractl install --node-port 30870`) to open it on `<node-ip>:30870`.
+
+To use the `netractl` CLI, build it first (needs `make` and Go 1.27; no release binaries are published):
+
 ```bash
 make install                              # netractl → /usr/local/bin (or PREFIX=$HOME/.local)
 netractl install --namespace netra-system # Helm install: controller + node agent DaemonSet
