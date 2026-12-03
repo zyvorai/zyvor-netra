@@ -83,7 +83,9 @@ export default function DenyLeases() {
     <div className="grid">
       <PagePulse
         headline={
-          soon.length
+          !tick
+            ? undefined
+            : soon.length
             ? `${soon.length} lease${soon.length === 1 ? '' : 's'} ending within 15 minutes — the rule is removed when the lease ends.`
             : leases.length
               ? 'Every active deny lease has more than 15 minutes left.'
@@ -93,10 +95,10 @@ export default function DenyLeases() {
         tick={tick}
         error={err || undefined}
         figures={[
-          { label: 'active leases', value: leases.length },
-          { label: 'expiring soon', value: soon.length, tone: soon.length ? countTone(soon.length) : undefined },
-          { label: 'rail rejections', value: rejects, tone: rejects ? 'warn' : undefined },
-          { label: 'rails', value: rails?.enabled ? 'on' : 'off' },
+          { label: 'active leases', value: tick ? leases.length : undefined },
+          { label: 'expiring soon', value: tick ? soon.length : undefined, tone: soon.length ? countTone(soon.length) : undefined },
+          { label: 'rail rejections', value: tick ? rejects : undefined, tone: rejects ? 'warn' : undefined },
+          { label: 'rails', value: tick ? (rails?.enabled ? 'on' : 'off') : undefined },
         ]}
       />
 

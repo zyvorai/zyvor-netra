@@ -98,7 +98,9 @@ export default function Netlink() {
     <div className="grid">
       <PagePulse
         headline={
-          findings.length
+          !tick
+            ? undefined
+            : findings.length
             ? `${critical} critical · ${warnings} warning netlink finding${findings.length === 1 ? '' : 's'} in the last hour.`
             : events.length || stateNodes.length
               ? view === 'state'
@@ -110,10 +112,10 @@ export default function Netlink() {
         tick={tick}
         error={err || undefined}
         figures={[
-          { label: view === 'state' ? 'nodes' : 'events (1h)', value: view === 'state' ? stateNodes.length : events.length },
-          { label: 'findings', value: findings.length, tone: findings.length ? countTone(findings.length) : undefined },
-          { label: 'critical', value: critical, tone: critical ? 'bad' : undefined },
-          { label: 'warnings', value: warnings, tone: warnings ? 'warn' : undefined },
+          { label: view === 'state' ? 'nodes' : 'events (1h)', value: tick ? (view === 'state' ? stateNodes.length : events.length) : undefined },
+          { label: 'findings', value: tick ? findings.length : undefined, tone: findings.length ? countTone(findings.length) : undefined },
+          { label: 'critical', value: tick ? critical : undefined, tone: critical ? 'bad' : undefined },
+          { label: 'warnings', value: tick ? warnings : undefined, tone: warnings ? 'warn' : undefined },
         ]}
       />
 

@@ -51,19 +51,19 @@ export default function SLO() {
       <PagePulse
         tick={tick || undefined}
         error={err || undefined}
-        tone={!data?.enabled ? undefined : firing ? 'warn' : tick ? 'ok' : undefined}
+        tone={!data?.enabled ? undefined : firing ? 'warn' : data ? 'ok' : undefined}
         headline={
           data?.enabled === false
             ? 'No workload SLOs configured.'
-            : tick
+            : data
               ? `${items.length} SLO${items.length === 1 ? '' : 's'} · ${firing} burning`
               : undefined
         }
         figures={[
-          { label: 'enabled', value: data?.enabled ? 1 : 0 },
-          { label: 'items', value: items.length },
-          { label: 'burning', value: firing, tone: firing ? ('warn' as const) : undefined },
-          { label: 'prom series', value: data?.workloadSeriesEnabled ? 1 : 0 },
+          { label: 'enabled', value: data ? (data?.enabled ? 1 : 0) : undefined },
+          { label: 'items', value: data ? items.length : undefined },
+          { label: 'burning', value: data ? firing : undefined, tone: firing ? ('warn' as const) : undefined },
+          { label: 'prom series', value: data ? (data?.workloadSeriesEnabled ? 1 : 0) : undefined },
         ]}
       />
       <section className="card span3">

@@ -28,7 +28,14 @@ function Metric({ value, label }: { value: number | string; label: string }) {
 
 export { bytesRate, compact };
 
-function StatusPill({ agents, stale, leaseUntil }: { agents: number; stale: number; leaseUntil?: string }) {
+function StatusPill({ agents, stale, leaseUntil, pending }: { agents: number; stale: number; leaseUntil?: string; pending?: string }) {
+  if (pending) {
+    return (
+      <span className="overview-status tone-idle" role="status">
+        <i aria-hidden="true" /> {pending}
+      </span>
+    );
+  }
   if (leaseUntil) {
     return (
       <span className="overview-status tone-lease" role="status">
@@ -125,6 +132,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
     kernelNetwork,
     digest,
     err,
+    updatedAt,
     rates,
     history,
   } = useOverviewPulse();
@@ -140,6 +148,8 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
   // Zeros before an agent has ever reported are absence of data, not "all clear".
   const noAgents = data !== undefined && agents === 0;
   const stale = data?.staleAgents ?? 0;
+  // Without a status answer nothing is known: neither "waiting for agents" nor "all clear".
+  const pending = data !== undefined ? undefined : updatedAt ? 'Status unavailable' : 'Loading status…';
   const healthAnoms = hs.anomalies || [];
   const pathAnoms = ps.anomalies || [];
   const dropAnoms = ds.anomalies || [];
@@ -207,10 +217,12 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
     scanFindings: scanList,
     limit: 8,
   });
-  const actionTone: Tone = !worst ? (noAgents ? 'idle' : 'ok') : worst.tone;
-  const actionEyebrow = actionItems.length ? 'Needs action' : noAgents ? 'No data yet' : 'All clear';
+  const actionTone: Tone = !worst ? (noAgents || pending ? 'idle' : 'ok') : worst.tone;
+  const actionEyebrow = actionItems.length ? 'Needs action' : pending ? pending : noAgents ? 'No data yet' : 'All clear';
   const actionTitle = worst
     ? digest?.headline || worst.title
+    : pending
+      ? 'Nothing can be judged until the controller answers.'
     : noAgents
       ? 'Nothing can be judged until a node agent reports.'
       : digest?.headline || 'Nothing needs you right now.';
@@ -229,7 +241,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
           controls.
         </p>
         <div className="overview-hero-row">
-          <StatusPill agents={agents} stale={stale} leaseUntil={fp?.enforceUntil} />
+          <StatusPill agents={agents} stale={stale} leaseUntil={fp?.enforceUntil} pending={pending} />
           {onNavigate && (
             <button type="button" className="overview-link" onClick={go('ebpf')}>
               Open Firewall ›

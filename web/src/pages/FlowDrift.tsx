@@ -59,10 +59,10 @@ export default function FlowDrift() {
         tone={drift ? (notReady ? 'warn' : drift.newPublicEgress ? 'warn' : 'ok') : undefined}
         headline={drift ? driftHeadline(drift) : undefined}
         figures={[
-          { label: 'new dependencies', value: drift?.newTotal || 0, tone: drift?.newTotal ? 'warn' : undefined },
-          { label: 'new public egress', value: drift?.newPublicEgress || 0, tone: drift?.newPublicEgress ? 'warn' : undefined },
-          { label: 'gone quiet', value: drift?.vanishedTotal || 0 },
-          { label: 'volume shifts', value: shift?.total || 0 },
+          { label: 'new dependencies', value: drift ? (drift?.newTotal || 0) : undefined, tone: drift?.newTotal ? 'warn' : undefined },
+          { label: 'new public egress', value: drift ? (drift?.newPublicEgress || 0) : undefined, tone: drift?.newPublicEgress ? 'warn' : undefined },
+          { label: 'gone quiet', value: drift ? (drift?.vanishedTotal || 0) : undefined },
+          { label: 'volume shifts', value: shift ? (shift?.total || 0) : undefined },
         ]}
       />
 

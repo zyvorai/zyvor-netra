@@ -52,10 +52,10 @@ export default function IncidentTimeline() {
       <PagePulse
         tick={tick || undefined}
         error={err || undefined}
-        tone={tick ? 'ok' : undefined}
-        headline={tick ? `${rows.length} timeline entr${rows.length === 1 ? 'y' : 'ies'}` : undefined}
+        tone={data ? 'ok' : undefined}
+        headline={data ? `${rows.length} timeline entr${rows.length === 1 ? 'y' : 'ies'}` : undefined}
         figures={[
-          { label: 'entries', value: rows.length },
+          { label: 'entries', value: data ? rows.length : undefined },
           { label: 'engine', value: data?.engine ? 1 : undefined },
         ]}
       />

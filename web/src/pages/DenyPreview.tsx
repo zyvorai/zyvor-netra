@@ -125,6 +125,7 @@ export default function DenyPreview() {
         }
         tone={hitCount ? 'warn' : undefined}
         tick={live || history}
+        live={busy || Boolean(live || history || err)}
         error={err || undefined}
         figures={[
           { label: 'mode', value: mode },
@@ -143,7 +144,7 @@ export default function DenyPreview() {
           Applies nothing. Live path uses latest non-stale agent counters; history uses the controller flowlog
           (default 7 days). Prefer live for DNS/SNI/process when historical name fields are empty.
         </p>
-        <form className="filters" onSubmit={run} style={{ display: 'grid', gap: '0.75rem', marginTop: '1rem' }}>
+        <form className="filters" onSubmit={run} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', justifyItems: 'start', gap: '0.75rem', marginTop: '1rem' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
             <label>
               Path{' '}
@@ -179,7 +180,7 @@ export default function DenyPreview() {
           <label>
             Value{' '}
             <input
-              style={{ width: 'min(36rem, 100%)' }}
+              style={{ width: 'min(36rem, calc(100vw - 6rem))' }}
               value={value}
               onChange={(e) => setValue(e.target.value)}
               placeholder="203.0.113.0/24 or evil.example"
@@ -197,7 +198,7 @@ export default function DenyPreview() {
               Namespace <input value={namespace} onChange={(e) => setNamespace(e.target.value)} placeholder="optional" />
             </label>
           </div>
-          <button type="submit" disabled={busy || !value.trim()}>
+          <button type="submit" disabled={busy || !value.trim()} style={{ gridColumn: 1 }}>
             {busy ? 'Previewing…' : 'Preview blast radius'}
           </button>
         </form>

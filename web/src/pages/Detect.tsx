@@ -79,7 +79,9 @@ export default function Detect() {
     <div className="grid">
       <PagePulse
         headline={
-          active
+          !tick
+            ? undefined
+            : active
             ? `${active} active DNS/scan finding${active === 1 ? '' : 's'} — observe only; open Security Review to correlate.`
             : 'DNS anomaly and scan/fan-out detectors are quiet. Findings never auto-enforce.'
         }
@@ -87,8 +89,8 @@ export default function Detect() {
         tick={tick}
         error={err || undefined}
         figures={[
-          { label: 'DNS findings', value: dnsFindings.length, tone: dnsFindings.length ? countTone(dnsFindings.length) : undefined },
-          { label: 'scan findings', value: scanFindings.length, tone: scanFindings.length ? countTone(scanFindings.length) : undefined },
+          { label: 'DNS findings', value: tick ? dnsFindings.length : undefined, tone: dnsFindings.length ? countTone(dnsFindings.length) : undefined },
+          { label: 'scan findings', value: tick ? scanFindings.length : undefined, tone: scanFindings.length ? countTone(scanFindings.length) : undefined },
           { label: 'DNS queries seen', value: dns?.snapshot?.queriesSeen },
           { label: 'scan attempts', value: scan?.snapshot?.attemptsSeen },
           { label: 'domains tracked', value: dns?.snapshot?.domainsTracked },
