@@ -465,6 +465,7 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 		countsBefore[k] = v
 	}
 	revBefore := s.leaseRev
+	restoreIndex := s.snapshotRuleIndexLocked()
 	rollback := func() {
 		s.config = before
 		s.audit = s.audit[:auditLen]
@@ -472,7 +473,7 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 		s.leaseEvents = eventsBefore
 		s.leaseCounts = countsBefore
 		s.leaseRev = revBefore
-		s.reconcileRuleIndexLocked("system", now)
+		restoreIndex()
 	}
 	bgReason := ""
 	if dec.BreakGlass {

@@ -1390,9 +1390,9 @@ func (s *Server) ebpfDenyAdd(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, err.Error())
 		return
 	}
-	a, err := netip.ParseAddr(strings.TrimSpace(x.IP))
+	a, err := listAddr(x.IP)
 	if err != nil {
-		errorJSON(w, 400, "a valid IPv4 or IPv6 address is required")
+		errorJSON(w, 400, "a valid IPv4 or IPv6 address is required (no zone; write an IPv4-mapped address as IPv4)")
 		return
 	}
 	dir := strings.ToLower(strings.TrimSpace(x.Direction))
@@ -1439,9 +1439,9 @@ func (s *Server) ebpfAllowAdd(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, err.Error())
 		return
 	}
-	a, err := netip.ParseAddr(strings.TrimSpace(x.IP))
+	a, err := listAddr(x.IP)
 	if err != nil {
-		errorJSON(w, 400, "a valid IPv4 or IPv6 address is required")
+		errorJSON(w, 400, "a valid IPv4 or IPv6 address is required (no zone; write an IPv4-mapped address as IPv4)")
 		return
 	}
 	var cfg models.EBPFFastPathConfig
@@ -1512,6 +1512,18 @@ func (s *Server) ebpfDenyDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, cfg)
 }
+
+// listAddr parses an address for the exact-IP deny and allow lists. The agent's
+// IPv6 sets skip IPv4-mapped addresses and no map key can carry a zone, so
+// either would be listed as a rule and never applied.
+func listAddr(v string) (netip.Addr, error) {
+	a, err := netip.ParseAddr(strings.TrimSpace(v))
+	if err != nil || a.Zone() != "" || a.Is4In6() {
+		return netip.Addr{}, errInvalidIP
+	}
+	return a, nil
+}
+
 func normalizeDirection(v string) (string, bool) {
 	v = strings.ToLower(strings.TrimSpace(v))
 	if v == "" {
@@ -1567,6 +1579,10 @@ func (s *Server) ebpfSynDropMutate(w http.ResponseWriter, r *http.Request, del b
 	a, err := netip.ParseAddr(strings.TrimSpace(x.Address))
 	if err != nil {
 		errorJSON(w, 400, "syn-drop requires an exact IPv4 or IPv6 address")
+		return
+	}
+	if !del && a.Zone() != "" {
+		errorJSON(w, 400, "syn-drop address must not carry a zone")
 		return
 	}
 	x.Address = a.String()
@@ -2072,7 +2088,7 @@ func (s *Server) ebpfRateSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, err := netip.ParseAddr(strings.TrimSpace(x.Destination))
-	if err != nil {
+	if err != nil || a.Zone() != "" {
 		errorJSON(w, 400, "rate limiting requires an exact IPv4 or IPv6 destination")
 		return
 	}
@@ -2611,7 +2627,7 @@ func (s *Server) ebpfRulePatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a, err := netip.ParseAddr(strings.TrimSpace(x.Destination))
-		if err != nil {
+		if err != nil || a.Zone() != "" {
 			errorJSON(w, 400, "rate limiting requires an exact IPv4 or IPv6 destination")
 			return
 		}
