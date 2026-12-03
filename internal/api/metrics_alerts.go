@@ -49,7 +49,7 @@ func (s *Server) metricsAlerts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	writeJSON(w, http.StatusOK, s.metricAlerts.Snapshot(q.Get("all") == "true" || q.Get("all") == "1", int(queryInt(q, "history", 200))))
+	writeJSON(w, http.StatusOK, s.metricAlerts.Snapshot(q.Get("all") == "true" || q.Get("all") == "1", queryNativeInt(q, "history", 200)))
 }
 
 func requestActor(r *http.Request) string {
