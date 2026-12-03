@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"sort"
 	"strconv"
@@ -220,6 +221,15 @@ func (s *Store) reconcileRuleIndexLocked(actor string, now time.Time) {
 		delete(s.ruleIndex, id)
 		delete(s.ruleIndexByKey, compound)
 	}
+}
+
+// snapshotRuleIndexLocked returns a func that puts the rule index back as it is
+// now, for a removal whose write fails. Reconciling the restored config instead
+// would re-create the removed entry with a new ID and creation time, and a deny
+// lease treats that as someone else's rule: it is dropped and the rule stays.
+func (s *Store) snapshotRuleIndexLocked() func() {
+	index, byKey, seq := maps.Clone(s.ruleIndex), maps.Clone(s.ruleIndexByKey), maps.Clone(s.nextRuleSeq)
+	return func() { s.ruleIndex, s.ruleIndexByKey, s.nextRuleSeq = index, byKey, seq }
 }
 
 func (s *Store) normalizeLocked(now time.Time) {
@@ -663,6 +673,7 @@ func (s *Store) DelCIDR(rule models.EBPFCIDRRule, actor string) (models.EBPFFast
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before, auditLen := cloneConfig(s.config), len(s.audit)
+	restoreIndex := s.snapshotRuleIndexLocked()
 	out := make([]models.EBPFCIDRRule, 0, len(s.config.BlockedCIDRs))
 	for _, x := range s.config.BlockedCIDRs {
 		if x != rule {
@@ -679,7 +690,7 @@ func (s *Store) DelCIDR(rule models.EBPFCIDRRule, actor string) (models.EBPFFast
 	if err := s.persistLocked(); err != nil {
 		s.config = before
 		s.audit = s.audit[:auditLen]
-		s.reconcileRuleIndexLocked("system", time.Now().UTC())
+		restoreIndex()
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -721,6 +732,7 @@ func (s *Store) DelPortRule(rule models.EBPFPortRule, actor string) (models.EBPF
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before, auditLen := cloneConfig(s.config), len(s.audit)
+	restoreIndex := s.snapshotRuleIndexLocked()
 	out := make([]models.EBPFPortRule, 0, len(s.config.BlockedPorts))
 	for _, x := range s.config.BlockedPorts {
 		if x != rule {
@@ -737,7 +749,7 @@ func (s *Store) DelPortRule(rule models.EBPFPortRule, actor string) (models.EBPF
 	if err := s.persistLocked(); err != nil {
 		s.config = before
 		s.audit = s.audit[:auditLen]
-		s.reconcileRuleIndexLocked("system", time.Now().UTC())
+		restoreIndex()
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -1182,6 +1194,8 @@ func (s *Store) DeleteRule(id, actor string) (models.EBPFFastPathConfig, error) 
 func (s *Store) PatchRule(id string, edit RuleEdit, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// An edit must not revive a deny whose lease has already ended.
+	s.normalizeLocked(time.Now())
 	idx, ok := s.ruleIndex[id]
 	if !ok {
 		return cloneConfig(s.config), fmt.Errorf("rule %s not found", id)
@@ -1264,6 +1278,10 @@ func (s *Store) PatchRule(id string, edit RuleEdit, actor string) (models.EBPFFa
 
 	now := time.Now().UTC()
 	newCompound := idx.Type + "|" + newKey
+	if other, taken := s.ruleIndexByKey[newCompound]; taken && other != id {
+		s.config = before
+		return cloneConfig(s.config), fmt.Errorf("rule %s already has this value", other)
+	}
 	delete(s.ruleIndexByKey, oldCompound)
 	idx.Key = newKey
 	idx.UpdatedAt = now

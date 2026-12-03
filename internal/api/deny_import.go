@@ -80,9 +80,9 @@ func (s *Server) ebpfDenyImport(w http.ResponseWriter, r *http.Request) {
 func (s *Server) applyDenyImportEntry(e denyImportEntry, actor string) (models.EBPFFastPathConfig, error) {
 	switch strings.ToLower(strings.TrimSpace(e.Type)) {
 	case "ip":
-		a, err := netip.ParseAddr(strings.TrimSpace(e.Value))
+		a, err := listAddr(e.Value)
 		if err != nil {
-			return models.EBPFFastPathConfig{}, errInvalidIP
+			return models.EBPFFastPathConfig{}, err
 		}
 		dir, ok := normalizeDirection(e.Direction)
 		if !ok {
