@@ -3,6 +3,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { api } from '../api';
+import { copyText } from '../lib/toast';
 import ExplainFinding from '../components/ExplainFinding';
 import { navigate, useRoute } from '../hooks/useInvestigation';
 import { routeHash } from '../lib/investigation';
@@ -114,7 +115,8 @@ export default function InvestigateConnection() {
       protocol: '',
       action: '',
     });
-    void navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}${hash}`).then(() => {
+    void copyText(`${window.location.origin}${window.location.pathname}${hash}`, 'Link').then((ok) => {
+      if (!ok) return;
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     });

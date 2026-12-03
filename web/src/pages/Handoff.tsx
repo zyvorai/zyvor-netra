@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { copyText } from '../lib/toast';
 import PagePulse from '../components/kit/PagePulse';
 import { navigate } from '../hooks/useInvestigation';
 
@@ -86,7 +87,8 @@ export default function Handoff() {
             type="button"
             className="btn-secondary"
             onClick={() => {
-              void navigator.clipboard.writeText(md).then(() => {
+              void copyText(md, 'Handoff markdown').then((ok) => {
+                if (!ok) return;
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1500);
               });

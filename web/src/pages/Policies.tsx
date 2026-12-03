@@ -311,6 +311,7 @@ export default function Policies() {
         headline={list ? (drifted ? `${drifted} GitOps manifest${drifted === 1 ? '' : 's'} drifted from the cluster.` : `${policyCount} polic${policyCount === 1 ? 'y' : 'ies'} in ${ns}.`) : undefined}
         tone={drifted || gitopsErrors ? 'warn' : undefined}
         tick={list ?? gitopsStatus}
+        live={Boolean(list || gitopsStatus)}
         figures={[
           { label: `policies in ${ns}`, value: list ? policyCount : undefined },
           { label: 'GitOps manifests', value: gitopsStatus ? manifests.length : '—' },

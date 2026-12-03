@@ -341,7 +341,7 @@ export default function Capture() {
   return (
     <div className="grid">
       <PagePulse
-        headline={active.length ? `Capturing on ${active.length} node${active.length === 1 ? '' : 's'}${watching ? ` · watching ${watching}` : ''}.` : 'No capture running.'}
+        headline={!status ? undefined : active.length ? `Capturing on ${active.length} node${active.length === 1 ? '' : 's'}${watching ? ` · watching ${watching}` : ''}.` : 'No capture running.'}
         tone={active.length ? 'warn' : undefined}
         tick={status}
         error={err || undefined}

@@ -46,9 +46,9 @@ export default function WhatChanged() {
         tone={data ? (suspects.length ? 'warn' : 'ok') : undefined}
         headline={data ? headline(data) : undefined}
         figures={[
-          { label: 'changes', value: data?.counts?.change || 0 },
-          { label: 'breaks', value: data?.counts?.break || 0, tone: data?.counts?.break ? 'warn' : undefined },
-          { label: 'gaps', value: gaps.length, tone: gaps.length ? 'warn' : undefined },
+          { label: 'changes', value: data ? (data?.counts?.change || 0) : undefined },
+          { label: 'breaks', value: data ? (data?.counts?.break || 0) : undefined, tone: data?.counts?.break ? 'warn' : undefined },
+          { label: 'gaps', value: data ? gaps.length : undefined, tone: gaps.length ? 'warn' : undefined },
         ]}
       />
 

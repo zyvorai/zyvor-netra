@@ -101,12 +101,12 @@ export default function TlsFingerprints() {
       <PagePulse
         tick={tick || undefined}
         error={err || undefined}
-        tone={rare || ech ? 'warn' : tick ? 'ok' : undefined}
-        headline={tick ? `${risk?.uniqueJa3 || 0} unique JA3 · ${rare} rare · ${ech} ECH` : undefined}
+        tone={rare || ech ? 'warn' : board || risk ? 'ok' : undefined}
+        headline={board || risk ? `${risk?.uniqueJa3 || 0} unique JA3 · ${rare} rare · ${ech} ECH` : undefined}
         figures={[
           { label: 'unique JA3', value: risk?.uniqueJa3 || board?.stats?.uniqueJa3 },
-          { label: 'rare', value: rare, tone: rare ? countTone(rare) : undefined },
-          { label: 'ECH sightings', value: ech, tone: ech ? 'warn' : undefined },
+          { label: 'rare', value: board || risk ? rare : undefined, tone: rare ? countTone(rare) : undefined },
+          { label: 'ECH sightings', value: board || risk ? ech : undefined, tone: ech ? 'warn' : undefined },
           { label: 'observed', value: board?.fingerprints?.length },
         ]}
       />

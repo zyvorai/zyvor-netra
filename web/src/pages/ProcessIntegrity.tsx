@@ -92,12 +92,12 @@ export default function ProcessIntegrity() {
       <PagePulse
         tick={tick || undefined}
         error={err || undefined}
-        tone={capN + nsN + exeN ? 'warn' : tick ? 'ok' : undefined}
-        headline={tick ? `Cap ${capN} · netns ${nsN} · exe-hash ${exeN}` : undefined}
+        tone={capN + nsN + exeN ? 'warn' : cap && ns && exe ? 'ok' : undefined}
+        headline={cap && ns && exe ? `Cap ${capN} · netns ${nsN} · exe-hash ${exeN}` : undefined}
         figures={[
-          { label: 'cap drift', value: capN, tone: capN ? ('warn' as const) : undefined },
-          { label: 'ns drift', value: nsN, tone: nsN ? ('warn' as const) : undefined },
-          { label: 'exe-hash', value: exeN, tone: exeN ? ('warn' as const) : undefined },
+          { label: 'cap drift', value: cap ? capN : undefined, tone: capN ? ('warn' as const) : undefined },
+          { label: 'ns drift', value: ns ? nsN : undefined, tone: nsN ? ('warn' as const) : undefined },
+          { label: 'exe-hash', value: exe ? exeN : undefined, tone: exeN ? ('warn' as const) : undefined },
         ]}
       />
       <section className="card span3">

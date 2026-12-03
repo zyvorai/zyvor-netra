@@ -63,10 +63,10 @@ export default function NetworkRisk() {
         tone={nodeF.length || srcF.length || worst ? 'warn' : floods ? 'ok' : undefined}
         headline={floods ? floodHeadline(floods) : undefined}
         figures={[
-          { label: 'node floods', value: nodeF.length, tone: nodeF.length ? 'warn' : undefined },
-          { label: 'flooding sources', value: srcF.length, tone: srcF.length ? 'warn' : undefined },
-          { label: 'capacity at risk', value: worst ? 1 : 0, tone: worst ? 'warn' : undefined },
-          { label: 'legacy TLS hellos', value: tls?.summary?.legacyMaxHellos || 0, tone: tls?.summary?.legacyMaxHellos ? 'warn' : undefined },
+          { label: 'node floods', value: floods ? nodeF.length : undefined, tone: nodeF.length ? 'warn' : undefined },
+          { label: 'flooding sources', value: floods ? srcF.length : undefined, tone: srcF.length ? 'warn' : undefined },
+          { label: 'capacity at risk', value: capacity ? (worst ? 1 : 0) : undefined, tone: worst ? 'warn' : undefined },
+          { label: 'legacy TLS hellos', value: tls ? (tls?.summary?.legacyMaxHellos || 0) : undefined, tone: tls?.summary?.legacyMaxHellos ? 'warn' : undefined },
         ]}
       />
 

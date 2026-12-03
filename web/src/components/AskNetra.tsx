@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { copyText } from '../lib/toast';
 import ErrorNote from './ui/ErrorNote';
 
 type Finding = { severity?: string; kind?: string; subject?: string; message: string };
@@ -313,9 +314,11 @@ export default function AskNetra() {
             type="button"
             className="btn-secondary"
             onClick={() => {
-              void navigator.clipboard?.writeText(digest.card);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
+              void copyText(digest.card, 'On-call card').then((ok) => {
+                if (!ok) return;
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              });
             }}
           >
             {copied ? 'Copied digest' : 'Copy on-call card'}

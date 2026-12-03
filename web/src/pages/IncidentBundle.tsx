@@ -100,13 +100,14 @@ export default function IncidentBundle() {
     <div className="grid">
       <PagePulse
         tick={tick || undefined}
+        live={busy || Boolean(tick || err)}
         error={err || undefined}
         tone={doc ? (trunc.length ? 'warn' : 'ok') : undefined}
         headline={doc ? headline(doc) : undefined}
         figures={[
-          { label: 'sections', value: doc ? bundleSections.length - (doc.redaction?.excludedSections?.length || 0) : 0 },
-          { label: 'truncated', value: trunc.length, tone: trunc.length ? 'warn' : undefined },
-          { label: 'timeline', value: timeline.length },
+          { label: 'sections', value: doc ? bundleSections.length - (doc.redaction?.excludedSections?.length || 0) : undefined },
+          { label: 'truncated', value: doc ? trunc.length : undefined, tone: trunc.length ? 'warn' : undefined },
+          { label: 'timeline', value: doc ? timeline.length : undefined },
         ]}
       />
 

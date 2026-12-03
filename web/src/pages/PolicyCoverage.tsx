@@ -51,10 +51,10 @@ export default function PolicyCoverage() {
         tone={s ? (s.uncovered || s.partial || s.workloads === 0 ? 'warn' : 'ok') : undefined}
         headline={report ? coverageHeadline(report) : undefined}
         figures={[
-          { label: 'uncovered', value: s?.uncovered || 0, tone: s?.uncovered ? 'warn' : undefined },
-          { label: 'partly covered', value: s?.partial || 0, tone: s?.partial ? 'warn' : undefined },
-          { label: 'covered', value: s?.covered || 0 },
-          { label: 'open with public traffic', value: s?.attention || 0, tone: s?.attention ? 'warn' : undefined },
+          { label: 'uncovered', value: s ? (s?.uncovered || 0) : undefined, tone: s?.uncovered ? 'warn' : undefined },
+          { label: 'partly covered', value: s ? (s?.partial || 0) : undefined, tone: s?.partial ? 'warn' : undefined },
+          { label: 'covered', value: s ? (s?.covered || 0) : undefined },
+          { label: 'open with public traffic', value: s ? (s?.attention || 0) : undefined, tone: s?.attention ? 'warn' : undefined },
         ]}
       />
 

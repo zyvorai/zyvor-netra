@@ -43,12 +43,12 @@ export default function DropReasons() {
       <PagePulse
         tick={tick || undefined}
         error={err || undefined}
-        tone={data?.blocked ? 'warn' : tick ? 'ok' : undefined}
-        headline={tick ? `${data?.total ?? rows.length} reason rows · ${data?.blocked ?? 0} blocked` : undefined}
+        tone={data?.blocked ? 'warn' : data ? 'ok' : undefined}
+        headline={data ? `${data?.total ?? rows.length} reason rows · ${data?.blocked ?? 0} blocked` : undefined}
         figures={[
-          { label: 'total', value: data?.total ?? rows.length },
+          { label: 'total', value: data ? (data?.total ?? rows.length) : undefined },
           { label: 'blocked', value: data?.blocked, tone: data?.blocked ? ('warn' as const) : undefined },
-          { label: 'buckets', value: rows.length },
+          { label: 'buckets', value: data ? rows.length : undefined },
         ]}
       />
       <section className="card span3">

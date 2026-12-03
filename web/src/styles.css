@@ -992,6 +992,8 @@ main {
 }
 
 .toolbar label {
+  max-width: 100%;
+  min-width: 0;
   font-size: 12px;
   color: var(--text-tertiary);
   display: flex;
@@ -999,6 +1001,8 @@ main {
   gap: 6px;
 }
 .toolbar select {
+  max-width: 100%;
+  min-width: 0;
   min-height: var(--hit-min);
   padding: 10px 14px;
   border-radius: var(--radius-md);

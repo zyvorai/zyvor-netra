@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
+import { copyText } from '../lib/toast';
 import { navigate, useRoute } from '../hooks/useInvestigation';
 import ErrorNote from '../components/ui/ErrorNote';
 
@@ -160,7 +161,8 @@ export default function FlowObservePage() {
             className="btn-secondary"
             onClick={() => {
               navigate('flow-observe', { namespace, pod, query: peer, protocol, node });
-              void navigator.clipboard.writeText(window.location.href).then(() => {
+              void copyText(window.location.href, 'Link').then((ok) => {
+                if (!ok) return;
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1500);
               });

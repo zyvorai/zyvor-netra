@@ -72,7 +72,9 @@ export default function BpfAttachments() {
     <div className="grid">
       <PagePulse
         headline={
-          missing
+          !data
+            ? undefined
+            : missing
             ? `${missing} expected Netra hook${missing === 1 ? '' : 's'} missing — restart the agent on that node; this board never reattaches.`
             : allFindings.length
               ? `${allFindings.length} attachment finding${allFindings.length === 1 ? '' : 's'} — inventory only.`
@@ -82,11 +84,11 @@ export default function BpfAttachments() {
         tick={tick}
         error={err || undefined}
         figures={[
-          { label: 'nodes', value: nodes.length },
-          { label: 'netra programs', value: netra },
-          { label: 'expected missing', value: missing, tone: missing ? 'bad' : undefined },
-          { label: 'foreign', value: foreign, tone: foreign ? countTone(foreign) : undefined },
-          { label: 'findings', value: allFindings.length },
+          { label: 'nodes', value: data ? nodes.length : undefined },
+          { label: 'netra programs', value: data ? netra : undefined },
+          { label: 'expected missing', value: data ? missing : undefined, tone: missing ? 'bad' : undefined },
+          { label: 'foreign', value: data ? foreign : undefined, tone: foreign ? countTone(foreign) : undefined },
+          { label: 'findings', value: data ? allFindings.length : undefined },
         ]}
       />
 

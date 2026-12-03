@@ -43,7 +43,8 @@ export function LivePill({ tick, error, paused }: { tick?: unknown; error?: stri
   const [at, setAt] = useState<number | undefined>(undefined);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (tick !== undefined) setAt(Date.now());
+    // A tick that arrives with an error, or carries no data, is not an update.
+    if (tick && !error) setAt(Date.now());
   }, [tick]);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
