@@ -26,6 +26,8 @@ import (
 //   - Everything else that changes state needs operator …
 //   - … except the admin-only set: consoles, enforcement posture, policy
 //     apply, feature toggles and other fleet-wide changes (adminOnly).
+//   - Scoped credentials (namespace, cluster or tenant) cannot use admin-only
+//     routes or change state at all (requiresUnrestricted).
 //
 // Anything not listed falls to the safe default for its method, so a newly
 // added mutating route is operator-gated without anyone remembering to.
@@ -84,6 +86,22 @@ var viewerPOST = map[string]bool{
 	"POST /api/v1/investigate/connection":        true,
 	"POST /api/v1/incident/verify":               true,
 	"POST /api/v1/incident/report":               true,
+}
+
+// requiresUnrestricted reports whether the route pattern is closed to scoped
+// principals, whatever their role. Rules, leases, captures and baselines are
+// not bound to a namespace, cluster or tenant, and no state-changing handler
+// narrows its effect to the caller's scope, so every one of them fails closed.
+// Only reads and the compute-only POSTs stay open to scoped callers.
+func requiresUnrestricted(pattern string) bool {
+	if adminOnly[pattern] {
+		return true
+	}
+	switch method, _, _ := strings.Cut(pattern, " "); method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
+	}
+	return !viewerPOST[pattern]
 }
 
 // requiredRole is the minimum role for the request's matched route.

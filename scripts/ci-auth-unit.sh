@@ -28,7 +28,7 @@ go test "${RACE_FLAG[@]}" -count="$COUNT" ./internal/oidcauth/...
 
 echo "==> api: role ladder on real routes, spoof-proof audit actor, metrics gate, route-table integrity"
 go test "${RACE_FLAG[@]}" -count="$COUNT" ./internal/api/ \
-  -run 'RBAC|OIDC|StaticKeys|IdPOutage|Whoami|DevMode|VerifiedActor|DeniedRequests|QueryString|MetricsTokenGate|AuthOrAgent|RoleTables|EveryMutating|RequiredRole'
+  -run 'RBAC|OIDC|StaticKeys|IdPOutage|Whoami|DevMode|VerifiedActor|DeniedRequests|QueryString|MetricsTokenGate|AuthOrAgent|RoleTables|EveryMutating|RequiredRole|Scoped'
 
 echo "==> netrad: fail-fast OIDC config, OTLP push through a token-gated /metrics"
 go test "${RACE_FLAG[@]}" -count="$COUNT" ./cmd/netrad/ -run 'BuildOIDC|StartOTLPStillPushesWhenMetricsAreTokenGated'

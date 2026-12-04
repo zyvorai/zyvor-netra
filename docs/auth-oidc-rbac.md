@@ -152,7 +152,13 @@ Optional namespace, cluster and tenant scopes layer on top of the three roles.
 Empty scope lists mean unrestricted (today's default). Scoped callers:
 
 - See only matching namespaces on flow history and related observe queries.
-- Are refused (`403`) when they query or mutate outside their scope.
+- Are refused (`403`) when they query outside their scope.
+- Cannot change state, whatever their role: deny/allow rules, denyset apply,
+  rate limits, NetPol rules, captures, baselines, AI actions and alert
+  silences are not bound to a namespace, cluster or tenant, so every
+  `POST`/`PUT`/`PATCH`/`DELETE` needs an unscoped credential. The exceptions
+  are the compute-only POSTs listed under the `viewer` role above (plan,
+  simulate, build, preview, match, investigate, incident verify/report).
 - Cannot use admin-only fleet-wide surfaces (exec/logs/VNC, mode/scope/shield,
   policy apply, feature toggles, intel feed replace) even with an admin role.
 - Appear on `GET /api/v1/whoami` with `scoped: true` and the allowed lists.
