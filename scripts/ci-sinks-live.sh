@@ -71,13 +71,16 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        rec("http", path=self.path, headers={k.lower(): v for k, v in self.headers.items()}, body=body.decode("utf-8", "replace"))
+        first = False
         if self.path == "/flaky":
             with lock:
                 flaky_calls["n"] += 1
                 first = flaky_calls["n"] == 1
-            if first:               # fail the first attempt, accept the retry
-                self.send_response(500); self.end_headers(); return
+        # The record says which request is failed: requests arrive concurrently,
+        # so the first line logged need not be the one answered with 500.
+        rec("http", path=self.path, headers={k.lower(): v for k, v in self.headers.items()}, body=body.decode("utf-8", "replace"), failed=first)
+        if first:                   # fail the first attempt, accept the retry
+            self.send_response(500); self.end_headers(); return
         self.send_response(200); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"ok")
 
 class SMTP(socketserver.StreamRequestHandler):
@@ -252,7 +255,7 @@ flaky = at("/flaky")
 need(len(flaky) == len(CRIT) + 1, f"flaky channel saw {len(flaky)} requests, want {len(CRIT)} events plus one retry")
 from collections import Counter
 bodies = Counter(r["body"] for r in flaky)
-first = flaky[0]["body"] if flaky else None
+first = next((r["body"] for r in flaky if r.get("failed")), None)
 need(bodies.get(first) == 2 and sorted(bodies.values()) == [1] * (len(CRIT) - 1) + [2], f"want the failed event sent twice and every other event once, got counts {sorted(bodies.values())}")
 
 # slack, teams, bridge, e-mail: each in its own format, one message per critical finding
