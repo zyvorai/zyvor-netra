@@ -98,6 +98,20 @@ type statusNode struct {
 	AgeSec int64    `json:"ageSeconds,omitempty"`
 }
 
+// hubbleEnabled reports whether the status API's "hubble" object describes a
+// Hubble that is in use. The controller sends {"enabled": false} when it is not.
+func hubbleEnabled(v any) bool {
+	if v == nil {
+		return false
+	}
+	if m, ok := v.(map[string]any); ok {
+		if on, present := m["enabled"]; present {
+			return boolAny(on)
+		}
+	}
+	return true
+}
+
 func collectStatusReport() (*statusReport, error) {
 	statusBody, _, err := doRequest("GET", "/api/v1/status", nil, nil)
 	if err != nil {
@@ -142,8 +156,8 @@ func collectStatusReport() (*statusReport, error) {
 	}
 	if he := strAny(status["hubbleError"]); he != "" {
 		rep.HubbleError = he
-	} else if status["hubble"] != nil {
-		rep.HubbleOK = true
+	} else {
+		rep.HubbleOK = hubbleEnabled(status["hubble"])
 	}
 	if lease != nil {
 		if boolAny(lease["active"]) || strAny(lease["mode"]) == "enforce" {
