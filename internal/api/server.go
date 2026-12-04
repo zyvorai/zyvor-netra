@@ -549,7 +549,7 @@ func (s *Server) auth(next http.Handler) http.Handler {
 		if pattern == "" {
 			pattern = r.Method + " " + r.URL.Path
 		}
-		if adminOnly[pattern] && !p.Unrestricted() {
+		if requiresUnrestricted(pattern) && !p.Unrestricted() {
 			s.metricsData.rbacDenied.Add(1)
 			errorJSON(w, http.StatusForbidden, "scoped credentials cannot use this endpoint")
 			return
