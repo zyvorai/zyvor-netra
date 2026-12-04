@@ -46,3 +46,20 @@ func TestRedactHelmArgs(t *testing.T) {
 		t.Fatalf("non-secret set should stay: %v", out)
 	}
 }
+
+func TestHubbleEnabled(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		in   any
+		want bool
+	}{
+		{"absent", nil, false},
+		{"disabled", map[string]any{"enabled": false, "optional": true}, false},
+		{"enabled", map[string]any{"enabled": true}, true},
+		{"relay status without the flag", map[string]any{"num_flows": 1}, true},
+	} {
+		if got := hubbleEnabled(tc.in); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
