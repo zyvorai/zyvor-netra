@@ -48,7 +48,7 @@ Browsers warn; CLI clients must either skip verify or trust the CA.
 Example `~/.netra/env` (created by deploy):
 
 ```bash
-NETRA_URL=https://212.8.248.187:30870
+NETRA_URL=https://192.0.2.20:30870
 NETRA_TLS_INSECURE=true
 NETRA_API_KEY=<key from ~/.netra/api-key on the host>
 ```

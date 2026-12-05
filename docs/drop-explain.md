@@ -63,7 +63,7 @@ Before this change, `GET /api/v1/drops/explain` returned a Hubble-only, ad-hoc `
 
 ## Live-verification notes (0.27.76)
 
-Confirmed working end-to-end via a headless-Chrome pass against `212.8.248.187`: clicking "Explain recent drops" on the Flows page returned real `source: "hubble"` findings (`UNSUPPORTED_L3_PROTOCOL`, `INVALID_SOURCE_IP`), rendered correctly by the updated frontend. A direct API check on the same cluster with no drop-matching flows in the current window returned `sources: ["netra"]` with an empty `findings` array and no error — confirming the "Hubble enriches, never gates" behavior when there's simply nothing to append that moment, not only when Hubble is unconfigured.
+Confirmed working end-to-end via a headless-Chrome pass against `192.0.2.20`: clicking "Explain recent drops" on the Flows page returned real `source: "hubble"` findings (`UNSUPPORTED_L3_PROTOCOL`, `INVALID_SOURCE_IP`), rendered correctly by the updated frontend. A direct API check on the same cluster with no drop-matching flows in the current window returned `sources: ["netra"]` with an empty `findings` array and no error — confirming the "Hubble enriches, never gates" behavior when there's simply nothing to append that moment, not only when Hubble is unconfigured.
 
 ## CLI / MCP
 

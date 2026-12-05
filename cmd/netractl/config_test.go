@@ -16,7 +16,7 @@ func TestURLIsLoopback(t *testing.T) {
 	if !urlIsLoopback("https://localhost:30870/api") {
 		t.Fatal("localhost")
 	}
-	if urlIsLoopback("https://212.8.248.187:30870") {
+	if urlIsLoopback("https://192.0.2.20:30870") {
 		t.Fatal("public IP should not be loopback")
 	}
 }

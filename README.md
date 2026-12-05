@@ -143,6 +143,15 @@ Overview, the Firewall page's unified rules table and NetPol v2 allow-list, then
 
 ## Quickstart
 
+**Install the dependencies in one step** (Debian or Ubuntu; uses `sudo`):
+
+```bash
+git clone https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
+./scripts/install-deps.sh
+```
+
+It installs git, openssl, `make`, clang/LLVM with the kernel headers, Go, Helm and kubectl; tools that are already new enough are left alone, and downloads are checked against their published SHA-256. It does not create a Kubernetes cluster. Installing more than one Zyvor product? See [Install the whole stack](https://github.com/zyvorai/zyvor-kairon/blob/main/docs/guides/install-the-stack.md).
+
 You need a Kubernetes cluster, `helm` and a kubeconfig (on a k3s server: `export KUBECONFIG=/etc/rancher/k3s/k3s.yaml`,
 run as root). From a checkout of this repository, Helm alone installs the published images:
 
