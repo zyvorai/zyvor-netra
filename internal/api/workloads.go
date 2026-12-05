@@ -13,11 +13,15 @@ import (
 
 func (s *Server) listPods(w http.ResponseWriter, r *http.Request) {
 	ns := strings.TrimSpace(r.URL.Query().Get("namespace"))
+	if !s.flowReadScopeOK(w, r, ns) {
+		return
+	}
 	items, err := s.kube.ListAllPods(r.Context(), ns)
 	if err != nil {
 		errorJSON(w, 502, err.Error())
 		return
 	}
+	items = inScope(r, items, func(p models.PodInfo) string { return p.Namespace })
 	type row struct {
 		models.PodInfo
 		LockedDown bool `json:"lockedDown"`
@@ -57,11 +61,15 @@ func (s *Server) listPods(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) listVMs(w http.ResponseWriter, r *http.Request) {
 	ns := strings.TrimSpace(r.URL.Query().Get("namespace"))
+	if !s.flowReadScopeOK(w, r, ns) {
+		return
+	}
 	items, available, err := s.kube.ListVMs(r.Context(), ns)
 	if err != nil {
 		errorJSON(w, 502, err.Error())
 		return
 	}
+	items = inScope(r, items, func(v models.VMInfo) string { return v.Namespace })
 	type row struct {
 		models.VMInfo
 		LockedDown bool `json:"lockedDown"`
@@ -78,6 +86,9 @@ func (s *Server) workloadDetail(w http.ResponseWriter, r *http.Request) {
 	ns, name := r.PathValue("namespace"), r.PathValue("name")
 	if ns == "" || name == "" {
 		errorJSON(w, 400, "namespace and name are required")
+		return
+	}
+	if !s.flowReadScopeOK(w, r, ns) {
 		return
 	}
 	d := models.WorkloadDetail{Kind: kind, Name: name, Namespace: ns}

@@ -27,7 +27,7 @@ import (
 //   - … except the admin-only set: consoles, enforcement posture, policy
 //     apply, feature toggles and other fleet-wide changes (adminOnly).
 //   - Scoped credentials (namespace, cluster or tenant) cannot use admin-only
-//     routes or change state at all (requiresUnrestricted).
+//     routes, read packet captures or change state (requiresUnrestricted).
 //
 // Anything not listed falls to the safe default for its method, so a newly
 // added mutating route is operator-gated without anyone remembering to.
@@ -92,9 +92,11 @@ var viewerPOST = map[string]bool{
 // principals, whatever their role. Rules, leases, captures and baselines are
 // not bound to a namespace, cluster or tenant, and no state-changing handler
 // narrows its effect to the caller's scope, so every one of them fails closed.
-// Only reads and the compute-only POSTs stay open to scoped callers.
+// Packet captures are taken per node and carry every workload's traffic on it,
+// so reading them fails closed too. Only other reads and the compute-only POSTs
+// stay open to scoped callers.
 func requiresUnrestricted(pattern string) bool {
-	if adminOnly[pattern] {
+	if adminOnly[pattern] || operatorGET[pattern] {
 		return true
 	}
 	switch method, _, _ := strings.Cut(pattern, " "); method {

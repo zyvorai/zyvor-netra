@@ -165,6 +165,17 @@ Empty scope lists mean unrestricted (today's default). Scoped callers:
   `POST`/`PUT`/`PATCH`/`DELETE` needs an unscoped credential. The exceptions
   are the compute-only POSTs listed under the `viewer` role above (plan,
   simulate, build, preview, match, investigate, incident verify/report).
+- Cannot read packet captures (artifact download, capture context, capture
+  stream), on any scope dimension: a capture covers a whole node.
+- On `investigate/connection`, a namespace-scoped caller must name an allowed
+  namespace and gets only that namespace's flow and drop-detective evidence,
+  plus coverage and confidence; node-wide DNS, path, kernel drop, netlink and
+  capture evidence is left out and `limitations` says so.
+- Reach policy `plan`, the Cilium policy list, workload detail and policy
+  history only for an allowed namespace (a manifest or query without one means
+  `default`; policy history requires a namespace). Pod and VM lists and the
+  flow and block exports return only allowed namespaces. The full policy
+  history archive needs an unscoped credential.
 - Cannot use admin-only fleet-wide surfaces (exec/logs/VNC, mode/scope/shield,
   policy apply, feature toggles, intel feed replace) even with an admin role.
 - Appear on `GET /api/v1/whoami` with `scoped: true` and the allowed lists.

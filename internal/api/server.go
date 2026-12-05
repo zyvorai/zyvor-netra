@@ -669,6 +669,9 @@ func (s *Server) listPolicies(w http.ResponseWriter, r *http.Request) {
 	if ns == "" {
 		ns = "default"
 	}
+	if !s.flowReadScopeOK(w, r, ns) {
+		return
+	}
 	b, err := s.kube.ListPolicies(r.Context(), ns)
 	if err != nil {
 		errorJSON(w, 502, err.Error())
@@ -698,6 +701,10 @@ func (s *Server) planPolicy(w http.ResponseWriter, r *http.Request) {
 	ns, name, err := kube.ExtractIdentity(b)
 	if err != nil {
 		errorJSON(w, 400, err.Error())
+		return
+	}
+	// The plan reads the live policy named by the manifest.
+	if !s.flowReadScopeOK(w, r, ns) {
 		return
 	}
 	current, found, err := s.kube.GetPolicy(r.Context(), ns, name)
@@ -871,6 +878,9 @@ func (s *Server) gitopsResync(w http.ResponseWriter, r *http.Request) {
 func (s *Server) policyHistory(w http.ResponseWriter, r *http.Request) {
 	ns := strings.TrimSpace(r.URL.Query().Get("namespace"))
 	name := strings.TrimSpace(r.URL.Query().Get("name"))
+	if !s.namedNamespaceReadOK(w, r, ns) {
+		return
+	}
 	limit := 50
 	if n, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && n > 0 && n <= 200 {
 		limit = n
@@ -878,7 +888,12 @@ func (s *Server) policyHistory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"items": s.store.PolicyHistory(ns, name, limit)})
 }
 
-func (s *Server) exportPolicyHistory(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) exportPolicyHistory(w http.ResponseWriter, r *http.Request) {
+	if p, ok := principalFrom(r.Context()); ok && !p.Unrestricted() {
+		s.metricsData.rbacDenied.Add(1)
+		errorJSON(w, http.StatusForbidden, "the policy archive spans every namespace and needs an unscoped role")
+		return
+	}
 	w.Header().Set("Content-Disposition", `attachment; filename="netra-policy-history.json"`)
 	writeJSON(w, 200, s.store.ExportPolicyArchive())
 }

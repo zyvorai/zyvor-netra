@@ -5,6 +5,7 @@ package api
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -62,17 +63,8 @@ func (s *Server) investigateConnection(w http.ResponseWriter, r *http.Request) {
 		body.Since = q.Get("since")
 	}
 
-	if p, ok := principalFrom(r.Context()); ok && !p.Unrestricted() {
-		if body.Namespace != "" && !p.AllowsNamespace(body.Namespace) {
-			s.metricsData.rbacDenied.Add(1)
-			errorJSON(w, http.StatusForbidden, "scope does not allow this namespace")
-			return
-		}
-		if len(p.Clusters) > 0 && !p.allowsDim(p.Clusters, localCluster()) {
-			s.metricsData.rbacDenied.Add(1)
-			errorJSON(w, http.StatusForbidden, "scope does not allow this cluster")
-			return
-		}
+	if !s.namedNamespaceReadOK(w, r, body.Namespace) {
+		return
 	}
 
 	now := time.Now().UTC()
@@ -188,15 +180,36 @@ func (s *Server) investigateConnection(w http.ResponseWriter, r *http.Request) {
 		captures = append(captures, c)
 	}
 
-	out := investigate.Compose(investigate.Request{
-		Namespace: body.Namespace, Pod: body.Pod, Peer: body.Peer,
-		Port: body.Port, Node: body.Node, Since: since, Until: until,
-	}, investigate.Input{
+	in := investigate.Input{
 		Now: now, Agents: agents,
 		FlowRecords: hist.Records, FlowLimitations: hist.Limitations,
 		Coverage: coverage.Build(agents, now),
 		Captures: captures, DNSRows: dnsRows, Detective: hits,
 		PathNotes: pathNotes, DropNotes: dropNotes, NetlinkEvents: netlink,
-	})
+	}
+	if p, ok := principalFrom(r.Context()); ok && len(p.Namespaces) > 0 {
+		in = namespaceEvidence(p, in)
+	}
+	out := investigate.Compose(investigate.Request{
+		Namespace: body.Namespace, Pod: body.Pod, Peer: body.Peer,
+		Port: body.Port, Node: body.Node, Since: since, Until: until,
+	}, in)
 	writeJSON(w, 200, out)
+}
+
+// namespaceEvidence keeps only evidence a namespace-limited principal may see.
+// DNS, path, kernel drop, netlink and capture evidence is collected per node and
+// cannot be attributed to a namespace, so it is left out and the answer says so.
+func namespaceEvidence(p principal, in investigate.Input) investigate.Input {
+	var hits []investigate.DetectiveHit
+	for _, h := range in.Detective {
+		if p.AllowsNamespace(h.Namespace) {
+			hits = append(hits, h)
+		}
+	}
+	in.Detective = hits
+	in.Captures, in.DNSRows, in.PathNotes, in.DropNotes, in.NetlinkEvents = nil, nil, nil, nil, nil
+	in.FlowLimitations = append(slices.Clone(in.FlowLimitations),
+		"Namespace-scoped credential: node-wide DNS, path, kernel drop, netlink and capture evidence is not included.")
+	return in
 }

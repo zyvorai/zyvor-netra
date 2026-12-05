@@ -25,6 +25,11 @@ Response:
 - `confidence` — sensor availability, stale agents, retention gaps
 - `limitations[]` — honest contract (no decrypt, no rule-ID-at-time-T)
 
+Scoped credentials: a namespace-scoped caller must name an allowed
+`namespace` (otherwise `403`) and node-wide DNS, path, kernel drop, netlink and
+capture evidence is left out; cluster and tenant scopes must match this
+controller. See [`auth-oidc-rbac.md`](auth-oidc-rbac.md).
+
 ## UX
 
 Console: `#page=investigate` (`web/src/pages/InvestigateConnection.tsx`).

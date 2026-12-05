@@ -4,6 +4,7 @@
 package api
 
 import (
+	"net/http"
 	"os"
 	"strings"
 )
@@ -49,6 +50,21 @@ func (p principal) Unrestricted() bool {
 
 func (p principal) AllowsNamespace(ns string) bool {
 	return p.allowsDim(p.Namespaces, ns)
+}
+
+// inScope drops the items outside a namespace-limited principal's namespaces.
+func inScope[T any](r *http.Request, items []T, namespace func(T) string) []T {
+	p, ok := principalFrom(r.Context())
+	if !ok || len(p.Namespaces) == 0 {
+		return items
+	}
+	out := make([]T, 0, len(items))
+	for _, it := range items {
+		if p.AllowsNamespace(namespace(it)) {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 func localCluster() string {
