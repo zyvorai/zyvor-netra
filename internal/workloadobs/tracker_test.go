@@ -325,7 +325,7 @@ func TestConcurrentUpdateAndSnapshotAreRaceFree(t *testing.T) {
 	wg.Wait()
 }
 
-// Real names captured from a live node (80.79.5.173): agents resolve a pod's
+// Real names captured from a live node (192.0.2.10): agents resolve a pod's
 // direct controller, so Deployments show up as ReplicaSets with a hash suffix.
 func TestCanonicalOwnerMapsRealAgentNamesToTheWorkloadOperatorsMean(t *testing.T) {
 	for _, tc := range []struct{ kind, name, wantKind, wantName string }{

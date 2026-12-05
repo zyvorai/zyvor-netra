@@ -71,6 +71,6 @@ Executed after merge into the Netra lab tree (Apple CSS, TLS NodePort 30870, Ins
 
 - `go test ./...` including `internal/dropdiag` and `web` production build
 - `GET /api/v1/ebpf/drops` registered (routes test) and Drop Diagnostics UI shipped
-- Deploy via `NETRA_ALLOW_UNAUTHENTICATED=true ./scripts/deploy-remote.sh 212.8.248.187 sus --k8s`
+- Deploy via `NETRA_ALLOW_UNAUTHENTICATED=true ./scripts/deploy-remote.sh host user --k8s`
 - Console smoke: Overview drop pulse, Drop Diagnostics page, Path/Insights/Health/L7
 
