@@ -216,10 +216,19 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - uses: azure/setup-helm@v5
-    - name: Secure default must reject missing credentials
+    - name: Default render must generate random credentials
       run: |
-        if helm template insecure helm/netra >/tmp/netra-insecure.yaml 2>/tmp/netra-insecure.err; then
-          echo "chart unexpectedly rendered without authentication" >&2
+        key() { awk -v k="$2:" '$1 == k { gsub(/"/, "", $2); print $2 }' "$1"; }
+        for n in a b; do helm template "$n" helm/netra --show-only templates/secret.yaml >"/tmp/netra-$n.yaml"; done
+        for k in api-key agent-key; do
+          a=$(key /tmp/netra-a.yaml "$k"); b=$(key /tmp/netra-b.yaml "$k")
+          if [ "${#a}" -lt 32 ] || [ "$a" = "$b" ]; then
+            echo "default render has a missing, short or fixed $k" >&2
+            exit 1
+          fi
+        done
+        if [ "$(key /tmp/netra-a.yaml api-key)" = "$(key /tmp/netra-a.yaml agent-key)" ]; then
+          echo "api-key and agent-key must differ" >&2
           exit 1
         fi
     - run: helm lint helm/netra --set auth.apiKey=ci-api-key --set auth.agentKey=ci-agent-key
