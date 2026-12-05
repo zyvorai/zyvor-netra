@@ -77,7 +77,7 @@ export default function Fleet() {
 
       <section className="card span3">
         <p className="eyebrow">PROGRAM COVERAGE</p>
-        <h2 className="card-title">{cov?.quiet ? 'All programs attached' : `${cov?.detachedPrograms ?? 0} detached · ${cov?.missingMapEntries ?? 0} missing maps`}</h2>
+        <h2 className="card-title">{!cov?.nodes?.length ? 'Coverage unknown' : cov.quiet ? 'All programs attached' : `${cov.detachedPrograms ?? 0} detached · ${cov.missingMapEntries ?? 0} missing maps`}</h2>
         <p>Per-node hook/program coverage matrix: attached vs detached programs, missing maps, stale agents. Observe-only — never attaches or detaches anything itself.</p>
         <div className="list">
           {(cov?.nodes || []).length === 0 && <p className="empty-state">No coverage data yet.</p>}
