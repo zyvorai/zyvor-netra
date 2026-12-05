@@ -12,6 +12,7 @@ import (
 	"github.com/zyvorai/netra/internal/auditstats"
 	"github.com/zyvorai/netra/internal/coverage"
 	"github.com/zyvorai/netra/internal/intel"
+	"github.com/zyvorai/netra/internal/models"
 	"github.com/zyvorai/netra/internal/playbook"
 	"github.com/zyvorai/netra/internal/siem"
 )
@@ -53,6 +54,9 @@ func (s *Server) auditSummary(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) exportFlows(w http.ResponseWriter, r *http.Request) {
+	if !s.flowReadScopeOK(w, r, "") {
+		return
+	}
 	format, ok := parseExportFormat(w, r)
 	if !ok {
 		return
@@ -62,7 +66,7 @@ func (s *Server) exportFlows(w http.ResponseWriter, r *http.Request) {
 	agents := s.store.AgentStatuses(now, s.agentStaleAfter)
 	records := make([]siem.Record, 0, limit)
 	for _, a := range agents {
-		for _, st := range a.Stats {
+		for _, st := range inScope(r, a.Stats, func(st models.DestinationStat) string { return st.Namespace }) {
 			if len(records) >= limit {
 				break
 			}

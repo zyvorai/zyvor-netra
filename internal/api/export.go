@@ -103,6 +103,9 @@ func (s *Server) exportEvents(w http.ResponseWriter, r *http.Request) {
 // block/deny" item). Observe-only: reads already-captured events,
 // applies nothing.
 func (s *Server) exportBlocks(w http.ResponseWriter, r *http.Request) {
+	if !s.flowReadScopeOK(w, r, "") {
+		return
+	}
 	format, ok := parseExportFormat(w, r)
 	if !ok {
 		return
@@ -112,7 +115,7 @@ func (s *Server) exportBlocks(w http.ResponseWriter, r *http.Request) {
 	agents := s.store.AgentStatuses(now, s.agentStaleAfter)
 	records := make([]siem.Record, 0, limit)
 	for _, a := range agents {
-		for _, ev := range a.Events {
+		for _, ev := range inScope(r, a.Events, func(ev models.FastPathEvent) string { return ev.Namespace }) {
 			if !siem.IsBlocked(ev.Action) {
 				continue
 			}

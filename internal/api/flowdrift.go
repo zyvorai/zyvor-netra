@@ -37,6 +37,17 @@ func (s *Server) flowReadScopeOK(w http.ResponseWriter, r *http.Request, namespa
 	return true
 }
 
+// namedNamespaceReadOK is flowReadScopeOK for a read that would cover every
+// namespace when none is named: a namespace-limited principal must name one.
+func (s *Server) namedNamespaceReadOK(w http.ResponseWriter, r *http.Request, namespace string) bool {
+	if p, ok := principalFrom(r.Context()); ok && len(p.Namespaces) > 0 && namespace == "" {
+		s.metricsData.rbacDenied.Add(1)
+		errorJSON(w, http.StatusForbidden, "scope requires a namespace")
+		return false
+	}
+	return s.flowReadScopeOK(w, r, namespace)
+}
+
 // driftWindow parses a duration query parameter within [lo, hi].
 func driftWindow(w http.ResponseWriter, r *http.Request, name string, def, lo, hi time.Duration) (time.Duration, bool) {
 	v := strings.TrimSpace(r.URL.Query().Get(name))
