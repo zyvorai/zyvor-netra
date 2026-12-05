@@ -19,6 +19,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/zyvorai/netra/internal/capture"
+	"github.com/zyvorai/netra/internal/flowlog"
 	"github.com/zyvorai/netra/internal/kube"
 	"github.com/zyvorai/netra/internal/models"
 	"github.com/zyvorai/netra/internal/oidcauth"
@@ -287,5 +288,42 @@ func TestFlowAndBlockExportsStayInScope(t *testing.T) {
 				t.Errorf("%s %s: %d", key, path, rec.Code)
 			}
 		}
+	}
+}
+
+// Peers are queried with their own API key, so their answer must be narrowed to
+// the caller's scope here.
+func TestFleetFlowHistoryStaysInScope(t *testing.T) {
+	e := newScopeEnv(t)
+	peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, 200, flowlog.Result{Matched: 2, Records: []flowlog.Record{
+			{Namespace: "team-a", Peer: "192.0.2.1"}, {Namespace: "team-b", Peer: "198.51.100.2"},
+		}})
+	}))
+	t.Cleanup(peer.Close)
+	t.Setenv("NETRA_FLEET_PEERS", "edge|"+peer.URL+"|k")
+	const path = "/api/v1/fleet/flows/history"
+	rec := e.do("GET", path, "team-a", "", nil)
+	if body := rec.Body.String(); rec.Code != http.StatusOK || !strings.Contains(body, "192.0.2.1") || strings.Contains(body, "198.51.100.2") {
+		t.Errorf("namespace scope: %d %s", rec.Code, body)
+	}
+	if rec = e.do("GET", path+"?namespace=team-b", "team-a", "", nil); rec.Code != http.StatusForbidden {
+		t.Errorf("namespace outside scope: %d", rec.Code)
+	}
+	if rec = e.do("GET", path, "fleet", "", nil); !strings.Contains(rec.Body.String(), "198.51.100.2") {
+		t.Errorf("unscoped: %d %s", rec.Code, rec.Body)
+	}
+	// A cluster scope that names only the peer gets no local records.
+	now := time.Now().UTC().Add(-time.Minute)
+	for i := range 2 {
+		e.srv.store.Report(models.AgentReport{Node: "n1", ObservedAt: now.Add(time.Duration(i) * time.Second),
+			Stats: []models.DestinationStat{{DestinationIP: "203.0.113.9", Port: 80, Protocol: "TCP", Packets: uint64(10 * (i + 1)), Namespace: "team-a"}}})
+	}
+	addServiceCred(t, e, "edge-only", oidcauth.RoleViewer, nil, []string{"edge"}, nil)
+	if body := e.do("GET", path, "edge-only", "", nil).Body.String(); strings.Contains(body, "203.0.113.9") || !strings.Contains(body, "198.51.100.2") {
+		t.Errorf("peer-only cluster scope: %s", body)
+	}
+	if body := e.do("GET", path, "home-cluster", "", nil).Body.String(); !strings.Contains(body, "203.0.113.9") || strings.Contains(body, "198.51.100.2") {
+		t.Errorf("local-only cluster scope: %s", body)
 	}
 }
