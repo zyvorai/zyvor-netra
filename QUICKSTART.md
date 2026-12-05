@@ -20,7 +20,7 @@ curl -skf https://127.0.0.1:30870/livez
 netractl status
 ```
 
-Open the UI at `https://127.0.0.1:30870` (self-signed TLS by default). Nav: **Overview**, **Pods**, **VMs**, **Network Health**, **Path Diagnostics**, **Drop Diagnostics**, **L7 Metadata**, **Surfaces**, **Features**, **Insights**, **Policies**, **Live flows**, **eBPF**, **Audit**.
+Open the UI at `https://127.0.0.1:30870` (self-signed TLS by default) and sign in as `admin` with this install's API key as the password (`kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo`). Nav: **Overview**, **Pods**, **VMs**, **Network Health**, **Path Diagnostics**, **Drop Diagnostics**, **L7 Metadata**, **Surfaces**, **Features**, **Insights**, **Policies**, **Live flows**, **eBPF**, **Audit**.
 
 - **Overview** — agents/datapath pulse plus Network Health score, L7 metadata, and Insights summary.
 - **Pods / VMs** — pick a workload for scoped live flows, create/delete CNP rules, lock down / unlock.

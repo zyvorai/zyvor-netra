@@ -14,6 +14,12 @@ Netra {{ .Chart.AppVersion | default .Chart.Version }}
     open {{ $scheme }}://127.0.0.1:{{ .Values.service.port }}
 {{- end }}
 
+{{- if not .Values.auth.allowUnauthenticated }}
+
+  Dashboard sign-in: username admin, password = the controller API key. Read it with:
+    kubectl -n {{ .Release.Namespace }} get secret {{ include "netra.authSecretName" . }} -o jsonpath='{.data.api-key}' | base64 -d; echo
+{{- end }}
+
 {{- if .Values.tls.enabled }}
   Tip: browsers will warn on the self-signed cert; curl -skf {{ $scheme }}://127.0.0.1:{{ .Values.service.port }}/livez
   CLI: make install && netractl status
