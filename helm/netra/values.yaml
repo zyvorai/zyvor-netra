@@ -25,6 +25,10 @@ hubble:
   enabled: false
   address: hubble-relay.kube-system.svc:80
 auth:
+  # apiKey (also the dashboard password for user "admin") and agentKey: when empty,
+  # a random key is generated on the first install and kept in the netra-auth
+  # Secret across upgrades. helm template and Argo CD cannot read that Secret, so
+  # set both, or existingSecret, there.
   allowUnauthenticated: false
   existingSecret: ""
   apiKey: ""

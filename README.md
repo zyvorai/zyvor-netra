@@ -152,6 +152,14 @@ helm upgrade --install netra ./helm/netra --namespace netra-system --create-name
 kubectl -n netra-system port-forward svc/netra 30870:30870   # then https://127.0.0.1:30870
 ```
 
+Sign in as `admin`. The password is the random API key of this install; read it with:
+
+```bash
+kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo
+```
+
+On a chart from this checkout you can leave both `--set auth.*` flags out: the chart then generates the keys itself and keeps them on upgrade.
+
 The service is `ClusterIP` by default; add `--set service.type=NodePort --set service.nodePort=30870` (or
 `netractl install --node-port 30870`) to open it on `<node-ip>:30870`.
 
@@ -189,7 +197,7 @@ grep NETRA_API_KEY ~/.netra/env
 kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo
 ```
 
-`scripts/deploy-remote.sh` mints a random key unless you set `NETRA_API_KEY` yourself, and writes it to `~/.netra/api-key` (mode 600) and `~/.netra/env`. Full detail: [Signing in](docs/dashboard-login.md).
+The sign-in page shows these commands under **Don't have the key?**. `scripts/deploy-remote.sh` mints a random key unless you set `NETRA_API_KEY` yourself, and writes it to `~/.netra/api-key` (mode 600) and `~/.netra/env`. Full detail: [Signing in](docs/dashboard-login.md).
 
 ![Sign in](docs/ux/07-login.png)
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { bearerCandidates } from '../auth';
 import { openSession } from '../api';
 import ThemeMenu from './ThemeMenu';
+import KeyHelp from './KeyHelp';
 
 const WRONG = 'Wrong username or password.';
 
@@ -134,6 +135,7 @@ export default function Login({
         <p className="login-hint">
           The username is <code>admin</code>. The password is the controller’s API key (<code>NETRA_API_KEY</code>).
         </p>
+        <KeyHelp />
         {error ? (
           <p className="login-error" role="alert" aria-live="assertive">
             {error}

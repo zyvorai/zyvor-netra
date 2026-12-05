@@ -39,6 +39,10 @@ export `NETRA_API_KEY` yourself. It writes the key to `~/.netra/api-key` (mode
 600) and `~/.netra/env` so `netractl status` works without hand-exporting —
 see [`netractl.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/netractl.md). Paste that string into the password field.
 
+The login screen lists the two read commands (the Secret and `~/.netra/api-key`) under **Don't have the key?**,
+with copy buttons. A Helm install with no `auth.apiKey` / `auth.agentKey` generates random keys and keeps them on
+upgrade; `helm template` and Argo CD cannot read the Secret, so set them (or `auth.existingSecret`) there.
+
 The login screen shows "Connecting to `<host>`" so you can confirm the target.
 The UI probes `/api/v1/fleet` with the bearer before opening the dashboard, so
 a wrong key fails on the login screen instead of flashing an empty console.
