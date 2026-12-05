@@ -48,11 +48,22 @@ func (s *Server) fleetFlowHistory(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	local := s.filterFlowResult(r, s.store.FlowQuery(q))
+	p, authed := principalFrom(r.Context())
+	scoped := authed && !p.Unrestricted()
+	if scoped && q.Namespace != "" && !p.AllowsNamespace(q.Namespace) {
+		s.metricsData.rbacDenied.Add(1)
+		errorJSON(w, http.StatusForbidden, "scope does not allow this namespace")
+		return
+	}
+	// A cluster or tenant scope may name peers only, not this controller.
+	var local flowlog.Result
+	if !scoped || (p.allowsDim(p.Clusters, localCluster()) && p.allowsDim(p.Tenants, localTenant())) {
+		local = s.filterFlowResult(r, s.store.FlowQuery(q))
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	peers := fleet.ParsePeers(os.Getenv("NETRA_FLEET_PEERS"))
-	if p, ok := principalFrom(r.Context()); ok && !p.Unrestricted() {
+	if scoped {
 		var allowed []fleet.Peer
 		for _, peer := range peers {
 			if len(p.Clusters) > 0 && !p.allowsDim(p.Clusters, peer.Name) {
@@ -65,9 +76,19 @@ func (s *Server) fleetFlowHistory(w http.ResponseWriter, r *http.Request) {
 		}
 		peers = allowed
 	}
-	writeJSON(w, 200, fleet.AggregateFlows(ctx,
+	roll := fleet.AggregateFlows(ctx,
 		strings.TrimSpace(os.Getenv("NETRA_CLUSTER_NAME")),
-		local, q, peers, nil))
+		local, q, peers, nil)
+	if scoped && len(p.Namespaces) > 0 {
+		// Peers answer for their own API key's scope, not the caller's.
+		own := s.filterFlowResult(r, flowlog.Result{Records: roll.Records})
+		roll.Records, roll.Matched, roll.Truncated = own.Records, own.Matched, false
+		for i, c := range roll.Clusters {
+			own = s.filterFlowResult(r, flowlog.Result{Records: c.Records})
+			roll.Clusters[i].Records, roll.Clusters[i].Matched, roll.Clusters[i].Truncated = own.Records, own.Matched, false
+		}
+	}
+	writeJSON(w, 200, roll)
 }
 
 func (s *Server) filterFlowResult(r *http.Request, res flowlog.Result) flowlog.Result {

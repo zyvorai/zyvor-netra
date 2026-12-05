@@ -170,6 +170,9 @@ Empty scope lists mean unrestricted (today's default). Scoped callers:
   `default`; policy history requires a namespace). Pod and VM lists and the
   flow and block exports return only allowed namespaces. The full policy
   history archive needs an unscoped credential.
+- On fleet flow history, peer answers are narrowed to the caller's namespaces,
+  and local records appear only when the cluster and tenant scope covers this
+  controller.
 - Cannot use admin-only fleet-wide surfaces (exec/logs/VNC, mode/scope/shield,
   policy apply, feature toggles, intel feed replace) even with an admin role.
 - Appear on `GET /api/v1/whoami` with `scoped: true` and the allowed lists.
