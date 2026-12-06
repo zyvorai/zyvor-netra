@@ -554,6 +554,11 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			errorJSON(w, http.StatusForbidden, "scoped credentials cannot use this endpoint")
 			return
 		}
+		if !p.Unrestricted() && !handlerChecksController[pattern] && controllerOutsideScope(p) {
+			s.metricsData.rbacDenied.Add(1)
+			errorJSON(w, http.StatusForbidden, "scope does not cover this cluster or tenant")
+			return
+		}
 		next.ServeHTTP(w, r.WithContext(withPrincipal(r.Context(), p)))
 	})
 }
@@ -616,6 +621,11 @@ func (s *Server) authOrAgent(next http.Handler) http.Handler {
 		if !apiOK && !agentOK {
 			s.metricsData.authFailures.Add(1)
 			errorJSON(w, 401, "authentication required")
+			return
+		}
+		if apiOK && !agentOK && !p.Unrestricted() {
+			s.metricsData.rbacDenied.Add(1)
+			errorJSON(w, http.StatusForbidden, "scoped credentials cannot use this endpoint")
 			return
 		}
 		next.ServeHTTP(w, r)

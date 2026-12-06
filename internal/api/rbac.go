@@ -27,7 +27,9 @@ import (
 //   - … except the admin-only set: consoles, enforcement posture, policy
 //     apply, feature toggles and other fleet-wide changes (adminOnly).
 //   - Scoped credentials (namespace, cluster or tenant) cannot use admin-only
-//     routes, read packet captures or change state (requiresUnrestricted).
+//     routes, read packet captures or change state, and may read only routes
+//     whose handler filters to their scope or that carry no workload data
+//     (requiresUnrestricted, scopeFilteredGET, scopeNeutralGET).
 //
 // Anything not listed falls to the safe default for its method, so a newly
 // added mutating route is operator-gated without anyone remembering to.
@@ -88,22 +90,67 @@ var viewerPOST = map[string]bool{
 	"POST /api/v1/incident/report":               true,
 }
 
+// scopeFilteredGET lists reads whose handler itself keeps a scoped caller
+// inside its scope: it filters records to the caller's namespaces, refuses a
+// namespace outside them, or checks that the cluster and tenant scope covers
+// this controller. A read route belongs here only once its handler does that.
+var scopeFilteredGET = map[string]bool{
+	"GET /api/v1/pods": true,
+	"GET /api/v1/vms":  true,
+	"GET /api/v1/workloads/{kind}/{namespace}/{name}": true,
+	"GET /api/v1/policies":                            true,
+	"GET /api/v1/policies/history":                    true,
+	"GET /api/v1/investigate/connection":              true,
+	"GET /api/v1/flows/history":                       true,
+	"GET /api/v1/fleet/flows/history":                 true,
+	"GET /api/v1/export/flows":                        true,
+	"GET /api/v1/export/blocks":                       true,
+	"GET /api/v1/export/flow-summary":                 true,
+	"GET /api/v1/security/beacons":                    true,
+	"GET /api/v1/insights/netpol-coverage":            true,
+	"GET /api/v1/insights/dependency-drift":           true,
+	"GET /api/v1/insights/volume-shift":               true,
+	"GET /api/v1/insights/tls-posture":                true,
+}
+
+// scopeNeutralGET lists reads that return nothing about any workload, node or
+// rule, so every principal may call them whatever its scope.
+var scopeNeutralGET = map[string]bool{
+	"GET /api/v1/whoami": true,
+}
+
+// handlerChecksController lists scope-open reads that decide for themselves
+// whether the caller's cluster and tenant scope covers this controller,
+// because part of their answer comes from peers. Every other scope-open read is
+// refused up front when the scope excludes this controller.
+var handlerChecksController = map[string]bool{
+	"GET /api/v1/whoami":              true,
+	"GET /api/v1/fleet/flows/history": true,
+}
+
 // requiresUnrestricted reports whether the route pattern is closed to scoped
-// principals, whatever their role. Rules, leases, captures and baselines are
-// not bound to a namespace, cluster or tenant, and no state-changing handler
-// narrows its effect to the caller's scope, so every one of them fails closed.
-// Packet captures are taken per node and carry every workload's traffic on it,
-// so reading them fails closed too. Only other reads and the compute-only POSTs
-// stay open to scoped callers.
+// principals, whatever their role. It is default-deny: admin-only routes,
+// packet captures and every state-changing route (rules, leases, captures and
+// baselines are not bound to a namespace, cluster or tenant) are closed, and a
+// read is open to a scoped caller only when it is listed in scopeFilteredGET
+// or scopeNeutralGET. A route nobody has classified therefore refuses scoped
+// callers until its handler filters. The compute-only POSTs stay open.
 func requiresUnrestricted(pattern string) bool {
 	if adminOnly[pattern] || operatorGET[pattern] {
 		return true
 	}
 	switch method, _, _ := strings.Cut(pattern, " "); method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
-		return false
+		return !scopeFilteredGET[pattern] && !scopeNeutralGET[pattern]
 	}
 	return !viewerPOST[pattern]
+}
+
+// controllerOutsideScope reports whether the principal's cluster or tenant
+// scope excludes this controller, in which case none of its data is in scope.
+func controllerOutsideScope(p principal) bool {
+	return (len(p.Clusters) > 0 && !p.allowsDim(p.Clusters, localCluster())) ||
+		(len(p.Tenants) > 0 && !p.allowsDim(p.Tenants, localTenant()))
 }
 
 // requiredRole is the minimum role for the request's matched route.
@@ -238,7 +285,8 @@ func (s *Server) metricsAuth(next http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			if p, res := s.authenticate(r); res == authOK && p.role.AtLeast(oidcauth.RoleViewer) {
+			// Scraped series span every workload, so a scoped credential is not enough.
+			if p, res := s.authenticate(r); res == authOK && p.role.AtLeast(oidcauth.RoleViewer) && p.Unrestricted() {
 				next.ServeHTTP(w, r)
 				return
 			}
