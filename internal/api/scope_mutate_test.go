@@ -81,7 +81,7 @@ func TestScopedRestrictionLeavesUnscopedOperatorAlone(t *testing.T) {
 	}
 }
 
-func TestScopedCredentialsKeepReadsAndComputePOSTs(t *testing.T) {
+func TestScopedCredentialsKeepFilteredReadsAndComputePOSTs(t *testing.T) {
 	e := newAuthEnv(t, false)
 	addServiceCred(t, e, "ns-viewer", oidcauth.RoleViewer, []string{"team-a"}, nil, nil)
 	for pat := range viewerPOST {
@@ -93,7 +93,8 @@ func TestScopedCredentialsKeepReadsAndComputePOSTs(t *testing.T) {
 	if rec := e.do("POST", "/api/v1/ebpf/denysets/plan", "ns-viewer", string(file), nil); rec.Code != http.StatusOK {
 		t.Fatalf("scoped plan: %d %s", rec.Code, rec.Body)
 	}
-	if rec := e.do("GET", "/api/v1/ebpf/deny-leases", "ns-viewer", "", nil); rec.Code != http.StatusOK {
+	// Leases are not bound to a namespace, so reading them is closed to scoped callers.
+	if rec := e.do("GET", "/api/v1/ebpf/deny-leases", "ns-viewer", "", nil); rec.Code != http.StatusForbidden {
 		t.Fatalf("scoped lease read: %d %s", rec.Code, rec.Body)
 	}
 }

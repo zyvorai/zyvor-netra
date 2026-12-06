@@ -157,8 +157,21 @@ Bearer …`.
 Optional namespace, cluster and tenant scopes layer on top of the three roles.
 Empty scope lists mean unrestricted (today's default). Scoped callers:
 
-- See only matching namespaces on flow history and related observe queries.
+- See only matching namespaces on the scope-aware reads below.
 - Are refused (`403`) when they query outside their scope.
+- Can read only the routes that filter to their scope, plus `whoami`. Every
+  other read answers `403` for a scoped caller until the route filters, so a new
+  route is closed to scoped callers by default. The scope-aware reads are: pod
+  and VM lists, workload detail, the Cilium policy list and policy history,
+  flow history and fleet flow history, the flow, block and flow-summary
+  exports, `investigate/connection`, `security/beacons`,
+  `insights/netpol-coverage`, `insights/dependency-drift`,
+  `insights/volume-shift` and `insights/tls-posture`. Status, rules, leases,
+  insights, metrics, audit, agents, incidents, AI and the rest need an
+  unscoped credential. A cluster or tenant scope that excludes this controller
+  leaves nothing to read (fleet flow history still answers with peer data).
+  `/metrics` with a scoped credential is refused, and `ebpf/config` needs an
+  unscoped credential or the agent key.
 - Cannot change state, whatever their role: deny/allow rules, denyset apply,
   rate limits, NetPol rules, captures, baselines, AI actions and alert
   silences are not bound to a namespace, cluster or tenant, so every
