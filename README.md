@@ -218,6 +218,8 @@ Requires Linux with cgroup v2 and bpffs; practical baseline Linux 5.8+ (TCX 6.6+
 
 A native Mac client for a running Netra controller, for operators who want the dashboard as an app. It is a client of the controller API: it ships no agent and needs a controller to connect to.
 
+**Two version numbers.** The Netra server (controller, agent, `netractl`, Helm chart, images) is at **0.33.0** (release `v0.33.0`). The Mac app has its own version, **0.4.1** (release `macos-v0.4.1`). They are released separately; 0.4.1 is the Mac app's current version, not an older server.
+
 | | |
 |---|---|
 | **Get it** | [Netra 0.4.1](https://github.com/zyvorai/zyvor-netra/releases/tag/macos-v0.4.1): `Netra-0.4.1.dmg` (SHA-256 `0ea685a6526771e25e3d71d6d123cdfb6604a147db48ff5d1a9cba5461c9f9fc`, also in the release notes and in `Netra-0.4.1.dmg.sha256`) |
