@@ -19,7 +19,7 @@
 
 ### See every packet's story. Contain the bad ones. Let go automatically.
 
-**[Website](https://zyvorai.github.io/zyvor-netra/)** &nbsp;·&nbsp; **[Mac app: 30-day trial](https://github.com/zyvorai/zyvor-netra/releases/tag/macos-v0.4.1)** &nbsp;·&nbsp; [Quickstart](#quickstart) &nbsp;·&nbsp; [Client overview (PDF)](docs/Netra-Client-Overview.pdf)
+**[Website](https://zyvorai.github.io/zyvor-netra/)** &nbsp;·&nbsp; **[Mac app: 30-day trial](https://github.com/zyvorai/zyvor-netra/releases/tag/macos-v0.4.2)** &nbsp;·&nbsp; [Quickstart](#quickstart) &nbsp;·&nbsp; [Client overview (PDF)](docs/Netra-Client-Overview.pdf)
 
 **Standalone eBPF network observability and emergency network control for Linux/Kubernetes — with optional Cilium + Hubble enrichment.** Kernel drop attribution, path and congestion diagnostics, live packet capture, and leased deny rules that return to observe on their own, on any CNI.
 
@@ -57,7 +57,7 @@ On `main` and not yet in a release (the published 0.33.0 images do not include i
 | **Netlink findings and alerts** | Default route removed, gateway unreachable, uplink down, MTU changed, derived from the recorded changes. |
 | **Who made the change** | An `fentry` on `rtnetlink_rcv_msg` attributes each modifying netlink request to the process that sent it. |
 | **BPF attachment inventory** | Netra notices when its own hooks have silently gone, for example after a NIC or bond is recreated. [Docs →](docs/bpf-attachments.md) |
-| **macOS app** | [Netra for macOS 0.4.1](https://github.com/zyvorai/zyvor-netra/releases/tag/macos-v0.4.1): a native client for a Netra controller. Notarized, macOS 15 or later, with a 30-day trial key from sales@zyvor.dev. See [Mac app](#mac-app). Its source is in a private repository. |
+| **macOS app** | [Netra for macOS 0.4.2](https://github.com/zyvorai/zyvor-netra/releases/tag/macos-v0.4.2): a native client for a Netra controller. Notarized, macOS 15 or later, with a 30-day trial key from sales@zyvor.dev. See [Mac app](#mac-app). Its source is in a private repository. |
 | **One UX contract** | Dashboard and docs site follow one design contract; Apple light by default, dark one click away. |
 | **Stable controller certificate** | `tls.existingSecret` serves a `kubernetes.io/tls` Secret so clients can pin the controller certificate. |
 
@@ -218,11 +218,11 @@ Requires Linux with cgroup v2 and bpffs; practical baseline Linux 5.8+ (TCX 6.6+
 
 A native Mac client for a running Netra controller, for operators who want the dashboard as an app. It is a client of the controller API: it ships no agent and needs a controller to connect to.
 
-**Two version numbers.** The Netra server (controller, agent, `netractl`, Helm chart, images) is at **0.33.0** (release `v0.33.0`). The Mac app has its own version, **0.4.1** (release `macos-v0.4.1`). They are released separately; 0.4.1 is the Mac app's current version, not an older server.
+**Two version numbers.** The Netra server (controller, agent, `netractl`, Helm chart, images) is at **0.33.0** (release `v0.33.0`). The Mac app has its own version, **0.4.2** (release `macos-v0.4.2`). They are released separately; 0.4.2 is the Mac app's current version, not an older server.
 
 | | |
 |---|---|
-| **Get it** | [Netra 0.4.1](https://github.com/zyvorai/zyvor-netra/releases/tag/macos-v0.4.1): `Netra-0.4.1.dmg` (SHA-256 `0ea685a6526771e25e3d71d6d123cdfb6604a147db48ff5d1a9cba5461c9f9fc`, also in the release notes and in `Netra-0.4.1.dmg.sha256`) |
+| **Get it** | [Netra 0.4.2](https://github.com/zyvorai/zyvor-netra/releases/tag/macos-v0.4.2): `Netra-0.4.2.dmg` (SHA-256 `edc59dd8909666673d71dd0c709e9c6cd8798e66ee341d3ee697f84b9c1d79c7`, also in the release notes and in `Netra-0.4.2.dmg.sha256`) |
 | **Trial key** | The app runs without a key. For a 30-day trial key, email **sales@zyvor.dev**. The app checks the signed key (`ZYV1.`) offline. The 30-day trial applies to the paid production licence and support; no data is lost when it ends. |
 | **Requirements** | macOS 15 or later, Apple silicon or Intel |
 | **Notarized** | Developer ID signed and notarized by Apple |
