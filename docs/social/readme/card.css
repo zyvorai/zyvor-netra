@@ -28,3 +28,10 @@ h1 em { font-style:normal; color:var(--signal); }
 .kasavu { position:absolute; left:0; right:0; bottom:0; height:9px; z-index:9; border-top:2px solid #d4a73a;
   background:repeating-linear-gradient(90deg,#f6e7b4 0 9px,#c9962b 9px 11px,#f6e7b4 11px 20px,#fff6d6 20px 22px); }
 #kscene { position:absolute; left:0; bottom:0; width:1600px; height:150px; overflow:hidden; }
+
+/* Light variant: build.sh renders a copy of each card with <html class="light">. */
+html.light { --ink:#1d1d1f; --soft:#6e6e73; --signal:#0071e3; --line:rgba(0,0,0,.08); --warm:#f5f5f7; --pale:#ffffff; --surface:#ffffff; }
+html.light .card { border-color:rgba(0,0,0,.08); box-shadow:0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.12); }
+html.light .foot { border-top-color:rgba(0,0,0,.14); }
+html.light .kl { color:#8a6212; }
+html.light #kscene { filter:saturate(.9); }

@@ -16,6 +16,16 @@ render() { # <html> <jpg> <height>
   sips -s format jpeg -s formatOptions 90 "$TMP/$2.png" --out "$OUT/$2" >/dev/null
   echo "wrote docs/ux/$2 ($(du -k "$OUT/$2" | cut -f1) KB)"
 }
+# Light variant: same card with <html class="light"> (README switches on the reader's theme).
+render_light() { # <html> <jpg> <height>
+  local tmp="$HERE/.light-$1"
+  sed 's|<html lang="en">|<html lang="en" class="light">|' "$HERE/$1" > "$tmp"
+  render ".light-$1" "$2" "$3"
+  rm -f "$tmp"
+}
 render how-it-works.html readme-how-it-works.jpg 702
 render capabilities.html readme-capabilities.jpg 842
 render lease-safety.html readme-lease-safety.jpg 702
+render_light how-it-works.html readme-how-it-works-light.jpg 702
+render_light capabilities.html readme-capabilities-light.jpg 842
+render_light lease-safety.html readme-lease-safety-light.jpg 702
