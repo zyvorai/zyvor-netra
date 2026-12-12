@@ -181,6 +181,8 @@ func Build(in Inputs) Result {
 			verb = "raised to " + a.To
 		} else if a.To == "clear" {
 			verb = "cleared"
+		} else if a.To == "undefined" {
+			verb = "has no data yet"
 		}
 		s := fmt.Sprintf("metric alert %s on %s %s", a.Rule, orUnknown(a.Node), verb)
 		if a.Info != "" {
