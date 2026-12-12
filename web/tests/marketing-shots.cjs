@@ -30,6 +30,32 @@ const kernelNodes = [
   { node: 'edge-03', window: { warming: false }, findings: [] },
 ];
 
+const dropsData = {
+  summary: { kernelDropEvents: 214, softnetDropped: 31, rxDropped: 0, txDropped: 6, qdiscDrops: 12, anomalies: [] },
+  nodes: [],
+};
+const diagData = {
+  summary: { policyDropPackets: 87, conntrackEntries: 18_420, exactFindings: 2, probableFindings: 1, text: 'Most drops come from one source: payments/gateway on edge-02 is hitting the accept queue limit, and one policy denies shop/checkout to data/redis.' },
+  findings: [
+    { code: 'policy-deny', confidence: 'exact', src: '10.42.1.17', dst: '10.42.3.40:6379', explanation: 'shop/checkout was denied by egress policy checkout-egress.', suggestion: 'Add data/redis:6379 to the policy, or confirm the deny is intended.', attributionState: 'attributed', comm: 'checkout', pid: 4182, namespace: 'shop', pod: 'checkout-6d9f7c8b5-x4k2p' },
+    { code: 'listen-overflow', confidence: 'exact', src: '10.96.4.21', dst: '10.42.2.9:8443', explanation: 'The accept queue of payments/gateway overflowed.', suggestion: 'Raise the listen backlog or scale the workload.', attributionState: 'attributed', comm: 'gateway', pid: 3377, namespace: 'payments', pod: 'gateway-5b8c7f9d6-t7v5c' },
+    { code: 'conntrack-pressure', confidence: 'probable', src: '10.42.1.23', dst: '10.96.1.14:6379', explanation: 'Conntrack table is at 71% on edge-01.', suggestion: 'Check nf_conntrack_max and short-lived connection churn.', attributionState: 'unattributable-ingress' },
+  ],
+};
+const dropInfoData = {
+  totals: { drops: 214 }, nodesNotReporting: 0,
+  reasons: [{ reason: 'NETFILTER_DROP', count: 96 }, { reason: 'TCP_LISTEN_OVERFLOW', count: 71 }, { reason: 'SOCKET_RCVBUFF', count: 28 }, { reason: 'NO_SOCKET', count: 19 }],
+  flows: [
+    { src: '10.42.1.17', srcPort: 51822, dst: '10.42.3.40', dstPort: 6379, reason: 'NETFILTER_DROP', node: 'edge-01', location: 'nf_hook_slow', count: 54 },
+    { src: '10.96.4.21', srcPort: 40112, dst: '10.42.2.9', dstPort: 8443, reason: 'TCP_LISTEN_OVERFLOW', node: 'edge-02', location: 'tcp_v4_syn_recv_sock', count: 71 },
+  ],
+};
+const tcpEventsData = { events: [
+  { type: 'retransmit', node: 'edge-02', comm: 'gateway', dst: '10.96.4.21:5432', count: 41 },
+  { type: 'reset-sent', node: 'edge-02', comm: 'gateway', dst: '10.96.4.21:8443', count: 12 },
+  { type: 'state', node: 'edge-01', comm: 'checkout', dst: '10.96.2.8:8443', count: 5 },
+] };
+
 const pods = [
   ['shop', 'checkout-6d9f7c8b5-x4k2p', 'edge-01', '10.42.1.17'], ['shop', 'cart-7c5b9d6f4-m8q2n', 'edge-01', '10.42.1.23'],
   ['payments', 'gateway-5b8c7f9d6-t7v5c', 'edge-02', '10.42.2.9'], ['payments', 'ledger-0', 'edge-02', '10.42.2.31'],
@@ -115,7 +141,10 @@ function fixtures() {
     '/api/v1/ebpf/l7': { summary: { tlsHandshakes: 120_400, httpRequests: 48_100, connectBlocked: 0 } },
     '/api/v1/insights/summary': { driftFindings: 2, rateDriftFindings: 1, highExposure: 0 },
     '/api/v1/ebpf/path': pathData,
-    '/api/v1/ebpf/drops': { summary: { kernelDropEvents: 0, anomalies: [] } },
+    '/api/v1/ebpf/drops': dropsData,
+    '/api/v1/ebpf/diagnose': diagData,
+    '/api/v1/ebpf/drop-info': dropInfoData,
+    '/api/v1/ebpf/tcp-events': tcpEventsData,
     '/api/v1/features': { summary: { on: 14, off: 6 } },
     '/api/v1/ebpf/dns-findings': { findings: [] },
     '/api/v1/ebpf/scan-findings': { findings: [] },
@@ -176,7 +205,70 @@ async function scrollToRows(page) {
   await page.waitForTimeout(500);
 }
 
+const ago = (sec) => new Date(Date.now() - sec * 1000).toISOString();
+const evt = (sec, o) => ({ observedAt: ago(sec), type: 'conn', hook: 'cgroup/connect4', direction: 'egress', protocol: 'TCP', action: 'passed', ...o });
+function readmeAgents() {
+  const mk = (node, events) => ({ node, stale: false, ageSeconds: 3, observedAt: ago(3), mode: 'observe',
+    hooks: ['cgroup/connect4', 'sockops'], programs: [{ name: 'connect4', attached: true }, { name: 'sockops', attached: true }], workloads: [], events, stats: [] });
+  return { items: [
+    mk('edge-01', [
+      evt(4, { namespace: 'shop', pod: 'checkout-6d9f7c8b5-x4k2p', comm: 'checkout', pid: 4182, sourceIp: '10.42.1.17', sourcePort: 51822, destinationIp: '10.42.3.40', destinationPort: 6379, action: 'blocked', reason: 'egress policy checkout-egress', hook: 'cgroup/skb/egress' }),
+      evt(9, { namespace: 'shop', pod: 'checkout-6d9f7c8b5-x4k2p', comm: 'checkout', pid: 4182, sourceIp: '10.42.1.17', sourcePort: 44310, destinationIp: '10.96.2.8', destinationPort: 8443 }),
+      evt(13, { namespace: 'shop', pod: 'cart-7c4b9d6f8-m2q9z', comm: 'cart', pid: 3921, sourceIp: '10.42.1.23', sourcePort: 38214, destinationIp: '10.96.1.14', destinationPort: 6379 }),
+      evt(21, { namespace: 'shop', pod: 'web-5f6d8c7b9-hn6rj', comm: 'nginx', pid: 2210, direction: 'ingress', sourceIp: '10.42.0.5', sourcePort: 53110, destinationIp: '10.42.1.9', destinationPort: 443, hook: 'cgroup/skb/ingress' }),
+      evt(34, { namespace: 'shop', pod: 'cart-7c4b9d6f8-m2q9z', comm: 'cart', pid: 3921, protocol: 'UDP', sourceIp: '10.42.1.23', sourcePort: 41233, destinationIp: '10.96.0.10', destinationPort: 53, dnsQuery: 'redis.data.svc.cluster.local', type: 'dns' }),
+    ]),
+    mk('edge-02', [
+      evt(6, { namespace: 'payments', pod: 'gateway-5b8c7f9d6-t7v5c', comm: 'gateway', pid: 3377, direction: 'ingress', sourceIp: '10.96.4.21', sourcePort: 40112, destinationIp: '10.42.2.9', destinationPort: 8443, action: 'blocked', reason: 'TCP_LISTEN_OVERFLOW', hook: 'kfree_skb' }),
+      evt(11, { namespace: 'payments', pod: 'gateway-5b8c7f9d6-t7v5c', comm: 'gateway', pid: 3377, sourceIp: '10.42.2.9', sourcePort: 36644, destinationIp: '10.96.4.21', destinationPort: 5432 }),
+      evt(17, { namespace: 'payments', pod: 'ledger-6b7f5d8c9-k8x4d', comm: 'ledger', pid: 2765, sourceIp: '10.42.2.14', sourcePort: 47102, destinationIp: '10.96.4.21', destinationPort: 5432 }),
+      evt(26, { namespace: 'payments', pod: 'gateway-5b8c7f9d6-t7v5c', comm: 'gateway', pid: 3377, protocol: 'UDP', sourceIp: '10.42.2.9', sourcePort: 50911, destinationIp: '10.96.0.10', destinationPort: 53, dnsQuery: 'ledger.payments.svc.cluster.local', type: 'dns' }),
+    ]),
+    mk('edge-03', [
+      evt(8, { namespace: 'data', pod: 'postgres-0', comm: 'postgres', pid: 1530, direction: 'ingress', sourceIp: '10.42.2.14', sourcePort: 47102, destinationIp: '10.42.3.30', destinationPort: 5432, hook: 'cgroup/skb/ingress' }),
+      evt(15, { namespace: 'data', pod: 'redis-0', comm: 'redis-server', pid: 1488, direction: 'ingress', sourceIp: '10.42.1.23', sourcePort: 38214, destinationIp: '10.42.3.40', destinationPort: 6379, hook: 'cgroup/skb/ingress' }),
+      evt(19, { namespace: 'monitoring', pod: 'prometheus-0', comm: 'prometheus', pid: 1902, sourceIp: '10.42.3.12', sourcePort: 58231, destinationIp: '10.42.1.17', destinationPort: 9100 }),
+    ]),
+  ] };
+}
+function readmeRules() {
+  const at = ago(3600);
+  return { items: [
+    { id: 'r1', type: 'cidr', cidr: '203.0.113.0/24', direction: 'egress', createdBy: 'oncall', createdAt: at },
+    { id: 'r2', type: 'port', protocol: 'tcp', port: 23, direction: 'ingress', createdBy: 'oncall', createdAt: at },
+    { id: 'r3', type: 'dns', value: 'telemetry.example.invalid', direction: 'egress', createdBy: 'secops', createdAt: at },
+    { id: 'r4', type: 'sni', value: '*.paste-site.example.invalid', direction: 'egress', createdBy: 'secops', createdAt: at },
+    { id: 'r5', type: 'rate', destination: '198.51.100.20', pps: 2000, bps: 0, createdBy: 'oncall', createdAt: at },
+  ] };
+}
+function readmeConfig() {
+  return { mode: 'enforce', enforceUntil: new Date(Date.now() + 14 * 60000).toISOString(), scopeMode: 'selected',
+    shield: { mode: 'audit', protectAll: false, protectedIpv4: ['10.42.2.9', '10.42.2.14'] },
+    netPolV2Enabled: true, netPolRules: [{}, {}, {}, {}, {}, {}], netPolDefaultDenies: [{}, {}] };
+}
+function readmeHistory() {
+  const r = (sec, ns, pod, peer, port, app, comm, pid, packets, blocked) => ({ observedAt: ago(sec), namespace: ns, pod, peer, port, appProtocol: app, protocol: 'tcp', comm, pid, packets, blocked, bytes: packets * 700 });
+  return { records: [
+    r(20, 'shop', 'checkout-6d9f7c8b5-x4k2p', '10.96.2.8', 8443, 'https', 'checkout', 4182, 1840, 0),
+    r(25, 'shop', 'checkout-6d9f7c8b5-x4k2p', '10.42.3.40', 6379, 'redis', 'checkout', 4182, 96, 54),
+    r(40, 'shop', 'cart-7c4b9d6f8-m2q9z', '10.96.1.14', 6379, 'redis', 'cart', 3921, 5210, 0),
+    r(52, 'payments', 'gateway-5b8c7f9d6-t7v5c', '10.96.4.21', 5432, 'postgres', 'gateway', 3377, 3902, 0),
+    r(61, 'payments', 'ledger-6b7f5d8c9-k8x4d', '10.96.4.21', 5432, 'postgres', 'ledger', 2765, 2744, 0),
+    r(75, 'shop', 'web-5f6d8c7b9-hn6rj', '10.42.0.5', 53110, 'https', 'nginx', 2210, 8820, 0),
+    r(90, 'shop', 'cart-7c4b9d6f8-m2q9z', '10.96.0.10', 53, 'dns', 'cart', 3921, 312, 0),
+    r(118, 'monitoring', 'prometheus-0', '10.42.1.17', 9100, 'http', 'prometheus', 1902, 640, 0),
+  ], limitations: [] };
+}
+const readmeFx = () => ({
+  '/api/v1/agents': readmeAgents(), '/api/v1/ebpf/rules': readmeRules(), '/api/v1/ebpf/config': readmeConfig(), '/api/v1/flows/history': readmeHistory(),
+});
+
 const SHOTS = {
+  login: { hash: '#page=overview', noToken: true, clip: { x: 0, y: 0, width: 1440, height: 1010 },
+    after: async (page) => { await page.addStyleTag({ content: 'html{overflow:hidden!important}' });
+      await page.evaluate(() => { document.querySelectorAll('code').forEach((c) => { if (/localhost/.test(c.textContent)) c.textContent = 'netra.example.internal'; }); });
+      await page.waitForTimeout(400); } },
+  policies: { hash: '#page=policies', clip: { x: 0, y: 0, width: 1440, height: 900 }, fixtures: readmeFx },
   // name -> { hash, clip: {x,y,width,height} } at a 1440x1010 viewport
   overview: { hash: '#page=overview', clip: { x: 0, y: 0, width: 1440, height: 1010 } },
   congestion: {
@@ -220,6 +312,10 @@ const SHOTS = {
       await page.waitForTimeout(500);
     },
   },
+  drops: { hash: '#page=drops', clip: { x: 0, y: 0, width: 1440, height: 900 } },
+  connections: { hash: '#page=connections', clip: { x: 0, y: 0, width: 1440, height: 900 }, fixtures: readmeFx, after: async (page) => { await page.locator('section.card', { hasText: 'Native connections' }).first().scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -66)); await page.waitForTimeout(600); } },
+  history: { hash: '#page=flow-observe', clip: { x: 0, y: 0, width: 1440, height: 900 }, fixtures: readmeFx, after: async (page) => { await page.locator('section.card', { hasText: 'FLOW HISTORY' }).first().scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -66)); await page.waitForTimeout(600); } },
+  firewall: { hash: '#page=ebpf', clip: { x: 0, y: 0, width: 1440, height: 900 }, fixtures: readmeFx },
   lockdown: {
     hash: '#page=pods',
     clip: { x: 0, y: 0, width: 1440, height: 900 },
@@ -237,19 +333,20 @@ const SHOTS = {
       const shot = SHOTS[name];
       tick = 0;
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 1010 }, deviceScaleFactor: 2, colorScheme: theme });
-      await ctx.addInitScript((t) => {
-        localStorage.setItem('netra-token', 'lab');
+      await ctx.addInitScript(([t, noToken]) => {
+        if (!noToken) localStorage.setItem('netra-token', 'lab');
         localStorage.setItem('netra-appearance', t);
-      }, theme);
+      }, [theme, !!shot.noToken]);
       await ctx.route('**/api/**', (route) => {
         const p = new URL(route.request().url()).pathname;
-        let body = fixtures()[p];
+        let body = ({ ...fixtures(), ...(shot.fixtures ? shot.fixtures() : {}) })[p];
         const m = p.match(/^\/api\/v1\/workloads\/pod\/([^/]+)\/([^/]+)$/);
         if (m) {
           const pod = pods.find((x) => x.namespace === decodeURIComponent(m[1]) && x.name === decodeURIComponent(m[2])) || pods[0];
           body = { ...pod, labels: { app: pod.name.split('-')[0] }, containers: [{ name: 'app', ready: true }], defaultContainer: 'app',
             recommendedSelector: { app: pod.name.split('-')[0] }, lockdownPolicy: '', lockedDown: false, policies: [] };
         }
+        if (shot.noToken) return route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' });
         if (body === undefined) return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
       });

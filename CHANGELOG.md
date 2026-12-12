@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **README rewrite with current screenshots.** The README now tours the console by job (observe, diagnose, monitor, contain) with 13 current-console screenshots in light and dark (`docs/ux/console/`), replacing the older images and the two outdated demo GIFs. The long "What's new" table is condensed; licence, pricing, install and maturity text are unchanged. `web/tests/marketing-shots.cjs` regenerates the screenshots.
+
 - **Console visuals and README cards.** Empty lists in the console now show a small eye glyph in the page accent colour (light and dark), and the sign-in screen has a soft aurora background. The README capability, how-it-works and lease-safety cards come in a light variant and switch with the reader's theme; all cards use the Netra eye mark.
 - **Landing page feature screenshots.** The six feature sections (Congestion Map, Path, Capture, Decode, Preview, Lock down) use current-console screenshots in light and dark, on synthetic lab data, replacing older crops (one of which showed a real node IP). `web/tests/marketing-shots.cjs` regenerates them.
 
