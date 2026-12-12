@@ -77,11 +77,21 @@ agents are refused until they have restarted; `optional` first avoids that windo
 
 ## Revocation
 
-`NETRA_AGENT_MTLS_DENY_SERIALS` points at a text file of revoked serial numbers
-(lowercase hex or decimal, one per line; `#` comments allowed). The controller
-re-reads it when the file mtime changes. Prefer short-lived certificates plus
-deny-list for emergencies; there is no OCSP. Denied requests return `403` and
-increment `netra_agent_mtls_denied_serial_total`.
+`NETRA_AGENT_MTLS_DENY_SERIALS` points at a text file of revoked serial numbers,
+one per line, `#` comments allowed. The controller re-reads it when the file's
+modification time or size changes (checked at most once a second). Prefer
+short-lived certificates plus deny-list for emergencies; there is no OCSP. Denied
+requests return `403` and increment `netra_agent_mtls_denied_serial_total`. The
+list applies to every route an agent uses, including `GET /api/v1/ebpf/config`.
+
+A line can be hex (with or without `0x`, any case, or colon-separated as
+`openssl x509 -serial` and browsers print it, optionally after `serial=`) or
+decimal. Digits alone are valid both ways and nothing says which was meant, so both
+readings are denied: a wrong guess must not leave the certificate you meant to
+revoke valid. To be exact, write hex with `0x`, or colon-separated. A line that is
+not a serial number is ignored and logged with its line number. If the file cannot
+be read, or a re-read fails, the controller keeps the last list it had; a file that
+is removed does not lift the revocations.
 
 ## Helm
 

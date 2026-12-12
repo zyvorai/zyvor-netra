@@ -6,6 +6,7 @@ package mtls
 import (
 	"bufio"
 	"crypto/x509"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"os"
@@ -14,14 +15,22 @@ import (
 	"time"
 )
 
-// DenyList is a hot-reloaded set of revoked certificate serial numbers
-// (hex or decimal, one per line; # comments allowed). Empty path disables.
+// DenyList is a hot-reloaded set of revoked certificate serial numbers, one per
+// line, # comments allowed. Empty path disables.
+//
+// A line is read as hex (with or without 0x, upper or lower case, optionally
+// colon-separated as openssl and browsers print it, or after "serial=") or as
+// decimal. A line of digits only is both a valid hex and a valid decimal number,
+// and nothing says which was meant, so both are denied: for a revocation list the
+// wrong guess must not leave the intended certificate valid. Lines that are
+// neither are ignored and logged with their line number.
 type DenyList struct {
 	path string
 
 	mu       sync.Mutex
 	serials  map[string]struct{}
 	modTime  time.Time
+	size     int64
 	lastStat time.Time
 }
 
@@ -68,7 +77,7 @@ func (d *DenyList) refresh() {
 	if err != nil {
 		return
 	}
-	if !d.modTime.IsZero() && st.ModTime().Equal(d.modTime) {
+	if !d.modTime.IsZero() && st.ModTime().Equal(d.modTime) && st.Size() == d.size {
 		return
 	}
 	_ = d.reloadLocked()
@@ -86,37 +95,76 @@ func (d *DenyList) reloadLocked() error {
 		if os.IsNotExist(err) {
 			d.serials = map[string]struct{}{}
 			d.modTime = time.Time{}
+			d.size = 0
 			return nil
 		}
+		slog.Warn("mtls deny list unreadable, keeping the last list", "path", d.path, "err", err)
 		return err
 	}
 	defer f.Close()
 	st, _ := f.Stat()
 	out := map[string]struct{}{}
 	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
+	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for n := 1; sc.Scan(); n++ {
+		line := sc.Text()
 		if i := strings.IndexByte(line, '#'); i >= 0 {
-			line = strings.TrimSpace(line[:i])
+			line = line[:i]
 		}
-		line = strings.TrimPrefix(strings.ToLower(line), "0x")
-		n := new(big.Int)
-		if _, ok := n.SetString(line, 16); ok && n.Sign() > 0 {
-			out[serialKey(n)] = struct{}{}
+		line = strings.TrimSpace(line)
+		if line == "" {
 			continue
 		}
-		if _, ok := n.SetString(line, 10); ok && n.Sign() > 0 {
-			out[serialKey(n)] = struct{}{}
+		keys := parseSerialLine(line)
+		if len(keys) == 0 {
+			slog.Warn("mtls deny list: ignoring a line that is not a serial number", "path", d.path, "line", n)
+			continue
 		}
+		for _, k := range keys {
+			out[k] = struct{}{}
+		}
+	}
+	if err := sc.Err(); err != nil {
+		// A partial list would silently un-revoke everything after the bad spot.
+		slog.Warn("mtls deny list read failed, keeping the last list", "path", d.path, "err", err)
+		return err
 	}
 	d.serials = out
 	if st != nil {
 		d.modTime = st.ModTime()
+		d.size = st.Size()
 	}
-	return sc.Err()
+	return nil
+}
+
+// parseSerialLine returns the normalised serial keys a line stands for: none for
+// text that is not a serial, two for digits that are valid both as hex and as
+// decimal, one otherwise.
+func parseSerialLine(line string) []string {
+	line = strings.ToLower(strings.TrimSpace(line))
+	line = strings.TrimPrefix(line, "serial=")
+	line = strings.TrimSpace(line)
+	explicitHex := strings.HasPrefix(line, "0x")
+	line = strings.TrimPrefix(line, "0x")
+	if strings.ContainsRune(line, ':') {
+		explicitHex = true // colon-separated bytes are only ever printed in hex
+		line = strings.ReplaceAll(line, ":", "")
+	}
+	if line == "" {
+		return nil
+	}
+	var keys []string
+	if n, ok := new(big.Int).SetString(line, 16); ok && n.Sign() > 0 {
+		keys = append(keys, serialKey(n))
+	}
+	if !explicitHex {
+		if n, ok := new(big.Int).SetString(line, 10); ok && n.Sign() > 0 {
+			if k := serialKey(n); len(keys) == 0 || keys[0] != k {
+				keys = append(keys, k)
+			}
+		}
+	}
+	return keys
 }
 
 func serialKey(n *big.Int) string {

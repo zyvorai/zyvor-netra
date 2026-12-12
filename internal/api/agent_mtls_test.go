@@ -258,6 +258,48 @@ func TestDenySerialRejects(t *testing.T) {
 	}
 }
 
+// A revoked certificate is refused on every route an agent can use, not only the
+// ones behind agentAuth. GET /api/v1/ebpf/config is shared with API clients and
+// goes through authOrAgent, which must apply the same revocation list.
+func TestDenySerialAlsoRejectsOnTheSharedAgentRoute(t *testing.T) {
+	e := newMTLSEnv(t, "required")
+	revoked := e.ca.ClientNode(t, "n1")
+	revokedSerial := e.ca.LastSerial()
+	valid := e.ca.ClientNode(t, "n2")
+	denyPath := t.TempDir() + "/deny.txt"
+	if err := os.WriteFile(denyPath, []byte(revokedSerial+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e.s.mtlsDeny = mtls.NewDenyList(denyPath)
+	get := func(p mtlstest.Pair) int {
+		t.Helper()
+		cfg, err := mtls.ClientConfig(e.ca.CAFile, p.CertFile, p.KeyFile, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, _ := http.NewRequest("GET", e.srv.URL+"/api/v1/ebpf/config", nil)
+		req.Header.Set("X-Netra-Agent-Key", "agent-key")
+		c := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: cfg, DisableKeepAlives: true}}
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return resp.StatusCode
+	}
+	if code := get(valid); code != 200 {
+		t.Fatalf("a certificate not on the list: %d, want 200", code)
+	}
+	before := e.s.metricsData.mtlsDeniedSerial.Load()
+	if code := get(revoked); code != 403 {
+		t.Fatalf("a revoked certificate with the agent key: %d, want 403", code)
+	}
+	if e.s.metricsData.mtlsDeniedSerial.Load() != before+1 {
+		t.Fatal("the denied-serial counter was not incremented")
+	}
+}
+
 func TestAnInvalidModeFailsClosed(t *testing.T) {
 	t.Setenv("NETRA_API_KEY", "k")
 	t.Setenv("NETRA_AGENT_KEY", "a")
