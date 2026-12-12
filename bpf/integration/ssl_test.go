@@ -69,6 +69,21 @@ for i in range(n):
 type tlsFixture struct {
 	port   int
 	server *exec.Cmd
+	// pids are the server and every client this fixture started. The uprobes sit on the system's
+	// libssl, so they also see any other process on the machine that does TLS (on a shared CI runner
+	// that is not rare). Tests that count exactly keep only these processes' events, through own.
+	pids map[uint32]bool
+}
+
+// own returns the captures that came from this fixture's own server and clients.
+func (f *tlsFixture) own(s []sslCapture) []sslCapture {
+	var out []sslCapture
+	for _, e := range s {
+		if f.pids[e.PID] {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // startHTTPSServer generates a throwaway certificate and starts the server, which
@@ -112,14 +127,21 @@ func startHTTPSServer(t *testing.T) *tlsFixture {
 	case <-time.After(10 * time.Second):
 		t.Skip("the HTTPS server did not start in time")
 	}
-	return &tlsFixture{port: port, server: srv}
+	return &tlsFixture{port: port, server: srv, pids: map[uint32]bool{uint32(srv.Process.Pid): true}}
 }
 
 func (f *tlsFixture) get(t *testing.T, n int, paths ...string) {
 	t.Helper()
 	args := append([]string{"-c", httpsClientPy, fmt.Sprint(f.port), fmt.Sprint(n)}, paths...)
-	if out, err := exec.Command("python3", args...).CombinedOutput(); err != nil {
-		t.Fatalf("client: %v: %s", err, out)
+	cmd := exec.Command("python3", args...)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("client: %v", err)
+	}
+	f.pids[uint32(cmd.Process.Pid)] = true
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("client: %v: %s", err, out.String())
 	}
 }
 
@@ -201,10 +223,11 @@ func TestSSLLoadsAttachesAndCapturesRealTLSPlaintext(t *testing.T) {
 	// The client hands its request to SSL_write and the server gets it from SSL_read:
 	// the same plaintext, before encryption and after decryption.
 	want := "GET " + path + " HTTP/1.1"
-	got := h.waitFor(t, "the request and response in plaintext", func(s []sslCapture) bool {
+	got := f.own(h.waitFor(t, "the request and response in plaintext", func(s []sslCapture) bool {
+		s = f.own(s)
 		return hasPrefixEvent(s, true, want) && hasPrefixEvent(s, false, want) &&
 			hasPrefixEvent(s, true, "HTTP/1.0 200") && hasPrefixEvent(s, false, "HTTP/1.0 200")
-	})
+	}))
 	for _, e := range got {
 		if e.PID == 0 || e.Comm == "" || e.CgroupID == 0 || e.SSL == 0 {
 			t.Errorf("event missing identity: %+v", e.Event)
@@ -272,7 +295,7 @@ func TestSSLCountsEveryRequestAndItsStatus(t *testing.T) {
 	var served l7sample.ProtoStats
 	for time.Now().Before(deadline) {
 		h.mu.Lock()
-		got := append([]sslCapture(nil), h.got...)
+		got := f.own(h.got)
 		h.mu.Unlock()
 		counters = l7sample.NewCounters()
 		for _, e := range got {
