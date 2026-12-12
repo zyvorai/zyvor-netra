@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Policies: short values no longer break mid-word in narrow cards.** In the simulation list, `TCP/8080` and similar protocol/port tags stay on one line. In Existing policies, the namespace now drops under the policy name instead of being squeezed beside it and split into pieces such as "sh" and "op".
+
 - **The website gallery shows the current console.** The Product tour page now uses the 13 current console screenshots and the congestion-to-capture recording, each following the reader's light or dark mode. It no longer loads the old `docs/ux/current/` captures or `capture-diagnostics-demo.gif`.
 
 - **The console can enter a break-glass justification when enforcement is refused.** When the lease rails refuse to start enforcement because a staged rule is a catch-all or reaches a protected destination, the eBPF page now shows the reason with a justification field and an **Enforce anyway** button (8 to 200 characters, recorded in the audit log). Before this, the waiver needed `netractl` or the API. A breadth refusal still shows only the message.

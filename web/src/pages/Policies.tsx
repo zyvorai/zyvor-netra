@@ -418,7 +418,7 @@ export default function Policies() {
             {!simulation.note && (
               <div className="list">
                 {(simulation.results || []).map((r, i) => (
-                  <div className={`insightrow ${r.verdict === 'denied' ? 'warning' : r.verdict === 'unverified' ? 'info' : 'low'}`} key={i}>
+                  <div className={`insightrow simrow ${r.verdict === 'denied' ? 'warning' : r.verdict === 'unverified' ? 'info' : 'low'}`} key={i}>
                     <b>{r.verdict}</b>
                     <span className="truncate" title={r.target} aria-label={r.target}>{r.target}</span>
                     <code>{r.protocol}{r.port ? `/${r.port}` : ''}</code>
