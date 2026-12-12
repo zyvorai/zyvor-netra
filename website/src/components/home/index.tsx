@@ -3,6 +3,7 @@ import type {ReactNode} from 'react';
 import clsx from 'clsx';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import ThemedImage from '@theme/ThemedImage';
 import Reveal from '@site/src/components/Reveal';
 import facts from '@site/src/data/facts.generated.json';
 import {Section} from '@site/src/components/marketing/Shell';
@@ -148,16 +149,22 @@ export function StackScene(): ReactNode {
 
 /* --------------------------------------------------------- walkthrough */
 
+// Console captures under docs/ux/console/, each in a light and a dark variant (the Docusaurus static
+// directory is docs/ux, so they are served from /console/). Synthetic lab data.
 const SHOTS = [
-  {id: 'overview', label: 'Overview', src: '/current/00-overview.png', q: 'What is the cluster doing right now?', body: 'Live datapath diagram, Ask Netra and agent health — from a running lab deployment.', to: '/docs/getting-started/quickstart', cta: 'Quickstart'},
-  {id: 'surfaces', label: 'Surfaces', src: '/current/01-surfaces.png', q: 'What encrypted and threat surfaces exist?', body: 'P1–P5 observe boards: TLS/JA3, encrypted DNS, shadow SaaS, destination risk — no decrypt.', to: '/docs/getting-started/features', cta: 'Feature map'},
-  {id: 'handoff', label: 'Handoff', src: '/current/02-handoff.png', q: 'What should the next on-call see?', body: 'Observe-only shift pack: report, coverage, fleet, audit and drop reasons — never extends a lease.', to: '/docs/getting-started/features', cta: 'Feature map'},
-  {id: 'listen', label: 'Listen Queues', src: '/current/12-listen-queues.png', q: 'Which accept queues are about to refuse?', body: 'TCP listen depth and softirq/softnet histogram buckets from each agent.', to: '/docs/diagnose/drop-diagnostics', cta: 'Drop diagnostics'},
-  {id: 'integrity', label: 'Process Integrity', src: '/current/13-process-integrity.png', q: 'Did a process change caps, netns or its binary?', body: 'Cap / netns / exe-hash drift on datapath-tracked processes — comm and pid only.', to: '/docs/getting-started/features', cta: 'Feature map'},
+  {id: 'overview', label: 'Overview', name: 'overview', q: 'What is the cluster doing right now?', body: 'The live datapath, packet and DNS rates, and which agents are reporting.', to: '/docs/getting-started/quickstart', cta: 'Quickstart'},
+  {id: 'drops', label: 'Drops', name: 'drops', q: 'Why are packets being dropped?', body: 'Kernel drop reasons, softnet pressure and policy-aware findings in one place.', to: '/docs/diagnose/drop-diagnostics', cta: 'Drop diagnostics'},
+  {id: 'congestion', label: 'Congestion', name: 'congestion', q: 'Where in the stack is it slow?', body: 'Per-node kernel findings from the NIC to the socket, each with its evidence and a next step.', to: '/docs/getting-started/features', cta: 'Feature map'},
+  {id: 'capture', label: 'Capture', name: 'capture', q: 'What is actually on the wire?', body: 'Filtered, time-bounded packet capture per node, streamed live.', to: '/docs/diagnose/capture', cta: 'Packet capture'},
+  {id: 'preview', label: 'Policy preview', name: 'preview', q: 'What would this policy break?', body: 'A preflight plan and a simulation against observed traffic, before anything is applied.', to: '/docs/contain/deny-preview', cta: 'Deny preview'},
 ] as const;
 
-function Shot({src, alt}: {src: string; alt: string}): ReactNode {
-  return <img className={s.shot} src={useBaseUrl(src)} alt={alt} loading="lazy" />;
+function Shot({name, alt}: {name: string; alt: string}): ReactNode {
+  const sources = {
+    light: useBaseUrl(`/console/${name}-light.webp`),
+    dark: useBaseUrl(`/console/${name}-dark.webp`),
+  };
+  return <ThemedImage className={s.shot} sources={sources} alt={alt} loading="lazy" />;
 }
 
 export function Walkthrough(): ReactNode {
@@ -168,11 +175,11 @@ export function Walkthrough(): ReactNode {
       id="product"
       eyebrow="The product"
       title="A real dashboard, captured live."
-      lede="Every screenshot comes from a running lab deployment, not a mockup.">
+      lede="The console, in light and dark, on a synthetic lab dataset.">
       <Reveal>
         <Tabs items={SHOTS} value={id} onChange={setId} label="Dashboard pages" />
         <div className={s.panel}>
-          <Shot src={cur.src} alt={`Netra ${cur.label} page`} />
+          <Shot name={cur.name} alt={`Netra ${cur.label} page`} />
           <div className={s.panelText}>
             <h3>{cur.label}</h3>
             <p className={s.q}>{cur.q}</p>
