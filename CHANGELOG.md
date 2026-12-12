@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **Console visuals and README cards.** Empty lists in the console now show a small eye glyph in the page accent colour (light and dark), and the sign-in screen has a soft aurora background. The README capability, how-it-works and lease-safety cards come in a light variant and switch with the reader's theme; all cards use the Netra eye mark.
+- **Landing page feature screenshots.** The six feature sections (Congestion Map, Path, Capture, Decode, Preview, Lock down) use current-console screenshots in light and dark, on synthetic lab data, replacing older crops (one of which showed a real node IP). `web/tests/marketing-shots.cjs` regenerates them.
+
 - **Fix: the datapath rate label overlapped the agent node.** On the Overview, the "N pkt/s · N blocked/s" label sat across the netra-agent and netrad nodes and covered their text. It now sits below the node row.
 - **Landing page hero is theme-aware.** The hero screenshot is the current Overview, in light and dark, taken from synthetic lab data (`web/tests/marketing-shots.cjs`); the page picks the one matching the visitor's theme.
 
