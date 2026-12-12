@@ -248,7 +248,7 @@ export default function DatapathHero({
           </g>
         ))}
         {!vertical && ppsLabel && (
-          <text className="dp-rate-label" x={rateMid.x} y={rateMid.y - 10} textAnchor="middle">
+          <text className="dp-rate-label" x={rateMid.x} y={agent.y + nh / 2 + 22} textAnchor="middle">
             {ppsLabel}
             {blkLabel ? ` · ${blkLabel}` : ''}
           </text>
