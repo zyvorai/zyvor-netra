@@ -52,6 +52,7 @@ func main() {
 		}
 	}()
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(log) // env parsing warns through the default logger
 	applyMemoryLimit(log)
 	allowUnauthenticated := strings.EqualFold(strings.TrimSpace(os.Getenv("NETRA_ALLOW_UNAUTHENTICATED")), "true")
 	if !allowUnauthenticated {
@@ -819,6 +820,7 @@ func envUint32(key string, def uint32) uint32 {
 	}
 	n, err := strconv.ParseUint(raw, 10, 32)
 	if err != nil {
+		warnBadEnv(key, raw, def)
 		return def
 	}
 	return uint32(n)
@@ -1201,36 +1203,49 @@ func env(k, d string) string {
 
 func envDuration(k string, d time.Duration) time.Duration {
 	if raw := strings.TrimSpace(os.Getenv(k)); raw != "" {
-		if parsed, err := time.ParseDuration(raw); err == nil {
+		parsed, err := time.ParseDuration(raw)
+		if err == nil {
 			return parsed
 		}
+		// A bare number such as "30" is the usual mistake: it needs a unit.
+		slog.Warn("ignoring an invalid duration; using the default", "env", k, "value", raw, "default", d.String(), "hint", "write it with a unit, for example 30s or 5m")
 	}
 	return d
 }
 
 func envInt(k string, d int) int {
 	if raw := strings.TrimSpace(os.Getenv(k)); raw != "" {
-		if parsed, err := strconv.Atoi(raw); err == nil {
+		parsed, err := strconv.Atoi(raw)
+		if err == nil {
 			return parsed
 		}
+		warnBadEnv(k, raw, d)
 	}
 	return d
 }
 
+func warnBadEnv(k, raw string, d any) {
+	slog.Warn("ignoring an invalid setting; using the default", "env", k, "value", raw, "default", d)
+}
+
 func envFloat(k string, d float64) float64 {
 	if raw := strings.TrimSpace(os.Getenv(k)); raw != "" {
-		if parsed, err := strconv.ParseFloat(raw, 64); err == nil {
+		parsed, err := strconv.ParseFloat(raw, 64)
+		if err == nil {
 			return parsed
 		}
+		warnBadEnv(k, raw, d)
 	}
 	return d
 }
 
 func envUint64(k string, d uint64) uint64 {
 	if raw := strings.TrimSpace(os.Getenv(k)); raw != "" {
-		if parsed, err := strconv.ParseUint(raw, 10, 64); err == nil {
+		parsed, err := strconv.ParseUint(raw, 10, 64)
+		if err == nil {
 			return parsed
 		}
+		warnBadEnv(k, raw, d)
 	}
 	return d
 }
