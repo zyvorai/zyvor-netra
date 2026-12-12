@@ -1805,9 +1805,7 @@ func insightCmd() error {
 			return []string{boardStr(m["host"]), boardStr(m["status"]), boardStr(m["risk"]), boardStr(m["category"]), boardFirst(boardStr(m["namespace"])+"/"+boardStr(m["pod"]), boardStr(m["workload"])), fmt.Sprintf("%.0f", boardNum(m["packets"]))}
 		}, os.Args[3:])
 	case "experience":
-		return surfaceTableCmd("/api/v1/insights/experience", []string{"workloads", "rows", "items"}, []string{"NS/POD", "SCORE", "SEVERITY", "RETRANS", "DNSFAIL"}, func(m map[string]any) []string {
-			return []string{boardFirst(boardStr(m["namespace"])+"/"+boardStr(m["pod"]), boardStr(m["workload"])), fmt.Sprintf("%.0f", boardNum(m["score"])), boardStr(m["severity"]), fmt.Sprintf("%.0f", boardNum(m["retransmits"])), fmt.Sprintf("%.0f", boardNum(m["dnsFailures"]))}
-		}, os.Args[3:])
+		return surfaceTableCmd("/api/v1/insights/experience", []string{"workloads", "rows", "items"}, experienceHeaders, experienceRow, os.Args[3:])
 	case "red":
 		p := "/api/v1/insights/red"
 		if len(os.Args) > 3 {

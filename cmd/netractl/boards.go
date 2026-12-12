@@ -227,3 +227,55 @@ func surfaceTableCmd(path string, listKeys []string, headers []string, cols func
 	}
 	return nil
 }
+
+// experienceHeaders and experienceRow lay out `netractl insights experience`. The API sends
+// "retransmissions" and "workloadName"; the older names are accepted too. Connect and DNS timings
+// are shown as "—" when there were no samples, never as zero.
+var experienceHeaders = []string{"NS/POD", "SCORE", "SEVERITY", "CONNECT", "DNS", "RETRANS", "DNSFAIL"}
+
+func experienceRow(m map[string]any) []string {
+	retrans := m["retransmissions"]
+	if retrans == nil {
+		retrans = m["retransmits"]
+	}
+	name := boardStr(m["workloadName"])
+	if name == "" {
+		name = boardStr(m["workload"])
+	}
+	nsPod := ""
+	if ns, pod := boardStr(m["namespace"]), boardStr(m["pod"]); ns != "" || pod != "" {
+		nsPod = ns + "/" + pod
+	}
+	return []string{
+		boardFirst(nsPod, name),
+		fmt.Sprintf("%.0f", boardNum(m["score"])),
+		boardStr(m["severity"]),
+		boardLatencyUS(m["avgConnectUs"]),
+		boardLatencyUS(m["avgDnsUs"]),
+		fmt.Sprintf("%.0f", boardNum(retrans)),
+		fmt.Sprintf("%.0f", boardNum(m["dnsFailures"])),
+	}
+}
+
+// boardLatencyUS formats microseconds as "850µs", "12ms" or "1.2s", and "—" for zero or missing.
+func boardLatencyUS(v any) string {
+	us := boardNum(v)
+	switch {
+	case us <= 0:
+		return "—"
+	case us < 1000:
+		return fmt.Sprintf("%.0fµs", us)
+	case us < 1_000_000:
+		if ms := us / 1000; ms < 10 {
+			return fmt.Sprintf("%.1fms", ms)
+		} else {
+			return fmt.Sprintf("%.0fms", ms)
+		}
+	default:
+		if s := us / 1_000_000; s < 10 {
+			return fmt.Sprintf("%.1fs", s)
+		} else {
+			return fmt.Sprintf("%.0fs", s)
+		}
+	}
+}
