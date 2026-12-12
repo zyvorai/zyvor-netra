@@ -89,7 +89,7 @@ func Build(agents []models.AgentStatus, fps []tlsfp.Observation, limit int) Resu
 				continue
 			}
 			out.MissingSNI++
-			if len(out.Findings) < limit {
+			{
 				out.Findings = append(out.Findings, Finding{
 					Kind: "missing-sni", HostOrIP: c.RemoteIP, Node: a.Node,
 					Namespace: c.Namespace, Pod: c.Pod, Packets: c.Attempts,
@@ -106,7 +106,7 @@ func Build(agents []models.AgentStatus, fps []tlsfp.Observation, limit int) Resu
 			for _, suf := range echCDN {
 				if host == suf || strings.HasSuffix(host, "."+suf) {
 					out.ECHCDN++
-					if len(out.Findings) < limit {
+					{
 						out.Findings = append(out.Findings, Finding{
 							Kind: "ech-cdn", HostOrIP: host, Node: a.Node,
 							Namespace: t.Namespace, Pod: t.Pod, Packets: t.Handshakes,
@@ -124,7 +124,7 @@ func Build(agents []models.AgentStatus, fps []tlsfp.Observation, limit int) Resu
 			continue
 		}
 		out.ECHHello++
-		if len(out.Findings) < limit {
+		{
 			out.Findings = append(out.Findings, Finding{
 				Kind: "ech-hello", HostOrIP: o.SNI, Node: o.Node, Packets: o.Count,
 				Severity:  "high",
@@ -132,10 +132,13 @@ func Build(agents []models.AgentStatus, fps []tlsfp.Observation, limit int) Resu
 			})
 		}
 	}
-	sort.Slice(out.Findings, func(i, j int) bool {
+	// Rank before cutting: ech-hello (high) is collected last, so cutting in
+	// collection order would drop it first. The counters above already cover
+	// every finding.
+	sort.SliceStable(out.Findings, func(i, j int) bool {
 		return sev(out.Findings[i].Severity) > sev(out.Findings[j].Severity)
 	})
-	if len(out.Findings) >= limit {
+	if len(out.Findings) > limit {
 		out.Capped = true
 		out.Findings = out.Findings[:limit]
 	}
