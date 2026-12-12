@@ -9,6 +9,7 @@ import { bytesRate } from '../components/kit/format';
 import { ListEmpty } from '../components/Toolbar';
 import { Radio, Waves } from 'lucide-react';
 import { useRoute } from '../hooks/useInvestigation';
+import { captureFilterFromScope } from '../lib/investigation';
 import { decodeDetailed, decodeL3L4, hexDump, layerClass } from '../lib/packetDecode';
 import { buildIPIndex, labelForIP } from '../lib/workloadAttribution';
 import { bucketRates, toCSV, type ExportRow } from '../lib/captureExport';
@@ -136,6 +137,15 @@ export default function Capture() {
     if (route.scope.node) setSelectedNodes((prev) => (prev.includes(route.scope.node) ? prev : [route.scope.node]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.scope.node]);
+  // "Capture this connection" from the connection drawer also carries a protocol, host and port. They only
+  // fill the form (checked first); the capture still starts with the Start capture button.
+  useEffect(() => {
+    const f = captureFilterFromScope(route.scope);
+    if (!f.protocol && !f.host && !f.port) return;
+    setProtocol(f.protocol);
+    setHost(f.host);
+    setPort(f.port);
+  }, [route.scope.protocol, route.scope.host, route.scope.port]);
   // Reuses the same GET /api/v1/ebpf/kernel-network the Congestion Map
   // already polls — no new backend endpoint — to suggest a capture when a
   // node has a live critical finding, so there's evidence gathered close

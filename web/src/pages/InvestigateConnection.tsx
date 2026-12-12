@@ -6,7 +6,7 @@ import { api } from '../api';
 import { copyText } from '../lib/toast';
 import ExplainFinding from '../components/ExplainFinding';
 import { navigate, useRoute } from '../hooks/useInvestigation';
-import { routeHash } from '../lib/investigation';
+import { emptyScope, routeHash } from '../lib/investigation';
 import ErrorNote from '../components/ui/ErrorNote';
 
 type Event = {
@@ -107,6 +107,7 @@ export default function InvestigateConnection() {
 
   const copyLink = () => {
     const hash = routeHash('investigate', {
+      ...emptyScope,
       namespace: form.namespace,
       pod: form.pod,
       node: form.node,

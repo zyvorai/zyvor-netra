@@ -1,6 +1,6 @@
 // Read-only views over AgentReport. Never infer a winning policy from current config.
-export type Scope = { namespace: string; pod: string; node: string; query: string; direction: string; protocol: string; action: string };
-export const emptyScope: Scope = { namespace: '', pod: '', node: '', query: '', direction: '', protocol: '', action: '' };
+export type Scope = { namespace: string; pod: string; node: string; query: string; direction: string; protocol: string; action: string; host: string; port: string };
+export const emptyScope: Scope = { namespace: '', pod: '', node: '', query: '', direction: '', protocol: '', action: '', host: '', port: '' };
 export const pages = ['overview', 'connections', 'workloads', 'explain', 'pods', 'vms', 'investigate', 'flow-observe', 'health', 'path', 'drops', 'congestion', 'sysctl-audit', 'node-resources', 'l7', 'deny-preview', 'deny-leases', 'netlink', 'bpf-attachments', 'ebpf-maps', 'detect', 'surfaces', 'tls-fingerprints', 'features', 'insights', 'topology', 'incidents', 'incident-timeline', 'what-changed', 'incident-bundle', 'network-risk', 'flow-drift', 'security-review', 'policy-coverage', 'policies', 'flows', 'ebpf', 'audit', 'report', 'scorecard', 'talkers', 'fleet', 'traffic', 'capture', 'metrics', 'metric-anomalies', 'metric-alerts', 'ai', 'handoff', 'slo', 'drop-reasons', 'listen-queues', 'process-integrity'] as const;
 export type Route = { page: typeof pages[number]; scope: Scope };
 export function readRoute(hash: string): Route {
@@ -64,3 +64,32 @@ export function coverage(agents: Agent[]) {
     partial: agents.filter(a => a.stale === false && a.programs?.some(p => !p.attached)).length };
 }
 export function endpoint(ip?: string, port?: number) { return ip ? `${ip.includes(':') ? `[${ip}]` : ip}${port ? `:${port}` : ''}` : 'Unknown'; }
+
+const CAPTURE_PROTOCOLS = ['tcp', 'udp', 'icmp', 'icmpv6'];
+
+/**
+ * The capture filter a route asks for, checked so a hand-edited link cannot put junk in the form:
+ * a protocol the capture form offers, a host that looks like an IP address, a port from 1 to 65535.
+ * Anything else comes back empty.
+ */
+export function captureFilterFromScope(scope: Pick<Scope, 'protocol' | 'host' | 'port'>): { protocol: string; host: string; port: string } {
+  const protocol = scope.protocol.trim().toLowerCase();
+  const host = scope.host.trim();
+  const port = scope.port.trim();
+  const portNumber = /^\d{1,5}$/.test(port) ? Number(port) : 0;
+  return {
+    protocol: CAPTURE_PROTOCOLS.includes(protocol) ? protocol : '',
+    host: host.length <= 45 && /^[0-9a-fA-F:.]+$/.test(host) && /[.:]/.test(host) ? host : '',
+    port: portNumber >= 1 && portNumber <= 65535 ? String(portNumber) : '',
+  };
+}
+
+/** The route patch that opens Capture filtered to one connection: its node, protocol and destination. */
+export function captureScopeForEvent(event: Pick<NetworkEvent, 'protocol' | 'destinationIp' | 'destinationPort'> & { node?: string }): Partial<Scope> {
+  return {
+    node: event.node || '',
+    protocol: String(event.protocol || '').toLowerCase(),
+    host: event.destinationIp || '',
+    port: event.destinationPort ? String(event.destinationPort) : '',
+  };
+}
