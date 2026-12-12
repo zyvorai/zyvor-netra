@@ -650,6 +650,11 @@ main {
 }
 .hero { max-width: 900px; }
 .page-hero { animation: fadeRise 0.45s var(--ease-apple) both; }
+/* Inner pages: a compact header so the data starts in the first screen.
+   The Overview keeps the large .hero. */
+.page-hero { margin: 8px 0 20px; }
+.page-hero h1 { font-size: clamp(28px, 3.2vw, 38px); margin: 4px 0 8px; max-width: 28ch; }
+.page-hero p { font-size: 16px; max-width: 76ch; }
 .hero h1,
 .page-hero h1 {
   text-wrap: balance;
@@ -1301,6 +1306,13 @@ code {
   border: 1px dashed color-mix(in srgb, var(--page-accent, var(--apple-blue)) 28%, var(--hairline-1));
   background: color-mix(in srgb, var(--page-accent, var(--apple-blue)) 6%, transparent);
 }
+/* Dark: the dashed edge nearly vanished; give it a visible hairline and fill. */
+[data-theme="dark"] .empty-state,
+[data-theme="dark"] .card .empty-state {
+  border-color: color-mix(in srgb, var(--page-accent, var(--apple-blue)) 42%, rgba(255, 255, 255, 0.18));
+  background: color-mix(in srgb, var(--page-accent, var(--apple-blue)) 10%, rgba(255, 255, 255, 0.02));
+  color: var(--text-primary);
+}
 
 /* Severity pill covering the full status range (critical/high/medium/low/
    warning/info) — .blocked stays separate, it's a boolean flag, not a
@@ -1937,6 +1949,17 @@ code {
     scrollbar-width: none;
     /* No mask-image here: it would also clip the fixed menu panel, which is a
        descendant of this strip. */
+  }
+  /* Sticky fade on the right edge: tells people the strip scrolls. */
+  .navlinks::after {
+    content: "";
+    position: sticky;
+    right: 0;
+    flex: 0 0 32px;
+    align-self: stretch;
+    margin-left: -32px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--nav-bg) 85%);
   }
   .navlinks button,
   .nav .navlinks > button {

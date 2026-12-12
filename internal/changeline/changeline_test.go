@@ -141,3 +141,21 @@ func TestTruncationKeepsUntimedState(t *testing.T) {
 		t.Fatalf("trunc %v %d", r.Truncated, len(r.Entries))
 	}
 }
+
+func TestUndefinedAlertStateReadsAsNoData(t *testing.T) {
+	i := in()
+	i.Alerts = []AlertChange{{At: t0, Rule: "srtt", Node: "n1", From: "clear", To: "undefined"}}
+	r := Build(i)
+	found := false
+	for _, e := range r.Entries {
+		if strings.Contains(e.Summary, "has no data yet") {
+			found = true
+		}
+		if strings.Contains(e.Summary, "undefined") {
+			t.Fatalf("raw state leaked into summary: %q", e.Summary)
+		}
+	}
+	if !found {
+		t.Fatalf("no entry for the undefined alert: %+v", r.Entries)
+	}
+}
