@@ -120,6 +120,25 @@ the resolved `kind`, `role` and `identity` for the current credential.
 Denials are logged (actor, role, needed role, route) and counted in
 `netra_rbac_denied_total`.
 
+### Workload console sessions
+
+With the workload console on (`NETRA_WORKLOAD_CONSOLE=true`), opening a pod log
+stream, a pod shell or a VM display is an admin-only action and is recorded in
+the audit trail before the session opens:
+
+| Action | Target | Details |
+|---|---|---|
+| `console.logs.open` / `.close` | `namespace/pod` | container, tail lines, follow; seconds on close |
+| `console.exec.open` / `.close` | `namespace/pod` | container, the program, how many arguments it got; seconds on close |
+| `console.vnc.open` / `.close` | `namespace/vm` | seconds on close |
+
+The record names the program (`sh`, `curl`) and the argument count, never the
+arguments: they can hold a token typed into a one-liner. What is typed or printed
+inside a session is not recorded. If the audit event cannot be written (state
+storage failing) the console is not opened and the request gets `503`, so there is
+no unrecorded shell into a workload. If the controller has no Kubernetes client the
+console routes return `502`.
+
 ## `/metrics`
 
 Open by default, exactly as before. With `NETRA_METRICS_TOKEN` set it needs that

@@ -14,6 +14,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/zyvorai/netra/internal/kube"
+	"github.com/zyvorai/netra/internal/models"
 )
 
 var consoleUpgrader = websocket.Upgrader{
@@ -27,7 +28,38 @@ func (s *Server) requireConsole(w http.ResponseWriter) bool {
 		errorJSON(w, http.StatusNotFound, "workload console is disabled; set NETRA_WORKLOAD_CONSOLE=true")
 		return false
 	}
+	if s.kube == nil {
+		errorJSON(w, http.StatusBadGateway, "the Kubernetes API is not reachable from this controller")
+		return false
+	}
 	return true
+}
+
+// auditConsole records that the caller is opening a console: a log stream, a
+// shell in a pod, or a VM display. These are the most powerful reads Netra has
+// (a shell can do anything the pod can), so the event is written before the
+// session opens and the session is refused when it cannot be written, the same
+// stance as a lease: no unrecorded access. The returned func records the end of
+// the session with its length; call it when the session closes.
+func (s *Server) auditConsole(w http.ResponseWriter, r *http.Request, kind, target string, details map[string]any) (end func(), ok bool) {
+	if s.store == nil {
+		return func() {}, true
+	}
+	who := actor(r)
+	start := time.Now().UTC()
+	if err := s.store.AddAudit(models.AuditEvent{At: start, Actor: who, Action: "console." + kind + ".open", Target: target, Details: details}); err != nil {
+		if s.log != nil {
+			s.log.Error("console not opened: audit event could not be written", "kind", kind, "target", target, "error", err)
+		}
+		errorJSON(w, http.StatusServiceUnavailable, "the audit log could not be written; the console was not opened")
+		return nil, false
+	}
+	return func() {
+		_ = s.store.AddAudit(models.AuditEvent{
+			At: time.Now().UTC(), Actor: who, Action: "console." + kind + ".close", Target: target,
+			Details: map[string]any{"seconds": int(time.Since(start).Seconds())},
+		})
+	}, true
 }
 
 func (s *Server) streamPodLogs(w http.ResponseWriter, r *http.Request) {
@@ -51,6 +83,11 @@ func (s *Server) streamPodLogs(w http.ResponseWriter, r *http.Request) {
 	}
 	follow := !strings.EqualFold(r.URL.Query().Get("follow"), "false")
 
+	end, ok := s.auditConsole(w, r, "logs", ns+"/"+name, map[string]any{"container": container, "tailLines": tail, "follow": follow})
+	if !ok {
+		return
+	}
+	defer end()
 	body, err := s.kube.StreamPodLogs(r.Context(), ns, name, container, tail, follow)
 	if err != nil {
 		errorJSON(w, 502, err.Error())
@@ -100,6 +137,16 @@ func (s *Server) proxyPodExec(w http.ResponseWriter, r *http.Request) {
 	} else {
 		command = strings.Fields(cmdRaw)
 	}
+
+	// The audit record names the program and how many arguments it got, not the
+	// arguments: they can carry a token or a password typed into a one-liner.
+	end, ok := s.auditConsole(w, r, "exec", ns+"/"+name, map[string]any{
+		"container": container, "program": command[0], "args": len(command) - 1,
+	})
+	if !ok {
+		return
+	}
+	defer end()
 
 	browser, err := consoleUpgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -183,6 +230,12 @@ func (s *Server) proxyVMVnc(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, "namespace and name are required")
 		return
 	}
+
+	end, ok := s.auditConsole(w, r, "vnc", ns+"/"+name, nil)
+	if !ok {
+		return
+	}
+	defer end()
 
 	browser, err := consoleUpgrader.Upgrade(w, r, nil)
 	if err != nil {
