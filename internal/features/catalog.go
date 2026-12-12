@@ -28,7 +28,7 @@ type Feature struct {
 	Scope       Scope  `json:"scope"`
 	HelmSet     string `json:"helmSet"`           // e.g. dnsdetect.enabled
 	EnvKey      string `json:"envKey,omitempty"`  // controller/agent env when applicable
-	EnvTrue     string `json:"envTrue,omitempty"` // value that means enabled (default "true"); "nonempty" = any non-empty
+	EnvTrue     string `json:"envTrue,omitempty"` // value that means enabled (default "true"); "nonempty" = any non-empty; "default-on" = on unless "false"
 	CLI         string `json:"cli"`               // netractl features enable <id>
 	Target      string `json:"target,omitempty"`  // deployment|daemonset for API patch
 }
@@ -38,7 +38,7 @@ func Catalog() []Feature {
 	return []Feature{
 		{ID: "agent", Title: "Node agent", Description: "Privileged DaemonSet on every node (eBPF observe + leased enforce).", Scope: ScopeCluster, HelmSet: "agent.enabled", CLI: "netractl features enable agent"},
 		{ID: "cilium", Title: "Cilium enrichment", Description: "Optional CiliumNetworkPolicy management and RBAC.", Scope: ScopeController, HelmSet: "cilium.enabled", EnvKey: "NETRA_CILIUM_ENABLED", Target: "deployment", CLI: "netractl features enable cilium"},
-		{ID: "hubble", Title: "Hubble flows", Description: "Optional Hubble Relay live flow stream.", Scope: ScopeController, HelmSet: "hubble.enabled", EnvKey: "NETRA_HUBBLE_ENABLED", Target: "deployment", CLI: "netractl features enable hubble"},
+		{ID: "hubble", Title: "Hubble flows", Description: "Optional Hubble Relay live flow stream.", Scope: ScopeController, HelmSet: "hubble.enabled", EnvKey: "NETRA_HUBBLE_ENABLED", EnvTrue: "default-on", Target: "deployment", CLI: "netractl features enable hubble"},
 		{ID: "dns-detect", Title: "DNS anomaly detect", Description: "GA observe-only DNS tunneling/DGA/NXDOMAIN heuristics (chart default on).", Scope: ScopeController, HelmSet: "dnsdetect.enabled", EnvKey: "NETRA_DNSDETECT_ENABLED", Target: "deployment", CLI: "netractl features enable dns-detect"},
 		{ID: "scan-detect", Title: "Scan detect", Description: "GA observe-only port-scan / SYN-flood heuristics (chart default on).", Scope: ScopeController, HelmSet: "scandetect.enabled", EnvKey: "NETRA_SCANDETECT_ENABLED", Target: "deployment", CLI: "netractl features enable scan-detect"},
 		{ID: "automitigate", Title: "Auto-mitigate", Description: "GA leased volumetric response (SYN/UDP); acts only under an enforce lease.", Scope: ScopeController, HelmSet: "automitigate.enabled", EnvKey: "NETRA_AUTOMITIGATE_ENABLED", Target: "deployment", CLI: "netractl features enable automitigate"},
@@ -80,6 +80,9 @@ func EvalEnv(f Feature) (enabled bool, known bool) {
 	switch f.EnvTrue {
 	case "nonempty":
 		return raw != "", true
+	case "default-on":
+		// internal/hubble treats an unset variable as on; only "false" turns it off.
+		return !strings.EqualFold(raw, "false"), true
 	case "auto":
 		v := strings.ToLower(raw)
 		if v == "off" || v == "false" || v == "0" {
