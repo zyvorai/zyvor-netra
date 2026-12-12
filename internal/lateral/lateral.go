@@ -50,7 +50,20 @@ func Build(findings []scandetect.Finding, limit int) Result {
 		Playbooks:   []Playbook{},
 		Note:        "Review-only lateral-movement playbooks. Open an enforce lease before applying drafts; fails open when lease ends.",
 	}
+	// Findings arrive in map order. Rank them first and cut to the limit
+	// after, or a busy node returns an arbitrary subset that can leave the
+	// critical findings out.
+	ranked := make([]scandetect.Finding, 0, len(findings))
 	for _, f := range findings {
+		ranked = append(ranked, f)
+	}
+	sort.SliceStable(ranked, func(i, j int) bool {
+		if ri, rj := severityRank(ranked[i].Severity), severityRank(ranked[j].Severity); ri != rj {
+			return ri > rj
+		}
+		return ranked[i].ID < ranked[j].ID
+	})
+	for _, f := range ranked {
 		if len(out.Playbooks) >= limit {
 			break
 		}
@@ -112,9 +125,19 @@ func Build(findings []scandetect.Finding, limit int) Result {
 		}
 		out.Playbooks = append(out.Playbooks, pb)
 	}
-	sort.Slice(out.Playbooks, func(i, j int) bool {
-		return out.Playbooks[i].Severity > out.Playbooks[j].Severity
-	})
 	out.Count = len(out.Playbooks)
 	return out
+}
+
+// severityRank orders severities for display: critical first, unknown last.
+func severityRank(s scandetect.Severity) int {
+	switch s {
+	case scandetect.SevCritical:
+		return 3
+	case scandetect.SevWarning:
+		return 2
+	case scandetect.SevInfo:
+		return 1
+	}
+	return 0
 }
