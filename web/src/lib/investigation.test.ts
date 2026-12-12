@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureFilterFromScope, captureScopeForEvent, coverage, emptyScope, endpoint, eventRows, explainEvent, observedWorkloads, readRoute, routeHash, type Agent } from './investigation';
+import { captureFilterFromScope, captureScopeForEvent, captureScopeForFinding, protocolName, splitEndpoint, coverage, emptyScope, endpoint, eventRows, explainEvent, observedWorkloads, readRoute, routeHash, type Agent } from './investigation';
 const agents: Agent[] = [
   { node: 'edge-1', stale: false, observedAt: '2026-09-12T10:00:00Z', programs: [{ name: 'cgroup', attached: true }], workloads: [{ namespace: 'prod', pod: 'api', workloadKind: 'ReplicaSet', workloadName: 'api-abc' }], events: [
     { namespace: 'prod', pod: 'api', destinationIp: '2001:db8::1', destinationPort: 443, protocol: 'TCP', action: 'blocked', reason: 'cidr-deny', hook: 'cgroup', direction: 'egress', observedAt: '2026-09-12T09:59:00Z' },
@@ -81,5 +81,31 @@ describe('capture from a connection', () => {
     expect(captureFilterFromScope({ protocol: 'gre', host: 'example.com', port: '0' })).toEqual({ protocol: '', host: '', port: '' });
     expect(captureFilterFromScope({ protocol: '', host: '10.0.0.5; rm -rf', port: '70000' })).toEqual({ protocol: '', host: '', port: '' });
     expect(captureFilterFromScope({ protocol: '', host: '12345', port: '-1' })).toEqual({ protocol: '', host: '', port: '' });
+  });
+});
+
+describe('capture from a drop finding', () => {
+  it('splits an endpoint into host and port', () => {
+    expect(splitEndpoint('10.42.3.40:6379')).toEqual({ host: '10.42.3.40', port: '6379' });
+    expect(splitEndpoint('10.42.3.40')).toEqual({ host: '10.42.3.40', port: '' });
+    expect(splitEndpoint('[2001:db8::1]:443')).toEqual({ host: '2001:db8::1', port: '443' });
+    expect(splitEndpoint('[2001:db8::1]')).toEqual({ host: '2001:db8::1', port: '' });
+    expect(splitEndpoint('2001:db8::1')).toEqual({ host: '2001:db8::1', port: '' });
+    expect(splitEndpoint('')).toEqual({ host: '', port: '' });
+  });
+  it('names the IP protocols the capture form offers', () => {
+    expect([1, 6, 17, 58].map(protocolName)).toEqual(['icmp', 'tcp', 'udp', 'icmpv6']);
+    expect([protocolName(0), protocolName(47), protocolName(undefined)]).toEqual(['', '', '']);
+  });
+  it('builds a capture route from a finding and passes the capture form check', () => {
+    const patch = captureScopeForFinding({ node: 'edge-01', protocol: 6, dst: '10.42.3.40:6379' });
+    expect(patch).toEqual({ node: 'edge-01', protocol: 'tcp', host: '10.42.3.40', port: '6379' });
+    const route = readRoute(routeHash('capture', { ...emptyScope, ...patch }));
+    expect(captureFilterFromScope(route.scope)).toEqual({ protocol: 'tcp', host: '10.42.3.40', port: '6379' });
+    const v6 = captureScopeForFinding({ node: 'n', protocol: 58, dst: '[fe80::1]' });
+    expect(captureFilterFromScope({ ...emptyScope, ...v6 })).toEqual({ protocol: 'icmpv6', host: 'fe80::1', port: '' });
+  });
+  it('leaves the filter empty when the finding has no destination', () => {
+    expect(captureScopeForFinding({ node: 'n' })).toEqual({ node: 'n', protocol: '', host: '', port: '' });
   });
 });

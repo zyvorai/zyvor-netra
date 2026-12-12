@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Capture a drop finding's flow in one click.** Each policy-aware finding on the Drops page that names a node now has **Capture this flow**. It opens Capture on that node with the protocol, destination address and port filled in, in the same way as **Capture this connection**. It only fills the form; the capture starts when you press **Start capture**.
+
 - **Capture a connection straight from its evidence drawer.** The connection drawer (Connections, Investigate) has a **Capture this connection** button. It opens Capture with the connection's node, protocol, destination address and port already filled in. It only fills the form: the capture starts when you press **Start capture**. Values in the link that the form cannot take (an unknown protocol, a non-IP host, a port outside 1 to 65535) are ignored.
 
 - **Overview sparklines show movement in steady rates.** The four live-rate sparklines on the Overview page now zoom to the data instead of always starting at zero, so a rate that moves between 9,800 and 10,200 no longer draws as a flat line. The zoom never covers less than 10% of the largest value, so ordinary noise is not stretched to the full height. Other sparklines keep the zero baseline.
