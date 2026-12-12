@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { navigate } from '../hooks/useInvestigation';
+import { captureScopeForFinding } from '../lib/investigation';
 import ExplainFinding from '../components/ExplainFinding';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
@@ -258,6 +260,18 @@ export default function Drops() {
               )}
               {f.attributionState === 'unmatched' && (
                 <span style={{ color: 'var(--text-tertiary)' }}>process not found</span>
+              )}
+              {f.node && f.dst && (
+                <div className="toolbar">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    title="Opens Capture on this node with the protocol, destination and port filled in. Nothing starts until you press Start capture."
+                    onClick={() => navigate('capture', captureScopeForFinding(f))}
+                  >
+                    Capture this flow
+                  </button>
+                </div>
               )}
               <ExplainFinding page="drops" kind={f.code || 'policy-drop'} subject={`${f.src || ''} → ${f.dst || ''}`} message={`${f.explanation || ''} ${f.suggestion || ''}`} severity={f.confidence === 'exact' ? 'warning' : 'info'} />
             </div>

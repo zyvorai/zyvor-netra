@@ -93,3 +93,25 @@ export function captureScopeForEvent(event: Pick<NetworkEvent, 'protocol' | 'des
     port: event.destinationPort ? String(event.destinationPort) : '',
   };
 }
+
+/** Splits "10.0.0.5:443", "[2001:db8::1]:443", "10.0.0.5" or a bare IPv6 address into host and port. */
+export function splitEndpoint(value: string): { host: string; port: string } {
+  const v = (value || '').trim();
+  const bracketed = /^\[([^\]]+)\]:(\d+)$/.exec(v);
+  if (bracketed) return { host: bracketed[1], port: bracketed[2] };
+  if (/^\[[^\]]+\]$/.test(v)) return { host: v.slice(1, -1), port: '' };
+  const v4 = /^([^:]+):(\d+)$/.exec(v);
+  if (v4) return { host: v4[1], port: v4[2] };
+  return { host: v, port: '' };
+}
+
+/** The capture form's protocol name for an IP protocol number, or '' when the form has no such choice. */
+export function protocolName(n: number | undefined): string {
+  return ({ 1: 'icmp', 6: 'tcp', 17: 'udp', 58: 'icmpv6' } as Record<number, string>)[n || 0] || '';
+}
+
+/** The route patch that opens Capture filtered to a drop finding: its node, protocol and destination. */
+export function captureScopeForFinding(f: { node?: string; protocol?: number; dst?: string }): Partial<Scope> {
+  const { host, port } = splitEndpoint(f.dst || '');
+  return { node: f.node || '', protocol: protocolName(f.protocol), host, port };
+}
