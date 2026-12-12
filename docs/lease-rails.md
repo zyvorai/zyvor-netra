@@ -31,6 +31,8 @@ A refusal is HTTP 422 with the same stable `code` and `trips` as a denyset apply
 netractl ebpf mode enforce 15m --break-glass "INC-4411 isolating the compromised subnet"
 ```
 
+In the console, the same refusal appears under **Enforce lease** on the eBPF page with a justification field and an **Enforce anyway** button. The button stays disabled until the text is 8 to 200 characters. A breadth refusal shows only the message, because it cannot be waived.
+
 The justification (8 to 200 printable characters) is audited as `ebpf.enforce.breakglass` and shown on the timeline. The MCP tool `netra_ebpf_mode` takes the same `breakGlass` field.
 
 ## Break-glass
