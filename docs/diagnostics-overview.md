@@ -8,7 +8,10 @@ Netra v0.13 added a dedicated **Path Diagnostics** surface independent of Cilium
 
 A standalone TCX observer adds **edge-observed** handshake/RTT histograms and retransmit/RST/FIN counters alongside the socket-observed data above — pre-NAT-visible, seeing forwarded/NAT'd flows the local socket layer never attaches to. See `docs/edge-tcp-intel.md`.
 
-![TCP Path Diagnostics — pressure, connect latency, and edge TCP intel](ux/08-path-edge-intel.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="ux/console/path-dark.webp">
+  <img alt="TCP path diagnostics: transport pressure and connect latency per workload, with edge TCP intelligence." src="ux/console/path-light.webp">
+</picture>
 
 ## DNS Response Diagnostics
 
@@ -35,7 +38,10 @@ inventory. Netra never writes a sysctl. See
 
 The **Congestion Map** dashboard page turns this into a pictorial, cluster-wide view: every layer of the Linux network stack as a stage card across ingress/shared/egress columns, colored by the worst finding right now — a full tinted background per severity (`ok`/`warming`/`warning`/`critical`), not just a border, so a healthy cluster reads as a field of green instead of flat gray. Click a stage to drill into per-node detail, a trend sparkline, and a one-click "Capture on {node}" button that jumps straight into a live packet capture on the offending node.
 
-![Congestion Map — colored by severity, cluster-wide](ux/09-congestion-map.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="ux/console/congestion-dark.webp">
+  <img alt="The Congestion Map: each stage of the Linux network stack colored healthy, warning or critical." src="ux/console/congestion-light.webp">
+</picture>
 
 ## Packet Capture
 
@@ -43,13 +49,22 @@ The **Capture** dashboard page starts a filtered, time-bounded packet capture on
 
 Opt-in **auto-capture** (`NETRA_AUTO_CAPTURE` / Helm `alerting.autoCapture`) starts the same filtered capture automatically on critical softnet drops, Congestion Map findings, and drop-rate spikes, and persists classic PCAPs under `NETRA_AUTO_CAPTURE_DIR` with Download links in capture history. See `docs/capture.md` (backends, auto-capture, and the Linux `scripts/ci-auto-capture-veth.sh` / GitHub `auto-capture-veth` smoke).
 
-![Capture Live View — color-coded terminal feed with pod/VM attribution](ux/10-capture-live.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="ux/console/capture-dark.webp">
+  <img alt="Capture live view: a color-coded feed of packets with pod names." src="ux/console/capture-light.webp">
+</picture>
 
-![Wireshark-style packet detail, expanded from a live-view row](ux/11-capture-decode.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="ux/console/decode-dark.webp">
+  <img alt="A live-view row expanded into Frame, Ethernet and IP layers." src="ux/console/decode-light.webp">
+</picture>
 
 Full workflow — a Congestion Map finding to a live, decoded, color-coded capture on the offending node:
 
-![Netra live demo — Congestion Map finding to live packet capture](ux/capture-diagnostics-demo.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="ux/console/congestion-to-capture-dark.gif">
+  <img alt="A recording: from a critical Congestion Map finding to a live decoded capture on the offending node." src="ux/console/congestion-to-capture-light.gif">
+</picture>
 
 ## Behavior and Rate Insights
 

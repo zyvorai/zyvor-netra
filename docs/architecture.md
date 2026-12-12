@@ -38,7 +38,10 @@ Cilium RBAC is not rendered by Helm unless `cilium.enabled=true`. Hubble is disa
 
 When Cilium is enabled, the dashboard also exposes **Pods** and **VMs** (KubeVirt) pages: inventory, per-entity Hubble live flows, create/delete CNP rules pinned to the workload selector, and one-click **lock down / unlock** quarantine (`netra-lockdown-*`: deny-all ingress, DNS-only egress) through the same plan → receipt → apply path.
 
-![Pods inventory with one-click lock down / unlock](ux/06-lockdown.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="ux/console/lockdown-dark.webp">
+  <img alt="The Pods page with a pod selected and its Lock down, Unlock and Preflight buttons." src="ux/console/lockdown-light.webp">
+</picture>
 
 ## HTTPS default
 

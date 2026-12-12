@@ -150,6 +150,13 @@ Flows with pod and owner attribution, TCP health, DNS, TLS SNI and HTTP Host met
   <img alt="A live-view row expanded into a Wireshark-style decode: workload attribution, then Frame, Ethernet and IP layers with their fields." src="docs/ux/console/decode-light.webp">
 </picture>
 
+*From a Congestion Map finding to a decoded live capture on the offending node, in about twenty seconds (recorded against synthetic data).*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/congestion-to-capture-dark.gif">
+  <img alt="A recording of the console: a critical TCP accept queue finding on the Congestion Map, the stage detail, Capture on edge-02, a live packet feed, and one packet expanded into its layers." src="docs/ux/console/congestion-to-capture-light.gif">
+</picture>
+
 More: [DNS, ICMP, behavior and rate insights](docs/diagnostics-overview.md).
 
 ### Monitor

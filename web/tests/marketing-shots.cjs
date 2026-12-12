@@ -263,7 +263,34 @@ const readmeFx = () => ({
   '/api/v1/agents': readmeAgents(), '/api/v1/ebpf/rules': readmeRules(), '/api/v1/ebpf/config': readmeConfig(), '/api/v1/flows/history': readmeHistory(),
 });
 
+// Recorded flow (not a still): a Congestion Map finding to a live, decoded capture on the offending node.
+// Read-only: it selects a stage, opens a capture and expands a row. It never applies anything.
+async function congestionToCapture(page) {
+  const wait = (ms) => page.waitForTimeout(ms);
+  await wait(1800);
+  await page.locator('section.card', { hasText: 'Where the stack is under pressure' }).first().scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, -90));
+  await wait(2200);
+  await page.locator('.stage-cell.critical .stage-cell-body').first().click();
+  await wait(1200);
+  await page.locator('section.card', { hasText: 'STAGE DETAIL' }).first().scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, -90));
+  await wait(2600);
+  await page.getByRole('button', { name: /Capture on edge-0\d/ }).first().click();
+  await wait(1800);
+  try { await page.locator('label:has-text("Protocol") select').first().selectOption('tcp'); } catch (e) {}
+  await wait(600);
+  await page.getByRole('button', { name: 'Start capture' }).click();
+  await wait(1200);
+  await page.locator('section.card', { hasText: /live view/i }).first().scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, -100));
+  await wait(4200);
+  await page.locator('.flowrow.capture').nth(3).click();
+  await wait(2800);
+}
+
 const SHOTS = {
+  demo: { hash: '#page=congestion', video: true, ws: true, after: congestionToCapture },
   login: { hash: '#page=overview', noToken: true, clip: { x: 0, y: 0, width: 1440, height: 1010 },
     after: async (page) => { await page.addStyleTag({ content: 'html{overflow:hidden!important}' });
       await page.evaluate(() => { document.querySelectorAll('code').forEach((c) => { if (/localhost/.test(c.textContent)) c.textContent = 'netra.example.internal'; }); });
@@ -332,7 +359,9 @@ const SHOTS = {
     for (const name of names) {
       const shot = SHOTS[name];
       tick = 0;
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 1010 }, deviceScaleFactor: 2, colorScheme: theme });
+      const ctx = await browser.newContext(shot.video
+        ? { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, colorScheme: theme }
+        : { viewport: { width: 1440, height: 1010 }, deviceScaleFactor: 2, colorScheme: theme });
       await ctx.addInitScript(([t, noToken]) => {
         if (!noToken) localStorage.setItem('netra-token', 'lab');
         localStorage.setItem('netra-appearance', t);
@@ -359,6 +388,23 @@ const SHOTS = {
       }
       await page.goto(`${base}/${shot.hash}`);
       await page.waitForTimeout(SETTLE_MS);
+      if (shot.video) {
+        // Playwright's own video needs a separate ffmpeg download, so grab frames and let the caller assemble them.
+        const dir = `${out}/frames-${name}-${theme}`;
+        fs.rmSync(dir, { recursive: true, force: true });
+        fs.mkdirSync(dir, { recursive: true });
+        let grabbing = true, n = 0;
+        const t0 = Date.now();
+        const grab = (async () => { while (grabbing) { await page.screenshot({ path: `${dir}/f${String(n++).padStart(5, '0')}.png` }); } })();
+        await shot.after(page);
+        grabbing = false;
+        await grab;
+        const fps = (n / ((Date.now() - t0) / 1000)).toFixed(2);
+        fs.writeFileSync(`${dir}/fps.txt`, fps);
+        console.log('wrote', dir, n, 'frames at', fps, 'fps');
+        await ctx.close();
+        continue;
+      }
       if (shot.after) await shot.after(page);
       const file = `${out}/${name}-${theme}.png`;
       await page.screenshot({ path: file, clip: shot.clip });
