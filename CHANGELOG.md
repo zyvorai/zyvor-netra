@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Experience rows show connect and DNS timings.** `GET /api/v1/insights/experience` rows gain `avgDnsUs` and `maxDnsUs` (DNS answer time, averaged over answered lookups only), next to the existing `avgConnectUs` and `maxConnectUs`. The score is unchanged. The Surfaces Experience board now shows both timings, for example "connect 12 ms (max 40 ms) · dns 245 ms (max 900 ms)", so a slow connect and a slow lookup can be told apart. The retransmit count on those rows was never displayed, because the board read `retransmits` while the API sends `retransmissions`; it now shows.
+
 - **Capture a drop finding's flow in one click.** Each policy-aware finding on the Drops page that names a node now has **Capture this flow**. It opens Capture on that node with the protocol, destination address and port filled in, in the same way as **Capture this connection**. It only fills the form; the capture starts when you press **Start capture**.
 
 - **Capture a connection straight from its evidence drawer.** The connection drawer (Connections, Investigate) has a **Capture this connection** button. It opens Capture with the connection's node, protocol, destination address and port already filled in. It only fills the form: the capture starts when you press **Start capture**. Values in the link that the form cannot take (an unknown protocol, a non-IP host, a port outside 1 to 65535) are ignored.

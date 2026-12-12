@@ -25,6 +25,8 @@ type WorkloadScore struct {
 	SLOBreached  bool     `json:"sloBreached,omitempty"`
 	AvgConnectUS uint64   `json:"avgConnectUs,omitempty"`
 	MaxConnectUS uint64   `json:"maxConnectUs,omitempty"`
+	AvgDNSUS     uint64   `json:"avgDnsUs,omitempty"` // average DNS answer time over the answered lookups
+	MaxDNSUS     uint64   `json:"maxDnsUs,omitempty"`
 	Retransmits  uint64   `json:"retransmissions,omitempty"`
 	RTOs         uint64   `json:"rtos,omitempty"`
 	DNSFailures  uint64   `json:"dnsFailures,omitempty"`
@@ -56,6 +58,9 @@ type agg struct {
 	rtos               uint64
 	dnsFail            uint64
 	dnsQ               uint64
+	dnsResponses       uint64
+	dnsTotalUS         uint64
+	dnsMaxUS           uint64
 }
 
 // Build aggregates per-workload DX from agent reports.
@@ -96,6 +101,11 @@ func Build(agents []models.AgentStatus, limit int) Result {
 			x := ensure(k)
 			x.dnsFail += d.Failures
 			x.dnsQ += d.Queries
+			x.dnsResponses += d.Responses
+			x.dnsTotalUS += d.TotalLatencyUS
+			if d.MaxLatencyUS > x.dnsMaxUS {
+				x.dnsMaxUS = d.MaxLatencyUS
+			}
 		}
 	}
 	out := Result{
@@ -109,7 +119,11 @@ func Build(agents []models.AgentStatus, limit int) Result {
 		ws := WorkloadScore{
 			Namespace: k.ns, Pod: k.pod, WorkloadKind: k.kind, WorkloadName: k.name, Node: k.node,
 			Retransmits: x.retrans, RTOs: x.rtos, DNSFailures: x.dnsFail, DNSQueries: x.dnsQ,
-			MaxConnectUS: x.connectMaxUS,
+			MaxConnectUS: x.connectMaxUS, MaxDNSUS: x.dnsMaxUS,
+		}
+		// Latency is totalled over answered lookups, so divide by responses, not queries.
+		if x.dnsResponses > 0 {
+			ws.AvgDNSUS = x.dnsTotalUS / x.dnsResponses
 		}
 		if x.connectEstablished > 0 {
 			ws.AvgConnectUS = x.connectTotalUS / x.connectEstablished

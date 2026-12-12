@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { navigate, useRoute } from '../hooks/useInvestigation';
+import { experienceLatencyParts } from '../lib/latency';
 import { surfaceRowHandoff } from '../lib/surfaceHandoff';
 import PagePulse from '../components/kit/PagePulse';
 import ErrorNote from '../components/ui/ErrorNote';
@@ -103,7 +104,9 @@ function rowMeta(row: any, boardId: string): string {
   if (row.mode) parts.push(String(row.mode));
   if (row.operation) parts.push(String(row.operation));
   if (row.cli) parts.push(String(row.cli));
-  if (row.retransmits != null) parts.push(`retrans ${row.retransmits}`);
+  if (boardId === 'experience') parts.push(...experienceLatencyParts(row));
+  // The Experience API sends "retransmissions"; other boards send "retransmits".
+  if ((row.retransmits ?? row.retransmissions) != null) parts.push(`retrans ${row.retransmits ?? row.retransmissions}`);
   if (row.dnsFailures != null) parts.push(`dnsFail ${row.dnsFailures}`);
   if (row.uniqueDestinations != null) parts.push(`uniqDst ${row.uniqueDestinations}`);
   if (row.externalDestinations != null) parts.push(`ext ${row.externalDestinations}`);
