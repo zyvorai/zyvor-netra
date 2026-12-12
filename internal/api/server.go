@@ -619,6 +619,13 @@ func (s *Server) authOrAgent(next http.Handler) http.Handler {
 			s.metricsData.mtlsRejected.Add(1)
 			agentOK = false
 		}
+		if agentOK && !apiOK && s.mtlsDeny != nil && s.mtlsDeny.Denied(r) {
+			// The same revocation list agentAuth applies: a revoked certificate is not
+			// an agent on any route, shared ones included.
+			s.metricsData.mtlsDeniedSerial.Add(1)
+			errorJSON(w, http.StatusForbidden, "agent certificate revoked")
+			return
+		}
 		if !apiOK && !agentOK {
 			s.metricsData.authFailures.Add(1)
 			errorJSON(w, 401, "authentication required")
