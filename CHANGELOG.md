@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The website gallery shows the current console.** The Product tour page now uses the 13 current console screenshots and the congestion-to-capture recording, each following the reader's light or dark mode. It no longer loads the old `docs/ux/current/` captures or `capture-diagnostics-demo.gif`.
+
 - **The console can enter a break-glass justification when enforcement is refused.** When the lease rails refuse to start enforcement because a staged rule is a catch-all or reaches a protected destination, the eBPF page now shows the reason with a justification field and an **Enforce anyway** button (8 to 200 characters, recorded in the audit log). Before this, the waiver needed `netractl` or the API. A breadth refusal still shows only the message.
 
 - **Lease rails now cover rules staged directly.** Upgrade note, and only if you set `NETRA_LEASE_*` variables. Until now the breadth and break-glass rails ran only on a denyset apply, so a catch-all CIDR staged with `POST /api/v1/ebpf/cidr` (or `/deny`, `/port`, and the other rule routes) could be enforced without them. `PUT /api/v1/ebpf/mode` to `enforce` now checks every staged deny rule against the breadth, catch-all and protected-destination rails, refuses with the usual 422 `code` and leaves the mode unchanged. `breakGlass` (also `netractl ebpf mode enforce --break-glass WHY` and the MCP tool) waives the catch-all and protected rails and is audited as `ebpf.enforce.breakglass`; breadth cannot be waived. With no rail set, behaviour is unchanged. [Docs →](docs/lease-rails.md)
