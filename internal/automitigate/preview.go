@@ -3,7 +3,6 @@
 package automitigate
 
 import (
-	"strings"
 	"time"
 
 	"github.com/zyvorai/netra/internal/models"
@@ -35,7 +34,9 @@ type PreviewResult struct {
 const previewCaveat = "Shadow preview only — applies nothing. Candidates are derived from current scan findings and UDP destination packet deltas using the same rules as live auto-mitigate. Metric anomalies never feed this path. Actions still require mode=enforce with an active lease."
 
 // Preview evaluates what tick would do without mutating config, seen, or
-// lastPkts. UDP deltas use a read-only peek of the last observed counters.
+// lastPkts. UDP deltas use a read-only peek of the last observed counters; a
+// destination that live auto-mitigate has not read yet shows no candidate, as it
+// would not act on it either.
 func (e *Engine) Preview(agents []models.AgentStatus) PreviewResult {
 	if e == nil {
 		return PreviewResult{
@@ -100,54 +101,33 @@ func (e *Engine) Preview(agents []models.AgentStatus) PreviewResult {
 			}
 		}
 	}
-	for _, a := range agents {
-		if a.Stale || acted >= e.cfg.MaxActionsPerTick {
+	for _, d := range e.peekUDP(udpTotals(agents)) {
+		if acted >= e.cfg.MaxActionsPerTick {
+			break
+		}
+		if d.delta < e.cfg.UDPPacketDelta {
 			continue
 		}
-		for _, st := range a.Stats {
-			if acted >= e.cfg.MaxActionsPerTick {
-				break
-			}
-			if !strings.EqualFold(st.Protocol, "UDP") {
-				continue
-			}
-			key := a.Node + "|" + st.DestinationIP + "|udp"
-			delta := e.peekDelta(key, st.Packets)
-			if delta < e.cfg.UDPPacketDelta {
-				continue
-			}
-			ukey := "udp|" + st.DestinationIP
-			if e.already(ukey) {
-				out.SkippedRecent++
-				out.Candidates = append(out.Candidates, Candidate{
-					Kind: "blocked_ip", Target: st.DestinationIP,
-					Detail: "udp amplify packet delta", Skipped: "acted within 10m cooldown",
-				})
-				continue
-			}
-			c := Candidate{
-				Kind: "blocked_ip", Target: st.DestinationIP,
-				Detail: "udp amplify packet delta",
-			}
-			if !leaseActive {
-				c.Skipped = "no active enforce lease"
-			}
-			out.Candidates = append(out.Candidates, c)
-			if leaseActive {
-				out.WouldActCount++
-			}
-			acted++
+		if e.already("udp|" + d.dst) {
+			out.SkippedRecent++
+			out.Candidates = append(out.Candidates, Candidate{
+				Kind: "blocked_ip", Target: d.dst,
+				Detail: "udp amplify packet delta", Skipped: "acted within 10m cooldown",
+			})
+			continue
 		}
+		c := Candidate{
+			Kind: "blocked_ip", Target: d.dst,
+			Detail: "udp amplify packet delta",
+		}
+		if !leaseActive {
+			c.Skipped = "no active enforce lease"
+		}
+		out.Candidates = append(out.Candidates, c)
+		if leaseActive {
+			out.WouldActCount++
+		}
+		acted++
 	}
 	return out
-}
-
-func (e *Engine) peekDelta(key string, now uint64) uint64 {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	prev := e.lastPkts[key]
-	if now < prev {
-		return now
-	}
-	return now - prev
 }

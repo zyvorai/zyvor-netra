@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Auto-mitigate no longer blocks a busy UDP destination the moment an enforce lease starts.** The engine took a destination's first reading, a lifetime counter, as one interval's traffic, so on a node where any UDP destination (a resolver, say) had passed the packet threshold since the agent started, the first tick under a new enforce lease added an exact-IP deny for it. Several rows for one destination (one per source port) also overwrote each other's baseline and looked like a burst on every tick, and a counter that went down was read as a burst of its full value. The baseline now advances on every tick, a first or lower reading counts as no delta, rows of one destination are summed, and the largest deltas are acted on first. The preview uses the same rules. The package's test coverage goes from 21% to 84%. See [`auto-mitigate.md`](docs/auto-mitigate.md).
+
 - **Removed the old flat-nav screenshots.** `docs/ux/current/`, `docs/ux/v022/`, `docs/ux/00-overview.png` and `docs/ux/07-login.png` are gone: nothing in the repo or the website uses them any more, since the gallery, the home page and the login docs show the current console captures in `docs/ux/console/`. Their old addresses on the docs site no longer resolve.
 
 - **The website home page and the dashboard-login docs use the current console.** The home page walkthrough now shows five current captures (Overview, Drops, Congestion, Capture, Policy preview) that follow the reader's light or dark mode, with questions and descriptions rewritten to match what each one shows. The sign-in image in the dashboard-login docs is the current one too.

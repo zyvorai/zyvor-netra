@@ -38,6 +38,23 @@ already applied. Metric anomalies never feed this path. MCP:
 
 Needs scan detect (GA default, `NETRA_SCANDETECT_ENABLED`) for the SYN-flood path.
 
+### How the UDP delta is measured
+
+The agent reports cumulative per-destination counters. The engine reads them on
+every tick, whether or not a lease is active, and acts on the packets added since
+the previous reading:
+
+- The first reading of a destination only seeds its baseline, so starting an
+  enforce lease on a busy node does not block a destination for its lifetime
+  total. The first tick that can act is one interval later.
+- Rows of one destination on one node (one per source port and hook) are summed
+  before the delta is taken.
+- A counter that goes down (an agent restart, or a row that disappeared) counts as
+  no delta for that interval, so a doubtful reading means no action.
+- When more destinations qualify than `MaxActionsPerTick`, the largest deltas go
+  first.
+- Cooldown entries and baselines for destinations no longer reported are dropped.
+
 **UX:** Surfaces → Auto-mitigate. Parent catalog:
 [`p0-p5-surfaces.md`](p0-p5-surfaces.md).
 

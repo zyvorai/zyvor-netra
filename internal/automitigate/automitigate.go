@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 // Package automitigate applies lease-bounded emergency controls when
-// volumetric abuse is detected. Off by default; never runs without an
-// active enforce lease. Fails open when the lease expires.
+// volumetric abuse is detected. Off unless Config.Enabled is set (the Helm chart
+// turns it on); never acts without an active enforce lease. Fails open when the
+// lease expires.
 package automitigate
 
 import (
 	"context"
 	"log/slog"
 	"net/netip"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +20,10 @@ import (
 	"github.com/zyvorai/netra/internal/scandetect"
 	"github.com/zyvorai/netra/internal/store"
 )
+
+// cooldown is how long a finding or destination is left alone after the engine
+// acted on it.
+const cooldown = 10 * time.Minute
 
 // Config gates the feature. All knobs are env/Helm driven.
 type Config struct {
@@ -61,7 +67,7 @@ type Engine struct {
 	mu       sync.Mutex
 	recent   []Action
 	seen     map[string]time.Time
-	lastPkts map[string]uint64 // node|dst|proto → packets
+	lastPkts map[string]uint64 // node|dst|udp → cumulative packets summed over the agent's rows for that destination
 }
 
 // New builds an engine. scan may be nil (UDP-only path still runs).
@@ -129,6 +135,17 @@ func (e *Engine) Run(ctx context.Context, fetchAgents func() []models.AgentStatu
 }
 
 func (e *Engine) tick(fetchAgents func() []models.AgentStatus) {
+	// The UDP baselines advance on every tick, lease or not. The agent reports
+	// cumulative counters, so a destination's first reading says nothing about
+	// the last interval: it only seeds the baseline. Advancing even when no
+	// lease is active means the first tick under a new lease compares against a
+	// reading from one interval ago instead of a lifetime total.
+	var udp []udpDelta
+	if fetchAgents != nil {
+		udp = e.advanceUDP(udpTotals(fetchAgents()))
+	}
+	e.pruneSeen()
+
 	cfg := e.store.Config()
 	if cfg.Mode != "enforce" || cfg.EnforceUntil == nil || !time.Now().Before(*cfg.EnforceUntil) {
 		return
@@ -158,51 +175,125 @@ func (e *Engine) tick(fetchAgents func() []models.AgentStatus) {
 			}
 		}
 	}
-	if fetchAgents == nil {
-		return
-	}
-	for _, a := range fetchAgents() {
-		if a.Stale || acted >= e.cfg.MaxActionsPerTick {
+	for _, d := range udp {
+		if acted >= e.cfg.MaxActionsPerTick {
+			break
+		}
+		if d.delta < e.cfg.UDPPacketDelta {
 			continue
 		}
-		for _, st := range a.Stats {
-			if acted >= e.cfg.MaxActionsPerTick {
-				break
-			}
-			if !strings.EqualFold(st.Protocol, "UDP") {
-				continue
-			}
-			key := a.Node + "|" + st.DestinationIP + "|udp"
-			delta := e.packetDelta(key, st.Packets)
-			if delta < e.cfg.UDPPacketDelta {
-				continue
-			}
-			ukey := "udp|" + st.DestinationIP
-			if e.already(ukey) {
-				continue
-			}
-			if e.mitigateHighUDP(st.DestinationIP, delta) {
-				acted++
-			}
+		if e.already("udp|" + d.dst) {
+			continue
+		}
+		if e.mitigateHighUDP(d.dst, d.delta) {
+			acted++
 		}
 	}
 }
 
-func (e *Engine) packetDelta(key string, now uint64) uint64 {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	prev := e.lastPkts[key]
-	e.lastPkts[key] = now
-	if now < prev {
-		return now
+// udpTotal is the cumulative UDP packet count one node reports for one
+// destination address, summed over every row it has for that address.
+type udpTotal struct {
+	dst     string
+	packets uint64
+}
+
+// udpDelta is a destination's packets since the previous reading.
+type udpDelta struct {
+	key, dst string
+	delta    uint64
+}
+
+// udpTotals sums the UDP rows of every fresh agent per node and destination. The
+// agent reports one row per source, port and hook, so reading rows one by one
+// would compare unrelated counters of the same destination with each other.
+func udpTotals(agents []models.AgentStatus) map[string]udpTotal {
+	out := map[string]udpTotal{}
+	for _, a := range agents {
+		if a.Stale {
+			continue
+		}
+		for _, st := range a.Stats {
+			if !strings.EqualFold(st.Protocol, "UDP") || st.DestinationIP == "" {
+				continue
+			}
+			key := a.Node + "|" + st.DestinationIP + "|udp"
+			t := out[key]
+			t.dst = st.DestinationIP
+			t.packets += st.Packets
+			out[key] = t
+		}
+	}
+	return out
+}
+
+// deltaSince is the packets added since prev. A destination never read before
+// has no baseline, and a counter that went down was reset or lost a row: both
+// give 0, so the response to a doubtful reading is to do nothing for one
+// interval, not to treat the whole counter as one interval's traffic.
+func deltaSince(prev uint64, seen bool, now uint64) uint64 {
+	if !seen || now < prev {
+		return 0
 	}
 	return now - prev
+}
+
+// sortedDeltas orders by packets since the last reading, largest first, so the
+// per-tick action cap goes to the worst destinations.
+func sortedDeltas(d []udpDelta) []udpDelta {
+	sort.Slice(d, func(i, j int) bool {
+		if d[i].delta != d[j].delta {
+			return d[i].delta > d[j].delta
+		}
+		return d[i].key < d[j].key
+	})
+	return d
+}
+
+// advanceUDP returns each destination's delta and stores the new readings as
+// the baseline. Destinations absent from this reading are dropped, so the map
+// cannot grow with churn and a returning one starts from a fresh baseline.
+func (e *Engine) advanceUDP(totals map[string]udpTotal) []udpDelta {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := make([]udpDelta, 0, len(totals))
+	next := make(map[string]uint64, len(totals))
+	for key, t := range totals {
+		prev, ok := e.lastPkts[key]
+		out = append(out, udpDelta{key: key, dst: t.dst, delta: deltaSince(prev, ok, t.packets)})
+		next[key] = t.packets
+	}
+	e.lastPkts = next
+	return sortedDeltas(out)
+}
+
+// peekUDP is advanceUDP without storing anything, for Preview.
+func (e *Engine) peekUDP(totals map[string]udpTotal) []udpDelta {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := make([]udpDelta, 0, len(totals))
+	for key, t := range totals {
+		prev, ok := e.lastPkts[key]
+		out = append(out, udpDelta{key: key, dst: t.dst, delta: deltaSince(prev, ok, t.packets)})
+	}
+	return sortedDeltas(out)
+}
+
+// pruneSeen forgets cooldown entries older than the cooldown.
+func (e *Engine) pruneSeen() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for k, t := range e.seen {
+		if time.Since(t) >= cooldown {
+			delete(e.seen, k)
+		}
+	}
 }
 
 func (e *Engine) already(key string) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if t, ok := e.seen[key]; ok && time.Since(t) < 10*time.Minute {
+	if t, ok := e.seen[key]; ok && time.Since(t) < cooldown {
 		return true
 	}
 	return false
