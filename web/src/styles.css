@@ -1753,6 +1753,10 @@ code {
 .policyrow > button:first-child b {
   overflow-wrap: anywhere;
 }
+/* In a narrow card the namespace drops under the name instead of being squeezed beside it and broken
+   mid-word. It breaks inside a word only when it is longer than the whole line. */
+.policyrow > button:first-child { flex-wrap: wrap; }
+.policyrow > button:first-child span { overflow-wrap: break-word; }
 .policyrow > button:first-child:hover { background: var(--hover-fill); }
 
 .revisionlist { display: flex; flex-direction: column; gap: 8px; }
@@ -1814,6 +1818,15 @@ code {
   color: var(--accent-cyan-text);
   white-space: normal;
   overflow-wrap: anywhere;
+}
+/* Simulation rows: verdict, target, then protocol/port. The protocol/port column is sized to its text so a
+   short value such as TCP/8080 never breaks inside a narrow card; the target takes the rest and truncates. */
+.insightrow.simrow {
+  grid-template-columns: minmax(72px, auto) minmax(0, 1fr) max-content;
+}
+.insightrow.simrow code {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 .insightrow small {
   grid-column: 1 / -1;
@@ -2066,6 +2079,7 @@ code {
   .insightrow {
     grid-template-columns: 1fr;
   }
+  .insightrow.simrow { grid-template-columns: 1fr; }
   .insightrow code { grid-column: auto; }
   .recommendation summary { display: block; }
 }
