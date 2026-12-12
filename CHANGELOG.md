@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Toolchain Go 1.27.5, `golang.org/x/net` 0.64.0.** CI and the `go.mod` toolchain move to Go 1.27.5, which fixes six standard-library advisories that `govulncheck` reported as reachable: GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (`net/http`, `net/http/httputil`, `mime/multipart`, `encoding/json`). `golang.org/x/net` moves to 0.64.0 for GO-2026-7051, and `golang.org/x/crypto` to 0.60.0 as the dependency it needs. The stale `GO-2026-6665` entry is removed from `scripts/govulncheck-ignore.txt`. Release images take the patched toolchain from the `golang:1.27` base image on their next build.
+
 - **Experience rows show connect and DNS timings.** `GET /api/v1/insights/experience` rows gain `avgDnsUs` and `maxDnsUs` (DNS answer time, averaged over answered lookups only), next to the existing `avgConnectUs` and `maxConnectUs`. The score is unchanged. The Surfaces Experience board now shows both timings, for example "connect 12 ms (max 40 ms) · dns 245 ms (max 900 ms)", so a slow connect and a slow lookup can be told apart. The retransmit count on those rows was never displayed, because the board read `retransmits` while the API sends `retransmissions`; it now shows. `netractl insights experience` had the same mistake and printed `0` in its RETRANS column for every workload; it now prints the real count and gains CONNECT and DNS columns.
 
 - **Capture a drop finding's flow in one click.** Each policy-aware finding on the Drops page that names a node now has **Capture this flow**. It opens Capture on that node with the protocol, destination address and port filled in, in the same way as **Capture this connection**. It only fills the form; the capture starts when you press **Start capture**.
