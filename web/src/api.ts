@@ -62,6 +62,18 @@ export function errorMessage(body: string): string {
   return text;
 }
 
+/** The JSON object the controller sent with an error, or undefined for anything else. */
+export function errorBody(body: string): Record<string, unknown> | undefined {
+  const text = body.trim();
+  if (!text.startsWith('{')) return undefined;
+  try {
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * A failed API call. `message` is written for the person looking at the page (never the raw JSON
  * envelope, never an "Error: " prefix), `detail` keeps what the controller said, and `toString()`
@@ -70,11 +82,14 @@ export function errorMessage(body: string): string {
 export class ApiError extends Error {
   readonly status: number;
   readonly detail: string;
-  constructor(status: number, detail: string) {
+  /** The parsed JSON error body, when the controller sent one (for example a rail `code`). */
+  readonly body?: Record<string, unknown>;
+  constructor(status: number, detail: string, body?: Record<string, unknown>) {
     super(friendlyError(status, detail));
     this.name = 'ApiError';
     this.status = status;
     this.detail = detail;
+    this.body = body;
   }
   override toString(): string {
     return this.message;
@@ -133,7 +148,8 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
       clearSession();
       window.dispatchEvent(new Event('netra-auth-expired'));
     }
-    throw new ApiError(r.status, errorMessage(await r.text()) || r.statusText);
+    const text = await r.text();
+    throw new ApiError(r.status, errorMessage(text) || r.statusText, errorBody(text));
   }
   return r.json();
 }

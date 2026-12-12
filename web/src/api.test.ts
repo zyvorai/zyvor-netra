@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 import { describe, expect, it } from 'vitest';
 import { afterEach, vi } from 'vitest';
-import { ApiError, api, errorMessage, friendlyError } from './api';
+import { ApiError, api, errorBody, errorMessage, friendlyError } from './api';
 
 describe('errorMessage', () => {
   it('unwraps the controller {"error": …} envelope', () => {
@@ -69,5 +69,14 @@ describe('api() failures', () => {
     vi.stubGlobal('localStorage', { removeItem: () => {} });
     await api('/api/v1/x').catch(() => undefined);
     expect(seen).toContain('netra-auth-expired');
+  });
+});
+
+describe('errorBody', () => {
+  it('returns the parsed JSON object and nothing else', () => {
+    expect(errorBody('{"error":"no","code":"lease_rail_catch_all","breakGlassRequired":true}')).toEqual({ error: 'no', code: 'lease_rail_catch_all', breakGlassRequired: true });
+    expect(errorBody('plain text')).toBeUndefined();
+    expect(errorBody('[1,2]')).toBeUndefined();
+    expect(errorBody('{not json')).toBeUndefined();
   });
 });

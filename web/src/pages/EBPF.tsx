@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import { ruleTypeClass } from '../lib/ebpfRules';
 import Reveal from '../components/Reveal';
 import PagePulse from '../components/kit/PagePulse';
@@ -24,6 +24,22 @@ const EDIT_FIELDS: Record<string, string[]> = {
   rate: ['destination', 'pps', 'bps'],
 };
 
+/**
+ * When the controller's lease rails refuse to start enforcement because a staged rule is a catch-all or
+ * reaches a protected destination, a written justification can waive it. Returns the message to show,
+ * or null for any other failure (including the breadth rail, which cannot be waived).
+ */
+export function breakGlassPrompt(e: unknown): string | null {
+  if (!(e instanceof ApiError) || e.status !== 422 || e.body?.breakGlassRequired !== true) return null;
+  return String(e.body.error || e.message).replace(/; to proceed anyway.*$/, '').replace(/^enforcement not started:\s*/i, '');
+}
+
+/** The controller accepts a break-glass justification of 8 to 200 characters. */
+export function breakGlassReasonOk(reason: string): boolean {
+  const n = reason.trim().length;
+  return n >= 8 && n <= 200;
+}
+
 export default function EBPF() {
   const [cfg, setCfg] = useState<any>();
   const [agents, setAgents] = useState<any[]>([]);
@@ -31,6 +47,9 @@ export default function EBPF() {
   const [shieldDiag, setShieldDiag] = useState<any>();
   const [err, setErr] = useState('');
   const [lease, setLease] = useState('15m');
+  // Set when the controller's lease rails refuse enforcement and a break-glass justification could waive them.
+  const [gate, setGate] = useState<{ message: string } | null>(null);
+  const [gateReason, setGateReason] = useState('');
   const [ip, setIP] = useState('');
   const [ipDir, setIPDir] = useState('egress');
   const [synDropIP, setSynDropIP] = useState('');
@@ -158,10 +177,31 @@ export default function EBPF() {
     } catch (e) { setErr(String(e)); }
   }
 
-  async function mode(m: string) {
-    if (m === 'enforce' && !confirm(`Enable standalone eBPF enforcement for ${lease}? It automatically returns to observe mode when the lease or controller failsafe expires.`)) return;
-    await call(`/api/v1/ebpf/mode${m === 'enforce' ? `?lease=${encodeURIComponent(lease)}` : ''}`, 'PUT', { mode: m });
+  async function mode(m: string, breakGlass?: string) {
+    if (m === 'enforce' && !breakGlass && !confirm(`Enable standalone eBPF enforcement for ${lease}? It automatically returns to observe mode when the lease or controller failsafe expires.`)) return;
+    try {
+      await api(`/api/v1/ebpf/mode${m === 'enforce' ? `?lease=${encodeURIComponent(lease)}` : ''}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(breakGlass ? { mode: m, breakGlass } : { mode: m }),
+      });
+      setGate(null);
+      setGateReason('');
+      await load();
+    } catch (e) {
+      // A catch-all or protected-destination rule can be waived with a justification; anything else is a plain error.
+      const prompt = breakGlassPrompt(e);
+      if (prompt) {
+        setErr('');
+        setGate({ message: prompt });
+        return;
+      }
+      setGate(null);
+      setErr(String(e));
+    }
   }
+
+  const gateReasonOk = breakGlassReasonOk(gateReason);
 
   function candidateScope() {
     const labels: Record<string,string> = {};
@@ -427,7 +467,7 @@ export default function EBPF() {
       </div>}
     </section>
 
-    <section className="card span3"><p className="eyebrow">ENFORCEMENT LEASE</p><h2 className="card-title">Observe or time-boxed enforce</h2><p>Blocking requires an explicit lease. Netra owns only <code>/sys/fs/bpf/netra</code>.</p><div className="toolbar"><button className={cfg?.mode === 'observe' ? 'btn-success' : 'btn-secondary'} onClick={() => mode('observe')}>Observe</button><input aria-label="Enforcement lease duration" value={lease} onChange={e => setLease(e.target.value)} title="1m–24h"/><button className={cfg?.mode === 'enforce' ? 'danger' : 'btn-warn'} onClick={() => mode('enforce')}>Enforce lease</button></div>{cfg?.enforceUntil && <p className="warning">Lease expires: {new Date(cfg.enforceUntil).toLocaleString()}</p>}</section>
+    <section className="card span3"><p className="eyebrow">ENFORCEMENT LEASE</p><h2 className="card-title">Observe or time-boxed enforce</h2><p>Blocking requires an explicit lease. Netra owns only <code>/sys/fs/bpf/netra</code>.</p><div className="toolbar"><button className={cfg?.mode === 'observe' ? 'btn-success' : 'btn-secondary'} onClick={() => mode('observe')}>Observe</button><input aria-label="Enforcement lease duration" value={lease} onChange={e => setLease(e.target.value)} title="1m–24h"/><button className={cfg?.mode === 'enforce' ? 'danger' : 'btn-warn'} onClick={() => mode('enforce')}>Enforce lease</button></div>{gate && <div role="alert" className="warning"><p><b>Enforcement not started.</b> {gate.message}.</p><p>A catch-all or protected-destination rule needs a written justification, which is recorded in the audit log.</p><div className="toolbar"><input aria-label="Break-glass justification, 8 to 200 characters" value={gateReason} maxLength={200} onChange={e => setGateReason(e.target.value)} placeholder="Why this is safe, e.g. INC-4411 isolating the subnet"/><button className="danger" disabled={!gateReasonOk} onClick={() => mode('enforce', gateReason.trim())}>Enforce anyway</button><button className="btn-secondary" onClick={() => { setGate(null); setGateReason(''); }}>Cancel</button></div></div>}{cfg?.enforceUntil && <p className="warning">Lease expires: {new Date(cfg.enforceUntil).toLocaleString()}</p>}</section>
 
     <section className="card span3"><p className="eyebrow">WORKLOAD SCOPE</p><h2 className="card-title">Observe the node. Enforce only the workloads you choose.</h2><p>In <b>selected</b> mode, blocking runs only on cgroup/socket hooks whose cgroup resolves to a matching Kubernetes pod. TCX/XDP remain observation-only because they do not carry a reliable workload cgroup identity.</p><div className="ruleform"><input aria-label="Namespace" value={scopeNS} onChange={e => setScopeNS(e.target.value)} placeholder="namespace, e.g. payments"/><input aria-label="Pod" value={scopePod} onChange={e => setScopePod(e.target.value)} placeholder="pod (optional)"/><input aria-label="Owner kind" value={scopeKind} onChange={e => setScopeKind(e.target.value)} placeholder="owner kind, e.g. ReplicaSet"/><input aria-label="Owner name" value={scopeWorkload} onChange={e => setScopeWorkload(e.target.value)} placeholder="owner name (optional)"/><input aria-label="Label selector" value={scopeLabel} onChange={e => setScopeLabel(e.target.value)} placeholder="label key=value (optional)"/><button className="btn-secondary" onClick={previewScope}>Preview</button><button className={cfg?.scopeMode !== 'selected' ? 'btn-success' : 'btn-secondary'} onClick={() => applyScope(false)}>All cgroups</button><button className={cfg?.scopeMode === 'selected' ? 'danger' : 'btn-warn'} onClick={() => applyScope(true)}>Selected workloads</button></div>{scopePreview && <p><b>{scopePreview.count}</b> of {scopePreview.totalPods} pods match this preview.</p>}<p className={cfg?.scopeMode === 'selected' ? 'warning' : ''}>Current: <b>{cfg?.scopeMode || 'all'}</b> · {(cfg?.workloadScopes || []).length} configured scope(s) · {workloads.length} pods discovered.</p><div className="chips">{(cfg?.workloadScopes || []).map((x:any, i:number) => <span key={i}>{x.namespace || '*'} / {x.pod || x.workloadName || '*'} {x.labels && Object.keys(x.labels).length ? JSON.stringify(x.labels) : ''}</span>)}</div></section>
 
