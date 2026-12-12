@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Docs, brochure and a new demo recording use the current console.** `docs/diagnostics-overview.md` and `docs/architecture.md` use the new light and dark screenshots. The sales brochure (and its PDF copies) uses the current Overview, Path, Congestion Map, Capture, Firewall and Preflight screens, sized to the old layout. A new recording, `docs/ux/console/congestion-to-capture-{light,dark}.gif`, replaces the outdated demo GIFs: a critical Congestion Map finding, then a live decoded capture on the offending node, on synthetic data. `web/tests/marketing-shots.cjs demo` regenerates the frames.
+
 - **README rewrite with current screenshots.** The README now tours the console by job (observe, diagnose, monitor, contain) with 13 current-console screenshots in light and dark (`docs/ux/console/`), replacing the older images and the two outdated demo GIFs. The long "What's new" table is condensed; licence, pricing, install and maturity text are unchanged. `web/tests/marketing-shots.cjs` regenerates the screenshots.
 
 - **Console visuals and README cards.** Empty lists in the console now show a small eye glyph in the page accent colour (light and dark), and the sign-in screen has a soft aurora background. The README capability, how-it-works and lease-safety cards come in a light variant and switch with the reader's theme; all cards use the Netra eye mark.

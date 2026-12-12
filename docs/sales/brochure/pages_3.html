@@ -41,7 +41,7 @@
 <div class="card"><h3>Observability</h3><p>L3/L4 flows with direction and hook, DNS timing, TLS SNI and JA3/JA4, cleartext HTTP method and Host, workload identity, a live topology, and a queryable flow history with RED metrics.</p></div>
 <div class="card"><h3>Kernel and host</h3><p>Softnet, interface and qdisc pressure, a read-only sysctl audit against a baseline, per-node CPU, memory and load, and listen-queue depth.</p></div>
 </div>
-<figure style="width:66%;margin:6px auto"><img class="shot" src="../../ux/08-path-edge-intel.png" alt=""><figcaption>Illustrative lab UI: Path Diagnostics with edge TCP intel</figcaption></figure>
+<figure style="width:48%;margin:6px auto"><img class="shot" src="../../ux/console/path-light.webp" alt=""><figcaption>Illustrative lab UI: Path Diagnostics with edge TCP intel</figcaption></figure>
 <h2>Cheap by design: what each sensor costs (measured)</h2>
 <table>
 <tr><th style="width:26%">Sensor</th><th style="width:30%">Measured cost</th><th>Where, and the caveat</th></tr>
@@ -67,5 +67,5 @@
 <div class="callout"><b>Netra never auto-applies learned policy.</b> A baseline is an explicit operator decision, and clearing it needs a dedicated confirmation. Recommendations come from observed traffic, which may be incomplete, and are labelled as such.</div>
 <h2>Policy authoring and GitOps</h2>
 <p class="small">When Cilium is present, Netra plans and applies <code>CiliumNetworkPolicy</code> with a fresh single-use preflight receipt, risk confirmation for high-impact plans, rollback history, and optional policy-as-code reconciliation from a mounted directory.</p>
-<div class="row" style="margin-top:6px"><figure class="col" style="margin:0"><img class="shot" src="../../ux/04-ebpf.png" alt=""><figcaption>Illustrative lab UI: the Firewall page</figcaption></figure><figure class="col" style="margin:0"><img class="shot" src="../../ux/05-policy-dryrun.png" alt=""><figcaption>Illustrative lab UI: plan, dry-run and apply with a one-shot receipt</figcaption></figure></div>
+<div class="row" style="margin-top:6px"><figure class="col" style="margin:0"><img class="shot" src="../../ux/console/firewall-light.webp" alt="" style="width:72%;display:block;margin:0 auto"><figcaption>Illustrative lab UI: the Firewall page</figcaption></figure><figure class="col" style="margin:0"><img class="shot" src="../../ux/console/preview-light.webp" alt="" style="width:72%;display:block;margin:0 auto"><figcaption>Illustrative lab UI: plan, dry-run and apply with a one-shot receipt</figcaption></figure></div>
 </div></section>

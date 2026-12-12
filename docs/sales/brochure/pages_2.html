@@ -51,7 +51,7 @@
 <li><b>Congestion Map</b> paints every stack stage (NIC, softnet, qdisc, socket) by severity across the cluster.</li>
 <li>Tuning advice is review-only with apply and rollback commands. Netra never writes a sysctl.</li></ul></div>
 </div>
-<figure style="width:72%;margin:6px auto 0"><img class="shot" src="../../ux/09-congestion-map.jpg" alt=""><figcaption>Illustrative lab UI: the Congestion Map, colored by severity</figcaption></figure>
+<figure style="width:52%;margin:6px auto 0"><img class="shot" src="../../ux/console/congestion-light.webp" alt=""><figcaption>Illustrative lab UI: the Congestion Map, colored by severity</figcaption></figure>
 </div></section>
 
 <section class="page" data-title="Traffic-drop scenario: capture"><div class="body">
@@ -60,7 +60,7 @@
 <p class="lede">When the signal is critical, Netra freezes the context and starts a filtered, time-boxed capture on the affected node. Two backends produce the same frames, so the operator's view and the saved PCAP do not depend on the kernel.</p>
 <figure class="dia">{{dia:capture}}</figure>
 <div class="row">
-<div class="col" style="flex:1.15"><figure style="margin-top:0"><img class="shot" src="../../ux/10-capture-live.jpg" alt=""><figcaption>Illustrative lab UI: live capture, decoded and labeled by workload</figcaption></figure></div>
+<div class="col" style="flex:1.15"><figure style="margin-top:0"><img class="shot" src="../../ux/console/capture-light.webp" alt="" style="width:72%;display:block;margin:0 auto"><figcaption>Illustrative lab UI: live capture, decoded and labeled by workload</figcaption></figure></div>
 <div class="col"><h3>Guard rails</h3>
 <ul class="small" style="margin-bottom:4px">
 <li>Auto-capture is <b>opt-in</b>, off by default.</li>
