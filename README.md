@@ -77,7 +77,10 @@ On `main` and not yet in a release (the published 0.33.0 images do not include i
 
 Netra does not require Cilium. The node agent owns its own programs and maps below `/sys/fs/bpf/netra`. If Cilium/Hubble exists, Netra can manage `CiliumNetworkPolicy` and display Hubble flows, but both integrations are opt-in.
 
-![Capabilities at a glance — Observe, Diagnose, Contain, Integrate](docs/ux/readme-capabilities.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/readme-capabilities.jpg">
+  <img alt="Capabilities at a glance — Observe, Diagnose, Contain, Integrate" src="docs/ux/readme-capabilities-light.jpg">
+</picture>
 
 ---
 
@@ -114,7 +117,10 @@ Overview, the Firewall page's unified rules table and NetPol v2 allow-list, then
 
 ## How it fits together
 
-![How Netra works — kernel hooks, pinned maps, node agent, controller, and you](docs/ux/readme-how-it-works.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/readme-how-it-works.jpg">
+  <img alt="How Netra works — kernel hooks, pinned maps, node agent, controller, and you" src="docs/ux/readme-how-it-works-light.jpg">
+</picture>
 
 ```text
                         Browser / netractl
@@ -291,7 +297,10 @@ With Cilium enabled, **Pods** and **VMs** get one-click lock down / unlock throu
 
 ## Safe by design
 
-![Lease-bounded enforcement — observe, leased enforce, automatic return to observe](docs/ux/readme-lease-safety.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/readme-lease-safety.jpg">
+  <img alt="Lease-bounded enforcement — observe, leased enforce, automatic return to observe" src="docs/ux/readme-lease-safety-light.jpg">
+</picture>
 
 | Promise | What it means |
 |---|---|

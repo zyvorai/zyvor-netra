@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Console visuals and README cards.** Empty lists in the console now show a small eye glyph in the page accent colour (light and dark), and the sign-in screen has a soft aurora background. The README capability, how-it-works and lease-safety cards come in a light variant and switch with the reader's theme; all cards use the Netra eye mark.
+
 - **New Netra eye mark.** The console nav, login screen, browser favicon, landing page and docs site now use a Netra icon (an eye with a blue iris) in place of Zyvor's "Z" tile. Light and dark friendly; the 1024 px brand icon and the iOS touch icon are regenerated.
 
 - **Scoped credentials: read routes are scope-checked.** Upgrade note. A namespace-, cluster- or tenant-scoped credential now reads only the routes that filter to its scope (pod and VM lists, workload detail, Cilium policy list and history, flow history and its exports, `investigate/connection`, beacons, NetPol coverage, dependency drift, volume shift, TLS posture) and `whoami`. Every other read answers `403` to a scoped credential until the route filters, and a new route is closed by default. `/metrics` and `ebpf/config` also need an unscoped credential (or the scrape token and agent key). Dashboards or automation that read other routes with a scoped credential need an unscoped one. Unscoped credentials and the static keys are unaffected. Docs: `docs/auth-oidc-rbac.md`.

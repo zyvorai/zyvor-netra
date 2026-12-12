@@ -692,6 +692,7 @@ main {
 }
 
 .login-shell {
+  isolation: isolate;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -701,6 +702,22 @@ main {
   padding: 72px 20px 48px;
   position: relative;
   text-align: center;
+}
+/* Soft aurora behind the sign-in: two blurred accent pools, quiet in light, richer in dark. */
+.login-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 55% at 50% 0%, rgba(41, 151, 255, 0.22), transparent 72%),
+    radial-gradient(45% 40% at 88% 18%, rgba(99, 230, 190, 0.14), transparent 72%);
+}
+[data-theme="dark"] .login-shell::before {
+  background:
+    radial-gradient(70% 55% at 50% 0%, rgba(41, 151, 255, 0.42), transparent 72%),
+    radial-gradient(45% 40% at 88% 18%, rgba(99, 230, 190, 0.24), transparent 72%);
 }
 .login-appearance {
   position: absolute;
@@ -1313,6 +1330,22 @@ code {
   background: color-mix(in srgb, var(--page-accent, var(--apple-blue)) 10%, rgba(255, 255, 255, 0.02));
   color: var(--text-primary);
 }
+
+/* Shared empty-state glyph (an eye): one rule covers every empty list, in both themes. */
+.empty-state::before,
+.card .empty-state::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin: 2px auto 10px;
+  background: var(--page-accent, var(--apple-blue));
+  opacity: 0.8;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M5 32C16 17 48 17 59 32C48 47 16 47 5 32Z' fill='none' stroke='black' stroke-width='4' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='32' r='9' fill='black'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M5 32C16 17 48 17 59 32C48 47 16 47 5 32Z' fill='none' stroke='black' stroke-width='4' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='32' r='9' fill='black'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.empty-state,
+.card .empty-state { text-align: center; }
 
 /* Severity pill covering the full status range (critical/high/medium/low/
    warning/info) — .blocked stays separate, it's a boolean flag, not a
