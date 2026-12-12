@@ -29,41 +29,50 @@
 
 </div>
 
+<p align="center">
+  <a href="#whats-new">What's new</a> ·
+  <a href="#what-you-can-do">What you can do</a> ·
+  <a href="#a-tour-of-the-console">Tour</a> ·
+  <a href="#safe-by-design">Safe by design</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#netra-vs-cilium--hubble">vs Cilium</a> ·
+  <a href="#documentation-map">Docs</a> ·
+  <a href="#license">License</a>
+</p>
+
+---
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/overview-dark.webp">
+  <img alt="The Netra Overview page: a live datapath diagram from workloads through kernel hooks and the node agent to the controller, with packet, throughput, DNS and blocked rates underneath." src="docs/ux/console/overview-light.webp">
+</picture>
+
+*The Overview page, from a lab deployment with synthetic data.* Every console screenshot below is a light and dark pair and follows your GitHub theme.
+
+> **Which version do the screenshots show?** The console on `main`, including the redesign and Light, Dark or System appearance that is not yet in the published 0.33.0 images. See [Unreleased](CHANGELOG.md#unreleased).
+
 ---
 
 ## What's new
 
-From [CHANGELOG.md](CHANGELOG.md) (0.28.2 to 0.33.0).
+From [CHANGELOG.md](CHANGELOG.md) (0.28.2 to 0.33.0). Full detail and upgrade notes are there.
 
-On `main` and not yet in a release (the published 0.33.0 images do not include it): a redesigned console with a Light, Dark or System appearance menu (System is the default), readable load errors with Retry, a first-run banner when no node agent is reporting, and phone and accessibility fixes. [Unreleased →](CHANGELOG.md#unreleased)
+**On `main`, not yet in a release** (the published 0.33.0 images do not include it): a redesigned console with a Light, Dark or System appearance menu (System is the default), a new eye mark, readable load errors with Retry, a first-run banner when no node agent is reporting, and phone and accessibility fixes. [Unreleased →](CHANGELOG.md#unreleased)
 
-| | |
-|---|---|
-| **Periodic egress** *(0.33.0)* | Pods that contact the same public destination at a steady interval, from the retained flow history, as leads to identify. [Docs →](docs/egress-beacons.md) |
-| **NetworkPolicy coverage** *(0.33.0)* | Workloads that no Kubernetes NetworkPolicy restricts, per direction, flagged when seen with public peers. [Docs →](docs/netpol-coverage.md) |
-| **Floods, capacity and TLS posture** *(0.33.0)* | Per-vector inbound flood findings with a review-only suggested deny, conntrack and ephemeral-port exhaustion forecasts, a TLS client posture inventory and an IPFIX-named flow summary export. [Docs →](docs/flood-detection.md) |
-| **Incident flight recorder** *(0.33.0)* | The last N minutes as one redacted, hash-chained, bounded bundle built from stores Netra already keeps, with offline `verify` and `diff`. [Docs →](docs/incident-bundle.md) |
-| **Sealed bundles and incident report** *(0.33.0)* | `netractl incident seal` adds a keyed HMAC attestation to a bundle for a recipient who shares the key, and `incident report` renders an offline post-incident draft (first break, precursor changes, blind spots) from a verified bundle. [Docs →](docs/incident-bundle.md) |
-| **Flow drift** *(0.33.0)* | New and vanished workload dependencies and byte-rate surges against the retained flow history, optionally compared with the same time of day, with a not-ready state instead of guesses. [Docs →](docs/flow-drift.md) |
-| **What changed, then what broke** *(0.33.0)* | One ordered timeline of audit, netlink, BPF attachment, drop, anomaly and alert signals with suspects and gaps, plus a self-lockout check on deny previews. [Docs →](docs/incident-changes.md) |
-| **Per-node agent mTLS identity** *(0.32.0)* | Opt-in `NETRA_AGENT_MTLS_BIND_NODE` requires the reported node to match the agent's client certificate; revoked serials can be hot-reloaded. [Docs →](docs/agent-mtls.md) |
-| **Scoped authorization** *(0.32.0)* | OIDC claims and `NETRA_SERVICE_CREDENTIALS_FILE` add namespace, cluster and tenant ACLs on top of viewer, operator and admin. [Docs →](docs/auth-oidc-rbac.md) |
-| **Failed-connection investigation** *(0.32.0)* | A timeline for one failed connection, from the API, `netractl investigate connection` or MCP. [Docs →](docs/investigate-connection.md) |
-| **Per-second metrics** *(0.30.0)* | Host, network, cgroup, process-group, eBPF and workload RED series every second, with anomaly detection, metric alerts, app collectors, exporters, and a link from any chart spike to the flows and drops behind it. [Docs →](docs/metrics.md) |
-| **Node isolation** *(0.30.0)* | A per-node allow-only egress filter in **shadow** (count what it would block) or **enforce**, as a standalone TCX program. [Docs →](docs/node-isolation.md) |
-| **Security review** *(0.30.0)* | DNS query types, versioned threat feeds with expiry, rollback and optional HTTPS refresh, deny-predicate overlap review and exact-workload incident correlation. [Docs →](docs/security-review.md) |
-| **L7 metadata on current kernels** *(0.30.0)* | TLS SNI, HTTP Host and DNS names load again on Linux 6.8+ (they were rejected by the verifier), using `bpf_loop` on Linux 5.17+. [Docs →](docs/l7-metadata.md) |
-| **Netlink change recorder** | Which link, address, route or neighbor changed on a node, and when, across every routing table. [Docs →](docs/netlink-recorder.md) |
-| **Netlink findings and alerts** | Default route removed, gateway unreachable, uplink down, MTU changed, derived from the recorded changes. |
-| **Who made the change** | An `fentry` on `rtnetlink_rcv_msg` attributes each modifying netlink request to the process that sent it. |
-| **BPF attachment inventory** | Netra notices when its own hooks have silently gone, for example after a NIC or bond is recreated. [Docs →](docs/bpf-attachments.md) |
-| **macOS app** | [Netra for macOS 0.4.2](https://github.com/zyvorai/zyvor-netra/releases/tag/macos-v0.4.2): a native client for a Netra controller. Notarized, macOS 15 or later, with a 30-day trial key from sales@zyvor.dev. See [Mac app](#mac-app). Its source is in a private repository. |
-| **One UX contract** | Dashboard and docs site follow one design contract; Apple light by default, dark one click away. |
-| **Stable controller certificate** | `tls.existingSecret` serves a `kubernetes.io/tls` Secret so clients can pin the controller certificate. |
+- **Incident flight recorder** *(0.33.0)*: the last N minutes as one redacted, hash-chained, bounded bundle, with offline `verify`, `diff`, keyed `seal` and an offline post-incident `report`. [Docs →](docs/incident-bundle.md)
+- **What changed, then what broke** *(0.33.0)*: one ordered timeline of audit, netlink, BPF attachment, drop, anomaly and alert signals, plus a self-lockout check on deny previews. [Docs →](docs/incident-changes.md)
+- **Flow drift, periodic egress and NetworkPolicy coverage** *(0.33.0)*: new and vanished dependencies, steady-interval egress leads, and workloads no NetworkPolicy restricts. [Drift →](docs/flow-drift.md) · [Egress →](docs/egress-beacons.md) · [Coverage →](docs/netpol-coverage.md)
+- **Floods, capacity and TLS posture** *(0.33.0)*: per-vector flood findings with a review-only suggested deny, conntrack and ephemeral-port forecasts, and a TLS client inventory. [Docs →](docs/flood-detection.md)
+- **Scoped authorization and per-node agent mTLS** *(0.32.0)*: namespace, cluster and tenant ACLs, and agent certificates bound to the reported node. [Authz →](docs/auth-oidc-rbac.md) · [mTLS →](docs/agent-mtls.md)
+- **Failed-connection investigation** *(0.32.0)*: a timeline for one failed connection from the API, `netractl` or MCP. [Docs →](docs/investigate-connection.md)
+- **Per-second metrics** *(0.30.0)*: host, network, cgroup, process-group, eBPF and workload series every second, with anomaly detection, alerts and exporters. [Docs →](docs/metrics.md)
+- **Node isolation, security review, L7 on current kernels** *(0.30.0)*: [Isolation →](docs/node-isolation.md) · [Security review →](docs/security-review.md) · [L7 →](docs/l7-metadata.md)
+- **Netlink change recorder and BPF attachment inventory**: which link, address or route changed and who changed it, and a notice when Netra's own hooks have gone. [Netlink →](docs/netlink-recorder.md) · [Attachments →](docs/bpf-attachments.md)
+- **macOS app** *(separate version 0.4.2)*: a notarized native client for a controller. See [Mac app](#mac-app).
 
 ---
 
-## Why Netra
+## What you can do
 
 | When this happens… | Netra gives you… |
 |---|---|
@@ -79,39 +88,130 @@ Netra does not require Cilium. The node agent owns its own programs and maps bel
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/ux/readme-capabilities.jpg">
-  <img alt="Capabilities at a glance — Observe, Diagnose, Contain, Integrate" src="docs/ux/readme-capabilities-light.jpg">
+  <img alt="Capabilities at a glance: Observe, Diagnose, Contain, Integrate" src="docs/ux/readme-capabilities-light.jpg">
 </picture>
 
 ---
 
-## Netra vs Cilium + Hubble
+## A tour of the console
 
-![Netra vs Cilium + Hubble: eBPF visibility and a kill switch, keep your CNI](docs/ux/readme-vs.jpg)
+Four jobs, in the order you usually need them: **observe** what is happening, **diagnose** why, **monitor** it over time, **contain** it safely.
 
-| | **Netra** | **Cilium + Hubble** |
-|---|---|---|
-| What it is | Observability and emergency control that runs next to your CNI | A CNI with Hubble observability built on its datapath |
-| Adoption | Helm install of a controller and a node agent DaemonSet; no CNI change | Cilium becomes the cluster's CNI |
-| Kernel hooks | cgroup skb, connect/sendmsg, sockops; optional `kfree_skb`, TCX and XDP | Cilium's own eBPF datapath |
-| Enforcement model | Leased deny that returns to observe when the lease expires or the controller loses state | Network policies persist until removed |
-| Drop diagnosis | Kernel drop reason and dropping function per connection, plus Drop Explain | Hubble flow verdicts and drop reasons from the Cilium datapath |
-| Plain Linux hosts | The same agent and hooks | Built around Cilium-managed networking |
-| Works together | Optional `CiliumNetworkPolicy` authoring and Hubble Relay flows | — |
-| **Choose Cilium + Hubble when** | | You want a full CNI with policy enforcement and Hubble observability built in, and can make it your CNI |
+### Observe
 
-Netra never modifies or pins over Cilium-owned BPF maps, so the two can share a cluster.
+Flows with pod and owner attribution, TCP health, DNS, TLS SNI and HTTP Host metadata, behavior baselines and drift. Live Hubble flows when Cilium is present. [Capabilities →](docs/capabilities.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/connections-dark.webp">
+  <img alt="The Investigate page listing sampled connections: blocked and passed outcomes, the pod and node each came from, source and destination, hook, and an Explain connection button on every row." src="docs/ux/console/connections-light.webp">
+</picture>
+
+*Native connections: every sampled event with its workload, node and hook, and an **Explain connection** button.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/history-dark.webp">
+  <img alt="Flow observe: filters for time window, namespace, pod, peer, protocol and app, above a flow history table showing workload, peer, protocol, process, packets and blocked counts." src="docs/ux/console/history-light.webp">
+</picture>
+
+*Flow history without Hubble: who talked to whom, by which process, how many packets and how many were blocked.*
+
+### Diagnose
+
+**TCP path diagnostics** measure connect latency and transport pressure per workload, plus edge-observed handshake and RTT histograms that see NAT'd flows. [Path →](docs/path-diagnostics.md) · [Edge intel →](docs/edge-tcp-intel.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/path-dark.webp">
+  <img alt="TCP path diagnostics: transport pressure and connect latency per workload, with edge TCP intelligence." src="docs/ux/console/path-light.webp">
+</picture>
+
+**Congestion Map** colors every layer of the Linux network stack by its worst finding, cluster-wide. One click jumps to a capture on the offending node. [Kernel diagnostics →](docs/kernel-network-diagnostics.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/congestion-dark.webp">
+  <img alt="The Congestion Map: ingress and egress paths through the Linux network stack, each stage colored healthy, warning or critical, with a critical TCP accept queue and a warning on softirq backlog." src="docs/ux/console/congestion-light.webp">
+</picture>
+
+**Drop Explain** answers "why was this dropped?" with kernel reasons and policy context. [Drop diagnostics →](docs/drop-diagnostics.md) · [Drop info →](docs/drop-info.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/drops-dark.webp">
+  <img alt="Drop Diagnostics: a headline count of dropped packets, counters for kernel, softnet, policy, interface and qdisc drops, and attributed drops by reason such as NETFILTER_DROP and TCP_LISTEN_OVERFLOW." src="docs/ux/console/drops-light.webp">
+</picture>
+
+**Packet Capture** streams a filtered, time-bounded capture live, color-coded by protocol, with pod and VM attribution, a Wireshark-style layered decode and hex dump. Opt-in auto-capture persists PCAPs on critical findings. [Capture →](docs/capture.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/capture-dark.webp">
+  <img alt="Capture live view: a color-coded terminal feed of packets with source and destination pod names, protocol and length." src="docs/ux/console/capture-light.webp">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/decode-dark.webp">
+  <img alt="A live-view row expanded into a Wireshark-style decode: workload attribution, then Frame, Ethernet and IP layers with their fields." src="docs/ux/console/decode-light.webp">
+</picture>
+
+More: [DNS, ICMP, behavior and rate insights](docs/diagnostics-overview.md).
+
+### Monitor
+
+**Per-second metrics, zero config.** Every node streams host, network stack, conntrack, cgroup, process-group, eBPF datapath and per-workload RED series to the controller, kept at 1 s for an hour, 1 min for two weeks and 1 h for a year. The **Metrics** page charts every context live, with an anomaly ribbon on each chart. [Metrics →](docs/metrics.md)
+
+- **Anomaly detection** on every dimension (unsupervised k-means, stdlib Go), plus "what changed here" ranking for any time range you drag across. [Anomalies →](docs/anomaly-detection.md)
+- **Metric alerts** with Netdata-style rules and hysteresis, over 40 built in (CPU, memory, disk, interfaces, TCP, conntrack, workload RED, eBPF drops), sent through your existing Slack, webhook or PagerDuty channels. [Alerts →](docs/metric-alerts.md)
+- **Evidence behind every chart**: a spike links straight to the flows, drop reasons, TCP/DNS/HTTP boards and captures from the same window. Metrics and packets in one place.
+- **App collectors** for nginx, Apache, HAProxy, Redis, memcached, Envoy, CoreDNS, etcd and any Prometheus endpoint, with optional discovery. [Apps →](docs/app-collectors.md)
+- **Export** to Prometheus remote write, OTLP or Graphite, and a read-only fleet roll-up across clusters.
+
+Collectors are read-only, process groups use the kernel comm only (never argv or environment), and alerts never touch enforcement.
+
+### Contain
+
+Deny by IP, CIDR, port, DNS name, TLS SNI, UID or process, scoped to a namespace, pod, owner or label. Preview the blast radius first. Policy apply stays plan-token + risk confirm. [Firewall page →](docs/firewall.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/firewall-dark.webp">
+  <img alt="The Firewall page: mode enforce with 14 minutes of lease left, and a table of rules (CIDR, DNS, NetPol v2, port, rate) each with edit, history and delete." src="docs/ux/console/firewall-light.webp">
+</picture>
+
+*Enforce is always under a lease: the header shows the lease time left, and every rule keeps its edit history with an undo.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/policies-dark.webp">
+  <img alt="The Policies page: a Cilium workbench with GitOps drift status, a default-deny warning, and Preflight, Simulate against observed traffic, Server dry-run and Apply CRD actions." src="docs/ux/console/policies-light.webp">
+</picture>
+
+**Preflight** compares the live policy, runs a Kubernetes dry-run and issues a five-minute one-shot receipt bound to the exact candidate. **Simulate** replays the candidate against observed traffic and shows what would be allowed, denied or unverified.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/preview-dark.webp">
+  <img alt="Preflight result for a policy: a MEDIUM risk rating, a default-deny warning, GitOps reconciler status, and simulation rows marking observed connections as allowed, denied or unverified." src="docs/ux/console/preview-light.webp">
+</picture>
+
+With Cilium enabled, **Pods** and **VMs** get one-click lock down / unlock through the same plan → receipt → apply path:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/lockdown-dark.webp">
+  <img alt="The Pods page: an inventory across namespaces with one pod selected and its Entity panel showing Lock down, Unlock and Preflight." src="docs/ux/console/lockdown-light.webp">
+</picture>
 
 ---
 
-## See it live
+## Safe by design
 
-Overview, the Firewall page's unified rules table and NetPol v2 allow-list, then a real in-browser VNC console connected to a running KubeVirt VM — captured against a live lab deployment, not a mockup:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/readme-lease-safety.jpg">
+  <img alt="Lease-bounded enforcement: observe, leased enforce, automatic return to observe" src="docs/ux/readme-lease-safety-light.jpg">
+</picture>
 
-![Netra live demo — Overview, Firewall/NetPol v2, in-browser VNC console](docs/ux/netra-live-demo.gif)
+| Promise | What it means |
+|---|---|
+| Observe-first | Rules can be staged while observing. Nothing is dropped until you enforce |
+| Leased enforcement | Returns to **observe** when the lease expires, the agent cannot refresh controller state, the controller restarts, or HA leadership changes |
+| No payloads | No application payloads, no argv/cmdline, no Secret contents. Opt-in sampled sensors keep counts only |
+| Gated automation | MCP mutations stay behind `NETRA_MCP_ALLOW_MUTATIONS`; AI endpoints are read-only |
+| Cilium-safe | Never modifies or pins over Cilium-owned BPF maps |
 
-![Netra dashboard — Overview](docs/ux/00-overview.png)
-
-*The Overview page.* More screens follow in [Observe](#observe), [Diagnose](#diagnose) and [Contain](#contain).
+Details: [Architecture and visibility boundaries](docs/architecture.md) · [Safety and persistence](docs/install.md#safety-and-persistence).
 
 ---
 
@@ -119,7 +219,7 @@ Overview, the Firewall page's unified rules table and NetPol v2 allow-list, then
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/ux/readme-how-it-works.jpg">
-  <img alt="How Netra works — kernel hooks, pinned maps, node agent, controller, and you" src="docs/ux/readme-how-it-works-light.jpg">
+  <img alt="How Netra works: kernel hooks, pinned maps, node agent, controller, and you" src="docs/ux/readme-how-it-works-light.jpg">
 </picture>
 
 ```text
@@ -214,9 +314,31 @@ kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | ba
 
 The sign-in page shows these commands under **Don't have the key?**. `scripts/deploy-remote.sh` mints a random key unless you set `NETRA_API_KEY` yourself, and writes it to `~/.netra/api-key` (mode 600) and `~/.netra/env`. Full detail: [Signing in](docs/dashboard-login.md).
 
-![Sign in](docs/ux/07-login.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/login-dark.webp">
+  <img alt="The Netra sign-in page: username and password fields, with the password being the controller API key, and a collapsed "Don't have the key?" help." src="docs/ux/console/login-light.webp">
+</picture>
 
 Requires Linux with cgroup v2 and bpffs; practical baseline Linux 5.8+ (TCX 6.6+). Run [`netra-doctor`](docs/host-readiness.md) on a node first (`go build ./cmd/netra-doctor && sudo ./netra-doctor`). Full steps, Helm values, Cilium/Hubble and CLI examples: **[Install guide](docs/install.md)**.
+
+---
+
+## Netra vs Cilium + Hubble
+
+![Netra vs Cilium + Hubble: eBPF visibility and a kill switch, keep your CNI](docs/ux/readme-vs.jpg)
+
+| | **Netra** | **Cilium + Hubble** |
+|---|---|---|
+| What it is | Observability and emergency control that runs next to your CNI | A CNI with Hubble observability built on its datapath |
+| Adoption | Helm install of a controller and a node agent DaemonSet; no CNI change | Cilium becomes the cluster's CNI |
+| Kernel hooks | cgroup skb, connect/sendmsg, sockops; optional `kfree_skb`, TCX and XDP | Cilium's own eBPF datapath |
+| Enforcement model | Leased deny that returns to observe when the lease expires or the controller loses state | Network policies persist until removed |
+| Drop diagnosis | Kernel drop reason and dropping function per connection, plus Drop Explain | Hubble flow verdicts and drop reasons from the Cilium datapath |
+| Plain Linux hosts | The same agent and hooks | Built around Cilium-managed networking |
+| Works together | Optional `CiliumNetworkPolicy` authoring and Hubble Relay flows | — |
+| **Choose Cilium + Hubble when** | | You want a full CNI with policy enforcement and Hubble observability built in, and can make it your CNI |
+
+Netra never modifies or pins over Cilium-owned BPF maps, so the two can share a cluster.
 
 ---
 
@@ -234,83 +356,6 @@ A native Mac client for a running Netra controller, for operators who want the d
 | **Notarized** | Developer ID signed and notarized by Apple |
 
 Production use needs a commercial licence like the rest of Netra (see [License](#license)). The Mac app's source code is private.
-
-## Observe
-
-Flows with pod and owner attribution, TCP health, DNS, TLS SNI and HTTP Host metadata, behavior baselines and drift. Live Hubble flows when Cilium is present. [Capabilities →](docs/capabilities.md)
-
-![Hubble live flows](docs/ux/01-flows.png)
-
-![Flow stream detail](docs/ux/flows.png)
-
-## Diagnose
-
-**TCP path diagnostics** measure connect latency and transport pressure per workload, plus edge-observed handshake and RTT histograms that see NAT'd flows. [Path →](docs/path-diagnostics.md) · [Edge intel →](docs/edge-tcp-intel.md)
-
-![TCP Path Diagnostics — pressure, connect latency, and edge TCP intel](docs/ux/08-path-edge-intel.png)
-
-**Congestion Map** colors every layer of the Linux network stack by its worst finding, cluster-wide. One click jumps to a capture on the offending node. [Kernel diagnostics →](docs/kernel-network-diagnostics.md)
-
-![Congestion Map — colored by severity, cluster-wide](docs/ux/09-congestion-map.jpg)
-
-**Packet Capture** streams a filtered, time-bounded capture live, color-coded by protocol, with a Wireshark-style layered decode and hex dump. Opt-in auto-capture persists PCAPs on critical findings. [Capture →](docs/capture.md)
-
-![Capture Live View — color-coded terminal feed with pod/VM attribution](docs/ux/10-capture-live.jpg)
-
-![Wireshark-style packet detail, expanded from a live-view row](docs/ux/11-capture-decode.jpg)
-
-A Congestion Map finding to a live, decoded, color-coded capture on the offending node:
-
-![Netra live demo — Congestion Map finding to live packet capture](docs/ux/capture-diagnostics-demo.gif)
-
-**Drop Explain** answers "why was this dropped?" with kernel reasons and policy context. [Drop diagnostics →](docs/drop-diagnostics.md) · [Drop info →](docs/drop-info.md)
-
-![Drop explain](docs/ux/03-drops.png)
-
-More: [DNS, ICMP, behavior and rate insights](docs/diagnostics-overview.md).
-
-## Monitor
-
-**Per-second metrics, zero config.** Every node streams host, network stack, conntrack, cgroup, process-group, eBPF datapath and per-workload RED series to the controller, kept at 1 s for an hour, 1 min for two weeks and 1 h for a year. The **Metrics** page charts every context live, with an anomaly ribbon on each chart. [Metrics →](docs/metrics.md)
-
-- **Anomaly detection** on every dimension (unsupervised k-means, stdlib Go), plus "what changed here" ranking for any time range you drag across. [Anomalies →](docs/anomaly-detection.md)
-- **Metric alerts** with Netdata-style rules and hysteresis, over 40 built in (CPU, memory, disk, interfaces, TCP, conntrack, workload RED, eBPF drops), sent through your existing Slack, webhook or PagerDuty channels. [Alerts →](docs/metric-alerts.md)
-- **Evidence behind every chart**: a spike links straight to the flows, drop reasons, TCP/DNS/HTTP boards and captures from the same window. Metrics and packets in one place.
-- **App collectors** for nginx, Apache, HAProxy, Redis, memcached, Envoy, CoreDNS, etcd and any Prometheus endpoint, with optional discovery. [Apps →](docs/app-collectors.md)
-- **Export** to Prometheus remote write, OTLP or Graphite, and a read-only fleet roll-up across clusters.
-
-Collectors are read-only, process groups use the kernel comm only (never argv or environment), and alerts never touch enforcement.
-
-## Contain
-
-Deny by IP, CIDR, port, DNS name, TLS SNI, UID or process, scoped to a namespace, pod, owner or label. Preview the blast radius first. Policy apply stays plan-token + risk confirm. [Firewall page →](docs/firewall.md)
-
-![Firewall dashboard — unified rules, NetPol v2 allow-list/default-deny](docs/ux/04-ebpf.png)
-
-![Policy authoring](docs/ux/02-policy.png)
-
-![Policy dry-run / preflight](docs/ux/05-policy-dryrun.png)
-
-With Cilium enabled, **Pods** and **VMs** get one-click lock down / unlock through the same plan → receipt → apply path:
-
-![Pods inventory with one-click lock down / unlock](docs/ux/06-lockdown.png)
-
-## Safe by design
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/readme-lease-safety.jpg">
-  <img alt="Lease-bounded enforcement — observe, leased enforce, automatic return to observe" src="docs/ux/readme-lease-safety-light.jpg">
-</picture>
-
-| Promise | What it means |
-|---|---|
-| Observe-first | Rules can be staged while observing. Nothing is dropped until you enforce |
-| Leased enforcement | Returns to **observe** when the lease expires, the agent cannot refresh controller state, the controller restarts, or HA leadership changes |
-| No payloads | No application payloads, no argv/cmdline, no Secret contents. Opt-in sampled sensors keep counts only |
-| Gated automation | MCP mutations stay behind `NETRA_MCP_ALLOW_MUTATIONS`; AI endpoints are read-only |
-| Cilium-safe | Never modifies or pins over Cilium-owned BPF maps |
-
-Details: [Architecture and visibility boundaries](docs/architecture.md) · [Safety and persistence](docs/install.md#safety-and-persistence).
 
 ## For AI agents and operators
 
