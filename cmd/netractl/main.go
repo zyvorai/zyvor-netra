@@ -1256,14 +1256,24 @@ func ebpf() error {
 			return fmt.Errorf("mode required")
 		}
 		p := "/api/v1/ebpf/mode"
+		body := map[string]string{"mode": os.Args[3]}
 		if os.Args[3] == "enforce" {
+			// netractl ebpf mode enforce [LEASE] [--break-glass JUSTIFICATION]
 			lease := "15m"
-			if len(os.Args) > 4 {
-				lease = os.Args[4]
+			for i := 4; i < len(os.Args); i++ {
+				if os.Args[i] == "--break-glass" {
+					if i+1 >= len(os.Args) {
+						return fmt.Errorf("--break-glass requires a justification of 8 to 200 characters")
+					}
+					body["breakGlass"] = os.Args[i+1]
+					i++
+					continue
+				}
+				lease = os.Args[i]
 			}
 			p += "?lease=" + url.QueryEscape(lease)
 		}
-		b, _ := json.Marshal(map[string]string{"mode": os.Args[3]})
+		b, _ := json.Marshal(body)
 		return request("PUT", p, b)
 	case "deny-preview":
 		if len(os.Args) < 5 {
