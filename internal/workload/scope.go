@@ -15,13 +15,16 @@ import (
 func Resolve(cgroups map[uint64]cgroupmeta.Identity, pods []models.WorkloadIdentity, scopes []models.EBPFWorkloadScope) (map[uint64]models.WorkloadIdentity, map[uint64]struct{}) {
 	byUID := make(map[string]models.WorkloadIdentity, len(pods))
 	for _, p := range pods {
+		if p.UID == "" {
+			continue // a pod with no UID would claim every cgroup that is not a pod
+		}
 		byUID[strings.ToLower(p.UID)] = p
 	}
 	resolved := make(map[uint64]models.WorkloadIdentity, len(cgroups))
 	selected := map[uint64]struct{}{}
 	for id, cg := range cgroups {
 		w, ok := byUID[strings.ToLower(cg.PodUID)]
-		if ok {
+		if ok && cg.PodUID != "" {
 			w.CgroupID, w.ContainerID, w.CgroupPath = id, cg.ContainerID, cg.Path
 		} else {
 			w = models.WorkloadIdentity{UID: cg.PodUID, CgroupID: id, ContainerID: cg.ContainerID, CgroupPath: cg.Path}
@@ -34,13 +37,22 @@ func Resolve(cgroups map[uint64]cgroupmeta.Identity, pods []models.WorkloadIdent
 			}
 		}
 	}
-	// Exact cgroup scopes are also useful for non-Kubernetes systemd units.
+	// A bare cgroup id also selects a cgroup the scan did not see, such as a
+	// non-Kubernetes systemd unit. A scope that adds a namespace, pod, kind,
+	// name or label narrows the cgroup, and it cannot be checked for a cgroup
+	// with no identity, so it selects nothing there. Cgroups that were
+	// resolved were already matched on every field above.
 	for _, scope := range scopes {
-		if scope.CgroupID != 0 {
-			selected[scope.CgroupID] = struct{}{}
+		if scope.CgroupID == 0 || !onlyCgroup(scope) {
+			continue
 		}
+		selected[scope.CgroupID] = struct{}{}
 	}
 	return resolved, selected
+}
+
+func onlyCgroup(s models.EBPFWorkloadScope) bool {
+	return s.Namespace == "" && s.Pod == "" && s.WorkloadKind == "" && s.WorkloadName == "" && len(s.Labels) == 0
 }
 
 func Match(scope models.EBPFWorkloadScope, w models.WorkloadIdentity) bool {
