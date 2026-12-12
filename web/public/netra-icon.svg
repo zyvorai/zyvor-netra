@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Netra">
+  <defs>
+    <linearGradient id="bg" x1="28" y1="16" x2="228" y2="244" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b3a78"/>
+      <stop offset="0.55" stop-color="#0d1f4a"/>
+      <stop offset="1" stop-color="#070f26"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="128" cy="128" r="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2997ff" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#2997ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="iris" x1="98" y1="96" x2="158" y2="160" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7be3ff"/>
+      <stop offset="0.5" stop-color="#2997ff"/>
+      <stop offset="1" stop-color="#0a62d0"/>
+    </linearGradient>
+    <linearGradient id="lid" x1="40" y1="128" x2="216" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#cfe6ff" stop-opacity="0.92"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#bg)"/>
+  <rect width="256" height="256" rx="58" fill="url(#glow)"/>
+  <path d="M34 128C70 78 186 78 222 128C186 178 70 178 34 128Z" fill="#ffffff" fill-opacity="0.07" stroke="url(#lid)" stroke-width="11" stroke-linejoin="round"/>
+  <circle cx="128" cy="128" r="39" fill="url(#iris)"/>
+  <circle cx="128" cy="128" r="39" fill="none" stroke="#bfe9ff" stroke-opacity="0.55" stroke-width="2.5"/>
+  <circle cx="128" cy="128" r="16.5" fill="#060d22"/>
+  <circle cx="117" cy="117" r="6.5" fill="#ffffff"/>
+  <circle cx="156" cy="146" r="3.2" fill="#63e6be"/>
+</svg>

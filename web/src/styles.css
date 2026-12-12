@@ -447,9 +447,8 @@ button:disabled,
   display: none;
 }
 .brand-mark {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-xs);
+  width: 28px;
+  height: 28px;
   display: block;
 }
 .navlinks {
@@ -707,11 +706,12 @@ main {
   max-width: 640px;
 }
 .login-logo {
-  width: 52px;
-  height: 52px;
-  border-radius: var(--radius-sm);
-  margin: 0 auto 18px;
+  width: 72px;
+  height: 72px;
+  border-radius: 22.6%;
+  margin: 0 auto 20px;
   display: block;
+  box-shadow: 0 10px 28px -10px rgba(10, 98, 208, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
 }
 .login-info h1 {
   text-wrap: balance;
