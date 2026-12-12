@@ -218,20 +218,11 @@ func (s *Server) workloadEvents(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, out)
 		return
 	}
-	ev, err := s.kube.ListWarningEvents(r.Context(), r.URL.Query().Get("namespace"))
+	ev, err := s.kube.ListWarningEvents(r.Context(), r.URL.Query().Get("namespace"), r.URL.Query().Get("pod"))
 	if err != nil {
 		out.Error = err.Error()
 		writeJSON(w, 200, out)
 		return
-	}
-	if pod := r.URL.Query().Get("pod"); pod != "" {
-		filtered := make([]kube.WorkloadEvent, 0, len(ev))
-		for _, e := range ev {
-			if e.Pod == pod {
-				filtered = append(filtered, e)
-			}
-		}
-		ev = filtered
 	}
 	if ev == nil {
 		ev = []kube.WorkloadEvent{}
