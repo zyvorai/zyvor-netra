@@ -85,8 +85,6 @@ and never leave a published or well-known value in place on a reachable controll
 
 ## Netra is a Zyvor project
 
-The dashboard carries [Zyvor](https://zyvor.dev)'s branding in two places: the
-top nav uses Zyvor's bare orange "Z" logomark (matching the mark in Zyvor's
-own site header), while the login screen and browser favicon use Zyvor's
-filled gradient tile mark. Netra is Zyvor's eBPF network observability
+The dashboard uses Netra's own eye mark: the nav bar, the login screen and the
+browser favicon all show it. Netra is [Zyvor](https://zyvor.dev)'s eBPF network observability
 product ([Zyvor product page](https://zyvor.dev/netra)).

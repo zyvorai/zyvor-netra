@@ -90,7 +90,7 @@ export default function Login({
         <ThemeMenu />
       </div>
       <div className="login-info">
-        <img src="/zyvor-mark.svg" alt="Zyvor" className="login-logo" />
+        <img src="/netra-icon.svg" alt="Netra" className="login-logo" />
         <p className="eyebrow">Netra · Zyvor</p>
         <h1>See the network. Diagnose it. Contain it.</h1>
         <p>

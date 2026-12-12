@@ -402,7 +402,7 @@ export default function App() {
   if (loggedIn === null) {
     return (
       <div className="splash" role="status">
-        <img src="/zyvor-logomark.svg" alt="" aria-hidden width="32" height="32" />
+        <img src="/netra-logomark.svg" alt="" aria-hidden width="32" height="32" />
         <p>Checking your session…</p>
       </div>
     );
