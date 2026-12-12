@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverage, emptyScope, endpoint, eventRows, explainEvent, observedWorkloads, readRoute, routeHash, type Agent } from './investigation';
+import { captureFilterFromScope, captureScopeForEvent, coverage, emptyScope, endpoint, eventRows, explainEvent, observedWorkloads, readRoute, routeHash, type Agent } from './investigation';
 const agents: Agent[] = [
   { node: 'edge-1', stale: false, observedAt: '2026-09-12T10:00:00Z', programs: [{ name: 'cgroup', attached: true }], workloads: [{ namespace: 'prod', pod: 'api', workloadKind: 'ReplicaSet', workloadName: 'api-abc' }], events: [
     { namespace: 'prod', pod: 'api', destinationIp: '2001:db8::1', destinationPort: 443, protocol: 'TCP', action: 'blocked', reason: 'cidr-deny', hook: 'cgroup', direction: 'egress', observedAt: '2026-09-12T09:59:00Z' },
@@ -61,5 +61,25 @@ describe('evidence boundaries', () => {
   it('formats IPv6 endpoints without ambiguous ports', () => {
     expect(endpoint('2001:db8::1', 443)).toBe('[2001:db8::1]:443');
     expect(endpoint('10.0.0.1', 53)).toBe('10.0.0.1:53'); expect(endpoint()).toBe('Unknown');
+  });
+});
+
+describe('capture from a connection', () => {
+  it('builds the route patch from an event: node, lower-case protocol, destination and port', () => {
+    expect(captureScopeForEvent({ node: 'edge-02', protocol: 'TCP', destinationIp: '10.0.0.5', destinationPort: 8080 })).toEqual({ node: 'edge-02', protocol: 'tcp', host: '10.0.0.5', port: '8080' });
+    expect(captureScopeForEvent({ node: 'n', destinationIp: '2001:db8::1' })).toEqual({ node: 'n', protocol: '', host: '2001:db8::1', port: '' });
+  });
+  it('round-trips through the route hash', () => {
+    const patch = captureScopeForEvent({ node: 'edge-02', protocol: 'udp', destinationIp: '10.0.0.53', destinationPort: 53 });
+    const route = readRoute(routeHash('capture', { ...emptyScope, ...patch }));
+    expect(route.page).toBe('capture');
+    expect(captureFilterFromScope(route.scope)).toEqual({ protocol: 'udp', host: '10.0.0.53', port: '53' });
+  });
+  it('accepts only values the capture form can take', () => {
+    expect(captureFilterFromScope({ protocol: 'TCP', host: '10.0.0.5', port: '443' })).toEqual({ protocol: 'tcp', host: '10.0.0.5', port: '443' });
+    expect(captureFilterFromScope({ protocol: 'icmpv6', host: 'fe80::1', port: '' })).toEqual({ protocol: 'icmpv6', host: 'fe80::1', port: '' });
+    expect(captureFilterFromScope({ protocol: 'gre', host: 'example.com', port: '0' })).toEqual({ protocol: '', host: '', port: '' });
+    expect(captureFilterFromScope({ protocol: '', host: '10.0.0.5; rm -rf', port: '70000' })).toEqual({ protocol: '', host: '', port: '' });
+    expect(captureFilterFromScope({ protocol: '', host: '12345', port: '-1' })).toEqual({ protocol: '', host: '', port: '' });
   });
 });
