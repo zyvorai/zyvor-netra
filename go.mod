@@ -14,9 +14,9 @@ require (
 	github.com/snowflakedb/gosnowflake/v2 v2.4.0
 	github.com/vishvananda/netlink v1.3.2-0.20261027142342-e536899290fe
 	go.yaml.in/yaml/v4 v4.0.0
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.63.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
+	golang.org/x/sys v0.51.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.64.0
