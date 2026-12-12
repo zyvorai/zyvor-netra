@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Removed the old flat-nav screenshots.** `docs/ux/current/`, `docs/ux/v022/`, `docs/ux/00-overview.png` and `docs/ux/07-login.png` are gone: nothing in the repo or the website uses them any more, since the gallery, the home page and the login docs show the current console captures in `docs/ux/console/`. Their old addresses on the docs site no longer resolve.
+
 - **The website home page and the dashboard-login docs use the current console.** The home page walkthrough now shows five current captures (Overview, Drops, Congestion, Capture, Policy preview) that follow the reader's light or dark mode, with questions and descriptions rewritten to match what each one shows. The sign-in image in the dashboard-login docs is the current one too.
 
 - **Toolchain Go 1.27.5, `golang.org/x/net` 0.64.0.** CI and the `go.mod` toolchain move to Go 1.27.5, which fixes six standard-library advisories that `govulncheck` reported as reachable: GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (`net/http`, `net/http/httputil`, `mime/multipart`, `encoding/json`). `golang.org/x/net` moves to 0.64.0 for GO-2026-7051, and `golang.org/x/crypto` to 0.60.0 as the dependency it needs. The stale `GO-2026-6665` entry is removed from `scripts/govulncheck-ignore.txt`. Release images take the patched toolchain from the `golang:1.27` base image on their next build.
