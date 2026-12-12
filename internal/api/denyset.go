@@ -342,7 +342,7 @@ func (s *Server) ebpfLeaseRails(w http.ResponseWriter, _ *http.Request) {
 		},
 		"usage": s.store.RailsUsage(),
 		"codes": leaserails.Codes,
-		"note":  "Rails are off unless NETRA_LEASE_* variables are set (docs/lease-rails.md). They bound denyset lease creation and the enforce-mode lease duration; break-glass can waive only the catch-all and protected-destination rails.",
+		"note":  "Rails are off unless NETRA_LEASE_* variables are set (docs/lease-rails.md). They bound denyset lease creation and the enforce-mode lease duration, and when enforcement starts they check every staged deny rule against the breadth, catch-all and protected-destination rails; break-glass can waive only the catch-all and protected-destination rails.",
 	}
 	if s.leaseRailsErr != "" {
 		out["configError"] = s.leaseRailsErr

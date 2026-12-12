@@ -40,6 +40,7 @@ import (
 	"github.com/zyvorai/netra/internal/kerneldiag"
 	"github.com/zyvorai/netra/internal/kube"
 	"github.com/zyvorai/netra/internal/l7"
+	"github.com/zyvorai/netra/internal/leaserails"
 	"github.com/zyvorai/netra/internal/metricalert"
 	"github.com/zyvorai/netra/internal/metricexport"
 	"github.com/zyvorai/netra/internal/metricstream"
@@ -1372,7 +1373,8 @@ func (s *Server) ebpfTopology(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) ebpfMode(w http.ResponseWriter, r *http.Request) {
 	var x struct {
-		Mode string `json:"mode"`
+		Mode       string `json:"mode"`
+		BreakGlass string `json:"breakGlass"` // waives the catch-all and protected-destination rails; see docs/lease-rails.md
 	}
 	if err := decodeJSON(r, &x, 1<<16); err != nil {
 		errorJSON(w, 400, err.Error())
@@ -1384,6 +1386,7 @@ func (s *Server) ebpfMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lease := time.Duration(0)
+	var gate leaserails.Decision
 	if x.Mode == "enforce" {
 		lease = 15 * time.Minute
 		if raw := r.URL.Query().Get("lease"); raw != "" {
@@ -1397,12 +1400,22 @@ func (s *Server) ebpfMode(w http.ResponseWriter, r *http.Request) {
 		if !s.railsForModeLease(w, lease) {
 			return
 		}
+		gate = s.enforceGate(x.BreakGlass)
+		if !gate.Allowed() {
+			s.rejectEnforceGate(w, actor(r), gate)
+			return
+		}
 	}
 	cfg, err := s.store.SetMode(x.Mode, lease, actor(r))
 	if err != nil {
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist fast-path state: "+err.Error())
 		return
+	}
+	if gate.BreakGlass {
+		if err := s.store.RecordEnforceBreakGlass(actor(r), x.BreakGlass, gate); err != nil {
+			s.metricsData.statePersistErrors.Add(1)
+		}
 	}
 	writeJSON(w, 200, cfg)
 }

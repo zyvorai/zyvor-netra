@@ -13,6 +13,26 @@ Operator-configured limits checked when a deny lease is created (a denyset `add`
 
 A malformed value is reported on `GET /api/v1/ebpf/deny-leases/rails` (`configError`) and in the controller log, and the rails stay off rather than guess.
 
+## Starting enforcement (`PUT /api/v1/ebpf/mode`)
+
+Rails that only ran on a denyset apply could be sidestepped by staging a rule directly (`POST /api/v1/ebpf/cidr`, `/deny`, `/port` and the other rule routes) and then switching to enforce. So when enforcement starts, the controller also checks **every deny rule that is staged at that moment**, however it was added:
+
+| Rail | At enforce start |
+|---|---|
+| `NETRA_LEASE_MAX_BREADTH_V4` / `_V6` | addresses and `/64`s across all staged IP and CIDR deny rules. Not waivable |
+| `NETRA_LEASE_BREAK_GLASS_REQUIRED=true` | a staged catch-all (`/0`), or a staged rule the lockout check says reaches a protected destination, needs `breakGlass` |
+| `NETRA_LEASE_MAX_DURATION` | the enforce lease itself (as before) |
+
+Rules held by a denyset lease are not checked again: they passed the rails when they were applied, with whatever break-glass that apply carried. The gate covers the rules that never did. Lease count and actor rate are about creating leases, so they are not checked here. Going back to `observe` is never gated. With no `NETRA_LEASE_*` variable set nothing changes.
+
+A refusal is HTTP 422 with the same stable `code` and `trips` as a denyset apply, the mode does not change, and the attempt is on the lease timeline under the owner `enforce-mode`, in the audit log (`ebpf.denyset.rail.reject`) and in `netra_lease_rail_trips_total{code}`. To proceed past a waivable rail:
+
+```sh
+netractl ebpf mode enforce 15m --break-glass "INC-4411 isolating the compromised subnet"
+```
+
+The justification (8 to 200 printable characters) is audited as `ebpf.enforce.breakglass` and shown on the timeline. The MCP tool `netra_ebpf_mode` takes the same `breakGlass` field.
+
 ## Break-glass
 
 With the break-glass rail on, a request that would add a catch-all or protected-destination rule passes only with `breakGlass` (a justification of 8 to 200 printable characters). It is recorded on the lease timeline and as the audit event `ebpf.denyset.breakglass` with the actor, rail codes and reason. Break-glass waives only those two rails. Count, duration, breadth and rate always hold. An invalid justification is refused with `lease_rail_break_glass_invalid`.

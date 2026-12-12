@@ -23,8 +23,9 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 			name: "netra_ebpf_mode", method: "PUT", path: "/api/v1/ebpf/mode",
 			description: "Switch the eBPF fast path between \"observe\" (monitor only) and \"enforce\" (actively block). Enforce mode requires a lease (default 15m, 1m-24h); the controller automatically reverts to observe when the lease expires, so this is self-limiting and safe to use experimentally.",
 			schema: objSchema(map[string]any{
-				"mode":  enumProp("Target mode.", "observe", "enforce"),
-				"lease": strProp("Enforce-mode lease duration, e.g. \"30m\" (1m-24h). Only used when mode=enforce; default 15m."),
+				"mode":       enumProp("Target mode.", "observe", "enforce"),
+				"lease":      strProp("Enforce-mode lease duration, e.g. \"30m\" (1m-24h). Only used when mode=enforce; default 15m."),
+				"breakGlass": strProp("Justification, 8 to 200 characters. Only needed when the controller's lease rails refuse enforcement because a staged rule is a catch-all or reaches a protected destination (error code lease_rail_catch_all or lease_rail_protected). It is audited. It cannot waive the breadth rail."),
 			}, "mode"),
 			queryParams: []string{"lease"},
 			bodyFields:  true,

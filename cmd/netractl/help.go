@@ -79,7 +79,7 @@ func helpSections() []helpSection {
 		{
 			title: "🛡️  Control (leased)",
 			cmds: []helpCmd{
-				{"ebpf mode observe|enforce [lease]", "Fail-open enforce lease"},
+				{"ebpf mode observe|enforce [lease] [--break-glass WHY]", "Fail-open enforce lease; --break-glass waives the catch-all and protected-destination rails"},
 				{"ebpf deny|allow|cidr|port|dns|sni|…", "Datapath deny/allow lists"},
 				{"ebpf shield … | netpol … | quarantine …", "Shield, NetPol, quarantine"},
 				{"ebpf rules list|get|patch|delete|…", "Durable rule history"},

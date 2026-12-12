@@ -75,6 +75,20 @@ func (s *Store) DenyLeases(owner string) []models.DenyLease {
 	return s.denyLeasesLocked(owner)
 }
 
+// LeasedRuleKeys is the set of "type|key" index keys of rules that are held by
+// a denyset lease. Those rules already passed the lease rails (with whatever
+// break-glass the apply carried); the enforce-start gate checks the rest.
+func (s *Store) LeasedRuleKeys() map[string]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.normalizeLocked(time.Now())
+	out := make(map[string]bool, len(s.denyLeases))
+	for ck := range s.denyLeases {
+		out[ck] = true
+	}
+	return out
+}
+
 func (s *Store) denyLeasesLocked(owner string) []models.DenyLease {
 	out := make([]models.DenyLease, 0, len(s.denyLeases))
 	for _, l := range s.denyLeases {
@@ -579,6 +593,26 @@ func (s *Store) RecordRailReject(actor, owner string, d leaserails.Decision) err
 	}
 	s.leaseEventLocked(models.LeaseEvent{At: now, Action: "reject", Actor: actor, Owner: owner, Rails: codes, Reason: reason})
 	s.appendAuditLocked(models.AuditEvent{At: now, Actor: actor, Action: "ebpf.denyset.rail.reject", Target: owner, Details: map[string]any{"rails": codes}})
+	if err := s.persistLocked(); err != nil {
+		return fmt.Errorf("%w: %v", ErrPersistence, err)
+	}
+	return nil
+}
+
+// RecordEnforceBreakGlass audits an enforce start that passed only because an
+// operator waived the catch-all or protected-destination rails with a
+// break-glass justification. The attempt is also placed on the lease timeline.
+func (s *Store) RecordEnforceBreakGlass(actor, reason string, d leaserails.Decision) error {
+	now := time.Now().UTC()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	codes := make([]string, 0, len(d.Waived))
+	for _, t := range d.Waived {
+		codes = append(codes, t.Code)
+	}
+	reason = strings.TrimSpace(reason)
+	s.leaseEventLocked(models.LeaseEvent{At: now, Action: "breakglass", Actor: actor, Owner: "enforce-mode", Rails: codes, Reason: reason})
+	s.appendAuditLocked(models.AuditEvent{At: now, Actor: actor, Action: "ebpf.enforce.breakglass", Target: "enforce-mode", Details: map[string]any{"rails": codes, "reason": reason}})
 	if err := s.persistLocked(); err != nil {
 		return fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
