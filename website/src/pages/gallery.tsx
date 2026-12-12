@@ -1,80 +1,77 @@
 import type {ReactNode} from 'react';
 import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
+import ThemedImage from '@theme/ThemedImage';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './gallery.module.css';
 
 type Shot = {
-  src: string;
+  name: string;
   caption: string;
 };
 
-// Live lab captures (2026-11-13) under docs/ux/current/ — not the archived
-// docs/ux/v022 flat-nav tour.
+// Console captures under docs/ux/console/, each in a light and a dark variant.
+// The Docusaurus static directory is docs/ux, so they are served from /console/.
 const TOUR: Shot[] = [
-  {src: '/current/00-overview.png', caption: 'Overview'},
-  {src: '/current/01-surfaces.png', caption: 'Surfaces'},
-  {src: '/current/02-handoff.png', caption: 'Handoff'},
-  {src: '/current/03-slo.png', caption: 'SLO'},
-  {src: '/current/04-drops.png', caption: 'Drop diagnostics'},
-  {src: '/current/05-drop-reasons.png', caption: 'Drop reasons'},
-  {src: '/current/06-path.png', caption: 'Path diagnostics'},
-  {src: '/current/07-capture.png', caption: 'Capture'},
-  {src: '/current/08-investigate.png', caption: 'Investigate'},
-  {src: '/current/09-flow-observe.png', caption: 'Flow observe'},
-  {src: '/current/10-ai.png', caption: 'Ask Netra'},
-  {src: '/current/11-audit.png', caption: 'Audit / SIEM'},
-  {src: '/current/12-listen-queues.png', caption: 'Listen Queues'},
-  {src: '/current/13-process-integrity.png', caption: 'Process Integrity'},
-  {src: '/current/14-incident-timeline.png', caption: 'Incident Timeline'},
-  {src: '/current/15-congestion.png', caption: 'Congestion'},
-  {src: '/current/16-metric-anomalies.png', caption: 'Metric anomalies'},
-  {src: '/current/17-deny-preview.png', caption: 'Deny preview'},
-  {src: '/current/18-tls-fingerprints.png', caption: 'TLS fingerprints'},
-  {src: '/current/19-security-review.png', caption: 'Security Review'},
+  {name: 'login', caption: 'Sign in'},
+  {name: 'overview', caption: 'Overview'},
+  {name: 'drops', caption: 'Drops'},
+  {name: 'connections', caption: 'Connections'},
+  {name: 'path', caption: 'Path'},
+  {name: 'congestion', caption: 'Congestion'},
+  {name: 'capture', caption: 'Capture'},
+  {name: 'decode', caption: 'Decode'},
+  {name: 'history', caption: 'History'},
+  {name: 'firewall', caption: 'Firewall'},
+  {name: 'preview', caption: 'Preview'},
+  {name: 'lockdown', caption: 'Lockdown'},
+  {name: 'policies', caption: 'Policies'},
 ];
 
+function useThemed(name: string, ext: string) {
+  return {
+    light: useBaseUrl(`/console/${name}-light.${ext}`),
+    dark: useBaseUrl(`/console/${name}-dark.${ext}`),
+  };
+}
+
 function ShotCard({shot}: {shot: Shot}) {
-  const src = useBaseUrl(shot.src);
   return (
     <figure className={styles.shot}>
-      <img src={src} alt={shot.caption} loading="lazy" />
+      <ThemedImage sources={useThemed(shot.name, 'webp')} alt={shot.caption} loading="lazy" />
       <figcaption>{shot.caption}</figcaption>
     </figure>
   );
 }
 
 export default function Gallery(): ReactNode {
-  const gif = useBaseUrl('/capture-diagnostics-demo.gif');
   return (
     <Layout
       title="Gallery"
-      description="Current Netra dashboard tour — Surfaces, Handoff, SLO, Investigate, capture and Ask Netra — from a live lab deployment.">
+      description="A page-by-page tour of the Netra console in light and dark: overview, drops, connections, path, congestion, capture, decode, history, firewall, lockdown and policies.">
       <header className={styles.header}>
         <div className="container">
           <Heading as="h1">Product tour</Heading>
           <p>
-            Fresh captures from a running lab (Surfaces through Security Review,
-            including Congestion, metric anomalies, Deny Preview and TLS/JA3).
-            Archived v0.22 shots stay under <code>docs/ux/v022/</code> for
-            history only.
+            The console, page by page, in light and dark. The captures use
+            synthetic data; nothing here comes from a real cluster.
           </p>
         </div>
       </header>
       <main className="container">
         <div className={styles.demo}>
-          <img
-            src={gif}
-            alt="Netra live demo — congestion finding to packet capture"
+          <ThemedImage
+            sources={useThemed('congestion-to-capture', 'gif')}
+            alt="Netra demo: a congestion finding to a packet capture"
           />
           <p className={styles.caption}>
-            Live demo: congestion map finding into a filtered, time-bounded
-            packet capture with decode.
+            Demo: a congestion finding becomes a filtered, time-bounded packet
+            capture.
           </p>
         </div>
         <div className={styles.grid}>
           {TOUR.map((shot) => (
-            <ShotCard key={shot.src} shot={shot} />
+            <ShotCard key={shot.name} shot={shot} />
           ))}
         </div>
       </main>
