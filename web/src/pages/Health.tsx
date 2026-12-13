@@ -103,17 +103,17 @@ export default function Health() {
     <Section eyebrow="UDP pulse" title="Flows beyond DNS" span={2}
       about={<p>Cgroup-attributed UDP flow counters beyond DNS. No send-failure signal is tracked: no BPF hook Netra attaches can see a UDP send fail after the fact.</p>}>
       <div className="metrics">
-        <div><b>{s.udpFlows || 0}</b><span>flows</span></div>
-        <div><b>{s.udpPackets || 0}</b><span>packets</span></div>
-        <div><b>{s.udpBytes || 0}</b><span>bytes</span></div>
+        <div><b>{count(s.udpFlows)}</b><span>flows</span></div>
+        <div><b>{count(s.udpPackets)}</b><span>packets</span></div>
+        <div><b>{count(s.udpBytes)}</b><span>bytes</span></div>
       </div>
     </Section>
 
     <Section eyebrow="QUIC observed" title="UDP/443 long-header traffic" span={1}
       about={<p>A traffic-observation heuristic on UDP/443 packets matching RFC 9000's long-header wire form — <b>not SNI extraction</b>. Full QUIC SNI parsing is infeasible in BPF: RFC 9001 mandatorily applies header protection to Initial packets, requiring crypto helpers (HKDF-SHA256, AES-128/ChaCha20) that don't exist in BPF.</p>}>
       <div className="metrics">
-        <div><b>{s.quicObservedFlows || 0}</b><span>UDP/443 flows</span></div>
-        <div><b>{s.quicLongHeaderPackets || 0}</b><span>long-header packets</span></div>
+        <div><b>{count(s.quicObservedFlows)}</b><span>UDP/443 flows</span></div>
+        <div><b>{count(s.quicLongHeaderPackets)}</b><span>long-header packets</span></div>
       </div>
     </Section>
 
@@ -204,8 +204,8 @@ export default function Health() {
             <span className="truncate" title={who} aria-label={who}>{who}</span>
             <span>{t.remoteIp}:{t.remotePort}</span>
             <span>{ms(t.srttUs)} ms · min {ms(t.minRttUs)} ms</span>
-            <span>retrans {t.retransmissions} · RTO {t.rtos}</span>
-            <span>active {t.activeEstablished} · passive {t.passiveEstablished} · close {t.closes}</span>
+            <span>retrans {count(t.retransmissions)} · RTO {count(t.rtos)}</span>
+            <span>active {count(t.activeEstablished)} · passive {count(t.passiveEstablished)} · close {count(t.closes)}</span>
           </div>;
         })}
       </div>}
@@ -222,8 +222,8 @@ export default function Health() {
           return <div className="datarow obs" key={i}>
             <span className="truncate" title={who} aria-label={who}>{who}</span>
             <span className="truncate" title={d.name} aria-label={d.name}>{d.name}</span>
-            <span>{d.queries} / {d.responses} matched</span>
-            <span>{d.failures} · {pct(d.failures, d.responses)}</span>
+            <span>{count(d.queries)} / {count(d.responses)} matched</span>
+            <span>{count(d.failures)} · {pct(d.failures, d.responses)}</span>
             <span>avg {ms(d.responses ? d.totalLatencyUs / d.responses : 0)} ms · max {ms(d.maxLatencyUs)} ms</span>
           </div>;
         })}
@@ -241,8 +241,8 @@ export default function Health() {
           return <div className="datarow obs" key={i}>
             <span className="truncate" title={who} aria-label={who}>{who}</span>
             <span>{u.remoteIp}:{u.remotePort}</span>
-            <span>{u.packets}</span>
-            <span>{u.bytes}</span>
+            <span>{count(u.packets)}</span>
+            <span>{count(u.bytes)}</span>
           </div>;
         })}
       </div>}
@@ -259,8 +259,8 @@ export default function Health() {
           return <div className="datarow obs" key={i}>
             <span className="truncate" title={who} aria-label={who}>{who}</span>
             <span>{q.remoteIp}:{q.remotePort}</span>
-            <span>{q.longHeaderPackets}</span>
-            <span>{q.packets}</span>
+            <span>{count(q.longHeaderPackets)}</span>
+            <span>{count(q.packets)}</span>
           </div>;
         })}
       </div>}
@@ -276,7 +276,7 @@ export default function Health() {
           const who = r.namespace ? `${r.namespace}/${r.pod}` : `cgroup ${r.cgroupId || 0}`;
           return <div className="datarow obs" key={i}>
             <span className="truncate" title={who} aria-label={who}>{who}</span>
-            <span>{r.syn}</span><span>{r.synAck}</span><span>{r.fin}</span><span>{r.rst} / {r.packets}</span>
+            <span>{count(r.syn)}</span><span>{count(r.synAck)}</span><span>{count(r.fin)}</span><span>{count(r.rst)} / {count(r.packets)}</span>
           </div>;
         })}
       </div>}
@@ -284,10 +284,10 @@ export default function Health() {
 
     <Section eyebrow="Kernel pulse" title="What Netra sees">
       <div className="metrics">
-        <div><b>{summary?.packets ?? 0}</b><span>packets</span></div>
-        <div><b>{summary?.blocked ?? 0}</b><span>blocked</span></div>
-        <div><b>{summary?.dnsQueries ?? 0}</b><span>DNS</span></div>
-        <div><b>{summary?.socketEvents ?? 0}</b><span>socket events</span></div>
+        <div><b>{count(summary?.packets)}</b><span>packets</span></div>
+        <div><b>{count(summary?.blocked)}</b><span>blocked</span></div>
+        <div><b>{count(summary?.dnsQueries)}</b><span>DNS</span></div>
+        <div><b>{count(summary?.socketEvents)}</b><span>socket events</span></div>
       </div>
       <div className="kit-ranked-grid">
         <RankedList title="Hooks" mono={false} limit={6} empty="No hook counters yet." items={Object.entries((summary?.hooks || {}) as Record<string, number>).map(([name, count]) => ({ name, count }))} />
@@ -298,7 +298,7 @@ export default function Health() {
         <RankedList title="Top blocked workloads" limit={6} empty="No blocked workloads." items={(summary?.topBlockedWorkloads || []).map((x: any) => ({ ...x, tone: 'bad' as const }))} />
       </div>
     </Section>
-    <section className="card span2"><p className="eyebrow">BPF PROGRAM HEALTH</p><h2 className="card-title">Attach state and run stats</h2><p>Per-node program attach flags plus kernel run counts when BPF stats are enabled. Use this when a hook is missing after upgrade or verifier load failures.</p>{agents.map(a => <div className="agent wide" key={'prog-'+a.node}><b>{a.node}</b><span>{a.stale ? 'stale' : `${(a.programs || []).filter((p:any)=>p.attached).length}/${(a.programs || []).length} attached`}</span><small>{(a.programs || []).length === 0 ? 'no program report yet' : (a.programs || []).map((p:any) => `${p.name}${p.attached ? '' : ' (detached)'}: runs=${p.runCount || 0}`).join(' · ')}</small></div>)}</section>
+    <section className="card span2"><p className="eyebrow">BPF PROGRAM HEALTH</p><h2 className="card-title">Attach state and run stats</h2><p>Per-node program attach flags plus kernel run counts when BPF stats are enabled. Use this when a hook is missing after upgrade or verifier load failures.</p>{agents.map(a => <div className="agent wide" key={'prog-'+a.node}><b>{a.node}</b><span>{a.stale ? 'stale' : `${(a.programs || []).filter((p:any)=>p.attached).length}/${(a.programs || []).length} attached`}</span><small>{(a.programs || []).length === 0 ? 'no program report yet' : (a.programs || []).map((p:any) => `${p.name}${p.attached ? '' : ' (detached)'}: runs=${count(p.runCount)}`).join(' · ')}</small></div>)}</section>
     <section className="card span3"><p className="eyebrow">NETWORK HISTOGRAMS</p><h2 className="card-title">Retransmit / RTT / connect buckets</h2><p>Agent-side histograms from existing sockops samples, plus listen overflow and softirq NET_RX counters. Softirq entry→exit latency remains deferred.</p>{agents.map(a => {
       const h = a.histograms;
       if (!h) return <div className="agent wide" key={'hist-'+a.node}><b>{a.node}</b><span>—</span></div>;

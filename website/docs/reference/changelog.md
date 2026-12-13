@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **The Health page's detail tables group big counters too.** The cards for sockops state, matched DNS transactions, UDP and QUIC flows, TCP reset signals, program run counts and the "What Netra sees" tiles printed raw digits (`1459725`, `837774`) next to grouped ones elsewhere. Their counters now use the same `count()` helper (`1,459,725`). Process ids and cgroup ids stay as written, since grouping them would misread them.
+
 - **The Drops page shows when a kernel drop site was last seen in a readable form.** The drop-sites table printed the kernel monotonic clock as a raw 15-digit nanosecond number (`248596761527115`) under "LAST NS", which says nothing without the node's uptime. The column is now "LAST SEEN" and shows each row against the newest row of the same node (`latest`, `12s earlier`, `2m earlier`); the raw value stays in the tooltip.
 
 - **One IPv4-mapped IPv6 CIDR rule could stop the agent applying any new config.** A rule such as `::ffff:10.0.0.0/104` is accepted by the controller, but the agent read it as IPv4 while keeping the 128-bit mask length, wrote an IPv4 trie key with a prefix beyond 32 bits, and the kernel rejected it, failing the whole config apply on every tick. The agent now converts a mapped CIDR of /96 or longer to the IPv4 CIDR it names and keeps a shorter one as IPv6.
