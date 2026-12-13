@@ -386,7 +386,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
         }
       >
         <p>
-          Observe-only DNS and scan detectors run by default. JA3/JA4 fingerprints live under Surfaces and L7 — no decrypt,
+          Observe-only DNS and scan detectors run by default. JA3/JA4 fingerprints live under Threat boards and L7 — no decrypt,
           no payloads.
         </p>
         <Signals

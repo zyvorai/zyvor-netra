@@ -55,7 +55,7 @@ the previous reading:
   first.
 - Cooldown entries and baselines for destinations no longer reported are dropped.
 
-**UX:** Surfaces → Auto-mitigate. Parent catalog:
+**UX:** Threat boards → Auto-mitigate. Parent catalog:
 [`p0-p5-surfaces.md`](p0-p5-surfaces.md).
 
 See also: [scan-detect.md](scan-detect.md), [tcx-and-shield.md](tcx-and-shield.md),

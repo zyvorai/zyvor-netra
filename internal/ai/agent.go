@@ -74,7 +74,7 @@ func Run(ctx context.Context, snap Snapshot, question string, p *Provider, conve
 	}
 	if intent == IntentInvestigate {
 		brief.NextSteps = append([]string{
-			"Open Investigate (#page=investigate) or run netractl investigate connection with namespace/pod/peer/port.",
+			"Open Connection timeline (#page=investigate) or run netractl investigate connection with namespace/pod/peer/port.",
 			"POST /api/v1/investigate/connection composes DNS→flow→netlink→policy→drops with an explicit visibility gap.",
 		}, brief.NextSteps...)
 	}

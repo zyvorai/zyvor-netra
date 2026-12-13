@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Clearer page names in the console menu.** "Flow observe" is now **Flows**, since it is the main flow page, and the Hubble page is **Hubble stream**, listed next to it under Investigate with copy that no longer says "without Hubble". **Surfaces** was listed under both Diagnostics and Security with different descriptions; it is now one entry, **Threat boards**, under Security. **Investigate** (the page) is **Connection timeline**, **Explain** is **Explain connection**, **Report** is **Briefing**, **Handoff** is **Shift handoff** and **Scorecard** is **Health score**. Page ids and URLs (`#page=surfaces`, `#page=flow-observe` and so on) are unchanged, so saved links keep working. The docs and the AI hints that named these pages use the new names.
+
 - **The Flows page stops saying "Loading…" when Hubble is off.** The previous fix removed the red "Could not load · retrying" chip, but with no summary and no error the chip fell back to a permanent "Loading…". With Hubble off the page now says so in its headline and hides the live chip, since there is nothing to poll.
 
 - **The Flows page no longer reports a failure when Hubble is simply off.** With Hubble disabled, `GET /api/v1/flows/summary` answers 502 with "Hubble integration is disabled", and the console showed that as "Hubble Relay is not reachable" plus a red "Could not load · retrying" chip, as if something had broken. It now says Hubble flows are off on this install and that flow history, observe and the agent-report pages work without it, and the status chip stays quiet. A Relay that is enabled but unreachable still shows the error.

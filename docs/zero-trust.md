@@ -21,7 +21,7 @@ drafts are for incident review and short-lease emergency patterns only.
 netractl insights zero-trust
 ```
 
-**UX:** Surfaces → Zero Trust drafts. Related: [`identity-drafts.md`](identity-drafts.md),
+**UX:** Threat boards → Zero Trust drafts. Related: [`identity-drafts.md`](identity-drafts.md),
 [`microseg.md`](microseg.md).
 
 See [competitive-quantum.md](competitive-quantum.md), [buyers guide](sales/buyers-guide.md).

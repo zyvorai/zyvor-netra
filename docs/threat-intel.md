@@ -43,7 +43,7 @@ look-alike names.
 
 Fails open when the lease expires (same as every other deny).
 
-**UX:** Surfaces → Threat intel feed / DNS intel hits. Parent catalog:
+**UX:** Threat boards → Threat intel feed / DNS intel hits. Parent catalog:
 [`p0-p5-surfaces.md`](p0-p5-surfaces.md).
 
 See also: [competitive-quantum.md](competitive-quantum.md), [firewall.md](firewall.md),

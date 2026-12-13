@@ -23,8 +23,8 @@ Strategy maps: [`competitive-quantum.md`](competitive-quantum.md) (NGFW),
 
 | Place | What |
 |---|---|
-| **Surfaces** (Diagnostics + Security nav) | Tabbed boards for all P1–P5 observe APIs — Encrypted / Fit / Threat / Ops / Fleet. `listKeys` must match API envelopes (`workloads`, `destinations`, `leaseDrafts`, `packs`). Deep-link: `#page=surfaces&query=tls`. |
-| **L7** | JA3 + encrypted-DNS (DoT/DoH) summaries; deep-links to Surfaces. |
+| **Threat boards** (Security nav; page id `surfaces`) | Tabbed boards for all P1–P5 observe APIs — Encrypted / Fit / Threat / Ops / Fleet. `listKeys` must match API envelopes (`workloads`, `destinations`, `leaseDrafts`, `packs`). Deep-link: `#page=surfaces&query=tls`. |
+| **L7** | JA3 + encrypted-DNS (DoT/DoH) summaries; deep-links to Threat boards. |
 | **Fleet** | Multi-cluster + tenant risk rollups. |
 | **Report** | Prevention coverage scorecard. |
 | CLI | `netractl ebpf …`, `netractl insights …`, `netractl intel …`, `netractl fleet-*`, `netractl report prevention`, `netractl compliance` |
@@ -45,7 +45,7 @@ CI gates: `scripts/ci-p1-p5-unit.sh`, `scripts/ci-tlsfp-unit.sh`,
 | **How it works** | Feed stored on controller → agents’ flow/DNS/SNI metadata matched → hits board. Optional `POST /api/v1/intel/apply` imports matched entries as **leased** denies. |
 | **API / CLI** | `PUT/GET/DELETE /api/v1/intel/feed`, `GET /api/v1/intel/history`, `POST /api/v1/intel/rollback/{revision}`, `GET /api/v1/intel/hits`, `POST /api/v1/intel/apply`, `POST /api/v1/intel/preview` · `netractl intel …` |
 | **Review** | `GET /api/v1/security/optimizer` (deny-predicate overlap) and `GET /api/v1/security/incidents` (exact-workload correlation) · `netractl security …`; read-only, never applies anything. |
-| **UX** | Surfaces → Threat intel feed; Security → Security Review; also MCP / ChatOps read paths. |
+| **UX** | Threat boards → Threat intel feed; Security → Security Review; also MCP / ChatOps read paths. |
 | **Not** | Signature malware sandbox or content DLP. |
 | **Doc** | [`threat-intel.md`](threat-intel.md), [`security-review.md`](security-review.md) |
 
@@ -56,7 +56,7 @@ CI gates: `scripts/ci-p1-p5-unit.sh`, `scripts/ci-tlsfp-unit.sh`,
 | **Buyer job** | See which workloads talk to known GenAI / MCP SaaS hosts. |
 | **How it works** | Longest-suffix match of SNI / HTTP Host / DNS against `internal/ainet` catalog. Optional leased SNI deny for currently observed hosts. |
 | **API / CLI** | `GET /api/v1/ebpf/ai-destinations`, `POST …/deny` · `netractl ebpf ai-destinations` |
-| **UX** | Surfaces → AI destinations. |
+| **UX** | Threat boards → AI destinations. |
 | **Not** | Prompt/body inspection; distinct from Netra’s own MCP server. |
 | **Doc** | [`ai-destinations.md`](ai-destinations.md) |
 
@@ -67,7 +67,7 @@ CI gates: `scripts/ci-p1-p5-unit.sh`, `scripts/ci-tlsfp-unit.sh`,
 | **Buyer job** | Opt-in emergency response to SYN-flood / UDP amplify without permanent policy. |
 | **How it works** | Poller watches scan-detect / packet deltas; with an **active enforce lease**, may tighten conn-rate, XDP Shield PPS, or leased deny. GA default on (`NETRA_AUTOMITIGATE_ENABLED`); still inert without an enforce lease. |
 | **API / CLI** | `GET /api/v1/ebpf/auto-mitigate` · `netractl ebpf auto-mitigate` |
-| **UX** | Surfaces → Auto-mitigate. |
+| **UX** | Threat boards → Auto-mitigate. |
 | **Not** | Cloud DDoS scrubbing or always-on prevention. |
 | **Doc** | [`auto-mitigate.md`](auto-mitigate.md) |
 
@@ -93,7 +93,7 @@ CI gates: `scripts/ci-p1-p5-unit.sh`, `scripts/ci-tlsfp-unit.sh`,
 | **Buyer job** | Encrypted-traffic intel without SSL inspection. |
 | **How it works** | Standalone `bpf/netra_tlsfp.c` cgroup-egress samples ClientHello into `tls_hello_events` (≤1 / 2s / dst-tuple) via `bpf_skb_load_bytes` + per-CPU scratch — **own verifier budget** so JA3 still works when `netra_l7_*` fails to load. Agent parses JA3/JA4 in userspace; capture frames also feed the detector. DoT = port 853; DoH = known host catalog via SNI/Host/DNS. Gate: `NETRA_TLSFP=auto\|off\|required`. |
 | **API / CLI** | `GET /api/v1/ebpf/tls-fingerprints`, `…/risk`, `GET /api/v1/ebpf/encrypted-dns` · `netractl ebpf tls-fingerprints\|tls-fingerprint-risk\|encrypted-dns` |
-| **UX** | Surfaces → TLS fingerprints / JA3 risk / Encrypted DNS; L7 summaries. |
+| **UX** | Threat boards → TLS fingerprints / JA3 risk / Encrypted DNS; L7 summaries. |
 | **Not** | TCP reassembly, decrypt, or full handshake history. |
 | **Doc** | [`tls-fingerprints.md`](tls-fingerprints.md) |
 
@@ -104,7 +104,7 @@ CI gates: `scripts/ci-p1-p5-unit.sh`, `scripts/ci-tlsfp-unit.sh`,
 | **Buyer job** | One pane across Netra controllers — no SD-WAN. |
 | **How it works** | Local `GET /api/v1/fleet` plus best-effort peer poll (`NETRA_FLEET_PEERS=name\|url\|key[ \|tenant]`). Failures are per-cluster; local always returns. |
 | **API / CLI** | `GET /api/v1/fleet/clusters` · `netractl fleet-clusters` |
-| **UX** | Surfaces → Fleet clusters; Fleet page. |
+| **UX** | Threat boards → Fleet clusters; Fleet page. |
 | **Not** | Cross-cluster mutation or control-plane sync. |
 | **Doc** | [`fleet-clusters.md`](fleet-clusters.md) |
 
@@ -115,7 +115,7 @@ CI gates: `scripts/ci-p1-p5-unit.sh`, `scripts/ci-tlsfp-unit.sh`,
 | **Buyer job** | Identity-aware allow/document drafts from live edges. |
 | **How it works** | Maps dependency edges + SNI to workload identity → draft allow-CIDR / review-external / document-SNI. Never applies. |
 | **API / CLI** | `GET /api/v1/insights/zero-trust` · `netractl insights zero-trust` |
-| **UX** | Surfaces → Zero Trust drafts. |
+| **UX** | Threat boards → Zero Trust drafts. |
 | **Not** | ZTNA / VPN replacement; durable NetPol stays PacketWolf/Cilium. |
 | **Doc** | [`zero-trust.md`](zero-trust.md) |
 
@@ -126,7 +126,7 @@ CI gates: `scripts/ci-p1-p5-unit.sh`, `scripts/ci-tlsfp-unit.sh`,
 | **Buyer job** | “Are our Netra controls wired?” — not IPS efficacy %. |
 | **How it works** | Snapshot of intel hits, lease state, deny census, detectors, AI/DoH/DoT/JA3 → `coverageScore` + sections. |
 | **API / CLI** | `GET /api/v1/report/prevention` · `netractl report prevention` |
-| **UX** | Surfaces → Prevention report; Report page. |
+| **UX** | Threat boards → Prevention report; Briefing page. |
 | **Not** | Signature-IPS kill-rate marketing. |
 | **Doc** | [`prevention-report.md`](prevention-report.md) |
 
@@ -139,7 +139,7 @@ CI gates: `scripts/ci-p1-p5-unit.sh`, `scripts/ci-tlsfp-unit.sh`,
 Heuristic CDN/SaaS/cloud/social/finance labels from SNI/Host/DNS
 (`internal/appcat`). Not DPI.
 
-- API: `GET /api/v1/ebpf/app-categories` · UX: Surfaces → App categories  
+- API: `GET /api/v1/ebpf/app-categories` · UX: Threat boards → App categories  
 - Doc: [`app-categories.md`](app-categories.md)
 
 ### Compliance packs
@@ -147,7 +147,7 @@ Heuristic CDN/SaaS/cloud/social/finance labels from SNI/Host/DNS
 CIS-inspired **network hardening** from sysctl-audit findings. Review-only;
 Netra never writes sysctls.
 
-- API: `GET /api/v1/compliance` · UX: Surfaces → Compliance  
+- API: `GET /api/v1/compliance` · UX: Threat boards → Compliance  
 - Doc: [`compliance.md`](compliance.md)
 
 ### East-west microseg guidance
@@ -155,7 +155,7 @@ Netra never writes sysctls.
 If Cilium present → prefer PacketWolf for durable east-west. Else review-only
 lease drafts.
 
-- API: `GET /api/v1/insights/microseg` · UX: Surfaces → Microseg  
+- API: `GET /api/v1/insights/microseg` · UX: Threat boards → Microseg  
 - Doc: [`microseg.md`](microseg.md)
 
 ---
@@ -168,7 +168,7 @@ Ranks observed hosts against `NETRA_SANCTIONED_HOSTS`. Statuses: `shadow`
 (known SaaS/AI not allow-listed), `unknown` (uncatalogued). Sanctioned hosts
 counted but omitted from findings.
 
-- API: `GET /api/v1/insights/shadow-saas` · UX: Surfaces → Shadow SaaS  
+- API: `GET /api/v1/insights/shadow-saas` · UX: Threat boards → Shadow SaaS  
 - Doc: [`shadow-saas.md`](shadow-saas.md)
 
 ### Workload digital experience
@@ -176,7 +176,7 @@ counted but omitted from findings.
 Per-workload score 0–100 from connect latency, retrans/RTO, DNS failure
 ratio — no endpoint agent.
 
-- API: `GET /api/v1/insights/experience` · UX: Surfaces → Experience  
+- API: `GET /api/v1/insights/experience` · UX: Threat boards → Experience  
 - Doc: [`experience.md`](experience.md)
 
 ### Destination risk scoring
@@ -184,7 +184,7 @@ ratio — no endpoint agent.
 Combines intel hits, app/AI categories, DoH/DoT, external exposure, and
 volume into one ranked list.
 
-- API: `GET /api/v1/insights/destination-risk` · UX: Surfaces → Destination risk  
+- API: `GET /api/v1/insights/destination-risk` · UX: Threat boards → Destination risk  
 - Doc: [`destination-risk.md`](destination-risk.md)
 
 ---

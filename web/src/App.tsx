@@ -71,14 +71,14 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Native eBPF events, workload context, and honest explanations of observed outcomes.',
   },
   investigate: {
-    eyebrow: 'Investigate',
+    eyebrow: 'Connection timeline',
     title: 'One connection, one timeline.',
     lede: 'Compose DNS, flows, netlink, policy and drops into an evidence-backed timeline. Observe-only; gaps are listed, never invented.',
   },
   'flow-observe': {
-    eyebrow: 'Flow observe',
+    eyebrow: 'Flows',
     title: 'History, RED and inferred paths.',
-    lede: 'Native flow history without Hubble. App protocol is a port hint; process is comm/pid when TCP health matched. No payloads.',
+    lede: 'Flow history from Netra agents. App protocol is a port hint; process is comm/pid when TCP health matched. No payloads.',
   },
   ai: {
     eyebrow: 'Ask Netra',
@@ -86,7 +86,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Read-only natural-language triage over live aggregates. Optional LLM rewrite; never applies mode, rules or policy.',
   },
   handoff: {
-    eyebrow: 'Handoff',
+    eyebrow: 'Shift handoff',
     title: 'Pass the pager cleanly.',
     lede: 'On-call pack: report, playbook, coverage, fleet, audit and drop reasons. Observe-only — never extends a lease.',
   },
@@ -231,7 +231,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'GA observe-only detectors for DNS anomalies and scan/fan-out patterns. Correlate on Security Review; never auto-enforce from this page.',
   },
   surfaces: {
-    eyebrow: 'Surfaces',
+    eyebrow: 'Threat boards',
     title: 'Observe-only fit boards.',
     lede: 'P1–P5 metadata: JA3/JA4, encrypted DNS, shadow SaaS, destination risk, exfil/lateral drafts, compliance, fleet tenants — no decrypt, no payload export.',
   },
@@ -262,9 +262,9 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Every configured rule in one place — deny lists, DDoS shield, and NetPol — plus emergency controls. Netra owns only /sys/fs/bpf/netra.',
   },
   flows: {
-    eyebrow: 'Flows',
-    title: 'Native flow observe, with optional Hubble.',
-    lede: 'Flow history, RED and inferred traces from Netra agents. When Hubble Relay is available, enrich with Cilium verdicts too.',
+    eyebrow: 'Hubble stream',
+    title: 'Live flows from Hubble.',
+    lede: 'Live flows and verdicts from Hubble Relay. Needs Cilium with Hubble on; flow history from Netra agents is under Flows.',
   },
   policies: {
     eyebrow: 'Policies',
@@ -277,12 +277,12 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Controller audit trail for policy and datapath actions.',
   },
   report: {
-    eyebrow: 'Report',
+    eyebrow: 'Briefing',
     title: 'Brief the next operator.',
     lede: 'A point-in-time health, drift, and incident briefing plus review-only playbook steps. Nothing on this page applies policy.',
   },
   scorecard: {
-    eyebrow: 'Scorecard',
+    eyebrow: 'Health score',
     title: 'One number for the shift.',
     lede: 'Health, stale agents, detached programs, and blocked events folded into a 0–100 board. Observe-only.',
   },

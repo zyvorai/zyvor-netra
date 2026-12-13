@@ -133,11 +133,11 @@ func explainNextSteps(req ExplainRequest) []string {
 		}
 	case page == "investigate" || page == "flow-observe" || strings.Contains(kind, "investigate"):
 		return []string{
-			"Open Investigate (#page=investigate) or Flow observe; gaps listed by the API are visibility boundaries, not missing proof of delivery.",
+			"Open Connection timeline (#page=investigate) or Flows; gaps listed by the API are visibility boundaries, not missing proof of delivery.",
 		}
 	case page == "shadow-saas" || page == "ai-destinations" || strings.Contains(kind, "shadow") || strings.Contains(kind, "genai"):
 		return []string{
-			"Open Surfaces → Shadow SaaS / AI destinations. Catalog matches are hostname metadata only — no payload DPI.",
+			"Open Threat boards → Shadow SaaS / AI destinations. Catalog matches are hostname metadata only — no payload DPI.",
 		}
 	case page == "netlink" || strings.Contains(kind, "netlink") || strings.Contains(kind, "route"):
 		return []string{
@@ -153,7 +153,7 @@ func explainNextSteps(req ExplainRequest) []string {
 		}
 	default:
 		return []string{
-			"Ask Netra a follow-up question, or open Investigate for a fused connection timeline.",
+			"Ask Netra a follow-up question, or open Connection timeline for a fused view.",
 		}
 	}
 }

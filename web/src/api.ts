@@ -102,7 +102,7 @@ const NO_HUBBLE = /rpc error|name resolver|hubble|produced zero addresses/i;
 const HUBBLE_DISABLED = /Hubble integration is disabled/i;
 
 /** What the Flows page shows when Hubble is switched off on purpose, which is not a failure. */
-export const HUBBLE_OFF_MESSAGE = 'Hubble flows are off on this install. Flow history, observe and the pages built from agent reports work without it.';
+export const HUBBLE_OFF_MESSAGE = 'Hubble is off on this install. Flows and the pages built from agent reports work without it.';
 
 /** What a status means to an operator, with what the controller said appended when it adds something. */
 export function friendlyError(status: number, detail: string): string {
@@ -111,7 +111,7 @@ export function friendlyError(status: number, detail: string): string {
   const gateway = status === 502 || status === 503 || status === 504;
   if (gateway && HUBBLE_DISABLED.test(said)) return HUBBLE_OFF_MESSAGE;
   if (gateway && NO_HUBBLE.test(said)) {
-    return 'Hubble Relay is not reachable from the controller. Flow observe and the other pages that use agent reports work without it.';
+    return 'Hubble Relay is not reachable from the controller. Flows and the other pages that use agent reports work without it.';
   }
   if (gateway && NO_CLUSTER.test(said)) {
     return 'The controller cannot reach a Kubernetes cluster, which this page reads pods and workloads from. Run the controller in a cluster or give it a kubeconfig; pages built from agent reports still work.';

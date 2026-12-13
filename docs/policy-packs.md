@@ -25,7 +25,7 @@ GET /api/v1/insights/policy-packs
 netractl insights policy-packs
 ```
 
-**UX:** Surfaces → Policy packs.
+**UX:** Threat boards → Policy packs.
 
 Pairs with [shadow-saas.md](shadow-saas.md) (unsanctioned board) and
 [competitive-sse.md](competitive-sse.md), [buyers guide](sales/buyers-guide.md).

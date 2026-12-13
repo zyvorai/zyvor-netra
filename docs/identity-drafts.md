@@ -18,7 +18,7 @@ GET /api/v1/insights/identity-drafts
 netractl insights identity-drafts
 ```
 
-**UX:** Surfaces → Identity drafts.
+**UX:** Threat boards → Identity drafts.
 
 Use PacketWolf or a leased Netra allow for incidents only.
 

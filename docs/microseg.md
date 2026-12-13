@@ -16,7 +16,7 @@ Parent: [`p0-p5-surfaces.md`](p0-p5-surfaces.md).
 
 Never applies policy. Co-existence: [packetwolf.md](packetwolf.md).
 
-**UX:** Surfaces → Microseg.
+**UX:** Threat boards → Microseg.
 
 See [competitive-quantum.md](competitive-quantum.md), [zero-trust.md](zero-trust.md),
 [buyers guide](sales/buyers-guide.md).

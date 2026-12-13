@@ -15,7 +15,7 @@ GET /api/v1/compliance
 netractl compliance
 ```
 
-**UX:** Surfaces → Compliance.
+**UX:** Threat boards → Compliance.
 
 Not a certified CIS assessor.
 

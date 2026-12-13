@@ -49,7 +49,7 @@ export default function Audit() {
             Full timeline page →
           </button>
           <button type="button" className="btn-secondary" onClick={() => navigate('handoff')}>
-            Handoff
+            Shift handoff
           </button>
         </div>
         {timeline?.prose && <p>{timeline.prose}</p>}

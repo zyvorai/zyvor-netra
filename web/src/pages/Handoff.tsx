@@ -112,7 +112,7 @@ export default function Handoff() {
             Ask Netra
           </button>
           <button type="button" className="btn-secondary" onClick={() => navigate('report')}>
-            Report
+            Briefing
           </button>
         </div>
         {cov && (

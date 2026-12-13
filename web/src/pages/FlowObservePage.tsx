@@ -243,7 +243,7 @@ export default function FlowObservePage() {
                         })
                       }
                     >
-                      Investigate
+                      Connection timeline
                     </button>
                   </td>
                 </tr>
