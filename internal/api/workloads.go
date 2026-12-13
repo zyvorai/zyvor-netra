@@ -137,13 +137,21 @@ func (s *Server) workloadDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	d.RecommendedSelector = policy.RecommendedSelector(d.Labels, kind, name)
 	d.LockdownPolicy = policy.LockdownPolicyName(name)
-	list, err := s.kube.ListPolicies(r.Context(), ns)
-	if err != nil {
-		errorJSON(w, 502, err.Error())
-		return
+	// Policies come from Cilium. Without Cilium (the standalone default) the
+	// lookup is refused, and that must not hide the workload's own details, as
+	// the pod list already does for the same lookup.
+	d.Policies = []models.PolicyRef{}
+	if !s.ciliumEnabled {
+		d.PolicyNote = "Cilium integration is off, so network policies are not listed."
+	} else if list, err := s.kube.ListPolicies(r.Context(), ns); err != nil {
+		d.PolicyNote = "Network policies could not be listed: the Kubernetes API refused or failed the request."
+		s.log.Warn("workload detail: listing policies", "namespace", ns, "error", err)
+	} else {
+		if d.Policies = policy.SummarizeMatchingPolicies(list, ns, d.Labels); d.Policies == nil {
+			d.Policies = []models.PolicyRef{}
+		}
+		_, d.LockedDown, _ = s.kube.GetPolicy(r.Context(), ns, d.LockdownPolicy)
 	}
-	d.Policies = policy.SummarizeMatchingPolicies(list, ns, d.Labels)
-	_, d.LockedDown, _ = s.kube.GetPolicy(r.Context(), ns, d.LockdownPolicy)
 	for _, p := range d.Policies {
 		if p.Lockdown || p.Name == d.LockdownPolicy {
 			d.LockedDown = true

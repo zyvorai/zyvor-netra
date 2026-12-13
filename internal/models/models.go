@@ -1535,6 +1535,9 @@ type WorkloadDetail struct {
 	LockdownPolicy      string            `json:"lockdownPolicy"`
 	LockedDown          bool              `json:"lockedDown"`
 	Policies            []PolicyRef       `json:"policies"`
+	// PolicyNote says why Policies is empty when the policy lookup could not
+	// be made (Cilium not installed, or not permitted to this controller).
+	PolicyNote string `json:"policyNote,omitempty"`
 }
 
 type LockdownRequest struct {
