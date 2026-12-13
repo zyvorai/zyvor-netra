@@ -6,7 +6,7 @@ break or DPI. Parent catalog: [`p0-p5-surfaces.md`](p0-p5-surfaces.md).
 ## UX
 
 Dedicated console page: `#page=tls-fingerprints` (`web/src/pages/TlsFingerprints.tsx`).
-Threat boards still board Encrypted → TLS / JA3 risk; L7 deep-links into Threat boards.
+Threat boards still board Encrypted → TLS / JA3 risk; HTTP & SNI deep-links into Threat boards.
 
 ## JA3 / JA4 (`internal/tlsfp`)
 
@@ -54,7 +54,7 @@ netractl ebpf tls-fingerprints
 netractl ebpf tls-fingerprint-risk
 ```
 
-**UX:** Threat boards → TLS fingerprints / JA3 risk; L7 page summaries.
+**UX:** Threat boards → TLS fingerprints / JA3 risk; HTTP & SNI page summaries.
 
 ### Tests / CI
 
@@ -86,7 +86,7 @@ GET /api/v1/ebpf/encrypted-dns
 netractl ebpf encrypted-dns
 ```
 
-**UX:** Threat boards → Encrypted DNS; L7 page.
+**UX:** Threat boards → Encrypted DNS; HTTP & SNI page.
 
 ## Related P5 boards
 

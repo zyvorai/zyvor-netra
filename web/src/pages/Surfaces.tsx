@@ -267,7 +267,7 @@ export default function Surfaces() {
           </button>
           {active?.id === 'tls' || active?.id === 'tls-risk' ? (
             <button type="button" className="btn-secondary" onClick={() => navigate('tls-fingerprints')}>
-              TLS / JA3 page
+              TLS fingerprints page
             </button>
           ) : null}
           {active?.id === 'ainet' || active?.id === 'appcat' || active?.id === 'shadow' ? (
@@ -282,7 +282,7 @@ export default function Surfaces() {
           ) : null}
           {active?.id === 'reasons' ? (
             <button type="button" className="btn-secondary" onClick={() => navigate('drop-reasons')}>
-              Drop reasons page
+              Drops by reason page
             </button>
           ) : null}
         </div>

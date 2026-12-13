@@ -24,7 +24,7 @@ Strategy maps: [`competitive-quantum.md`](competitive-quantum.md) (NGFW),
 | Place | What |
 |---|---|
 | **Threat boards** (Security nav; page id `surfaces`) | Tabbed boards for all P1–P5 observe APIs — Encrypted / Fit / Threat / Ops / Fleet. `listKeys` must match API envelopes (`workloads`, `destinations`, `leaseDrafts`, `packs`). Deep-link: `#page=surfaces&query=tls`. |
-| **L7** | JA3 + encrypted-DNS (DoT/DoH) summaries; deep-links to Threat boards. |
+| **HTTP & SNI** (page id `l7`) | JA3 + encrypted-DNS (DoT/DoH) summaries; deep-links to Threat boards. |
 | **Fleet** | Multi-cluster + tenant risk rollups. |
 | **Report** | Prevention coverage scorecard. |
 | CLI | `netractl ebpf …`, `netractl insights …`, `netractl intel …`, `netractl fleet-*`, `netractl report prevention`, `netractl compliance` |
@@ -93,7 +93,7 @@ CI gates: `scripts/ci-p1-p5-unit.sh`, `scripts/ci-tlsfp-unit.sh`,
 | **Buyer job** | Encrypted-traffic intel without SSL inspection. |
 | **How it works** | Standalone `bpf/netra_tlsfp.c` cgroup-egress samples ClientHello into `tls_hello_events` (≤1 / 2s / dst-tuple) via `bpf_skb_load_bytes` + per-CPU scratch — **own verifier budget** so JA3 still works when `netra_l7_*` fails to load. Agent parses JA3/JA4 in userspace; capture frames also feed the detector. DoT = port 853; DoH = known host catalog via SNI/Host/DNS. Gate: `NETRA_TLSFP=auto\|off\|required`. |
 | **API / CLI** | `GET /api/v1/ebpf/tls-fingerprints`, `…/risk`, `GET /api/v1/ebpf/encrypted-dns` · `netractl ebpf tls-fingerprints\|tls-fingerprint-risk\|encrypted-dns` |
-| **UX** | Threat boards → TLS fingerprints / JA3 risk / Encrypted DNS; L7 summaries. |
+| **UX** | Threat boards → TLS fingerprints / JA3 risk / Encrypted DNS; HTTP & SNI summaries. |
 | **Not** | TCP reassembly, decrypt, or full handshake history. |
 | **Doc** | [`tls-fingerprints.md`](tls-fingerprints.md) |
 

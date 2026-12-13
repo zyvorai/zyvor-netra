@@ -357,7 +357,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
         <Signals items={healthAnoms} />
       </Chapter>
 
-      <Chapter eyebrow="L7 metadata" title={l7Title} tone={l7Tone} link="Open L7 Metadata" onOpen={go('l7')} flip
+      <Chapter eyebrow="HTTP & SNI" title={l7Title} tone={l7Tone} link="Open HTTP & SNI" onOpen={go('l7')} flip
         figures={
           <>
             <Metric value={tls} label="TLS SNI" />
@@ -386,7 +386,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
         }
       >
         <p>
-          Observe-only DNS and scan detectors run by default. JA3/JA4 fingerprints live under Threat boards and L7 — no decrypt,
+          Observe-only DNS and scan detectors run by default. JA3/JA4 fingerprints live under Threat boards and HTTP & SNI — no decrypt,
           no payloads.
         </p>
         <Signals
@@ -403,7 +403,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
         )}
       </Chapter>
 
-      <Chapter eyebrow="Path diagnostics" title={pathTitle} tone={pathTone} link="Open Path Diagnostics" onOpen={go('path')}
+      <Chapter eyebrow="Connect latency" title={pathTitle} tone={pathTone} link="Open Connect latency" onOpen={go('path')}
         figures={
           <>
             <Metric value={ps.connectionsMeasured ?? 0} label="connects timed" />
@@ -494,7 +494,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
             <h2 id="overview-talking-title">Who is talking.</h2>
             {onNavigate && (
               <button type="button" className="overview-link" onClick={go('talkers')}>
-                Open Talkers ›
+                Open Top destinations ›
               </button>
             )}
           </div>

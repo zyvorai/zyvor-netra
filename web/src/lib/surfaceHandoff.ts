@@ -56,10 +56,10 @@ export function surfaceRowHandoff(
       return {
         page: 'tls-fingerprints',
         scope: { ...base, query: String(row.ja3 || host || '') },
-        label: 'TLS / JA3',
+        label: 'TLS fingerprints',
       };
     case 'reasons':
-      return { page: 'drop-reasons', scope: base, label: 'Drop reasons' };
+      return { page: 'drop-reasons', scope: base, label: 'Drops by reason' };
     case 'automitigate':
     case 'automitigate-preview':
       return { page: 'detect', scope: base, label: 'Detect' };

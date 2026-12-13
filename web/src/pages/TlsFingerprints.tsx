@@ -111,7 +111,7 @@ export default function TlsFingerprints() {
         ]}
       />
       <section className="card span3">
-        <p className="eyebrow">TLS / JA3</p>
+        <p className="eyebrow">TLS FINGERPRINTS</p>
         <h2 className="card-title">Client fingerprints — observe only</h2>
         <p>JA3/JA4 and SNI from the datapath. No decrypt. Risk ranks rare fingerprints and ECH sightings.</p>
         <div className="filters" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
