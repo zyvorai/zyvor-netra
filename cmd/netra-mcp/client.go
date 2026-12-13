@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -23,6 +24,10 @@ type client struct {
 	actor      string
 	httpClient *http.Client
 }
+
+// maxResponseBytes caps how much of a controller response is read and handed
+// to the model.
+const maxResponseBytes = 4 << 20
 
 func newClient() *client {
 	base := strings.TrimRight(env("NETRA_URL", "https://127.0.0.1:30870"), "/")
@@ -70,9 +75,12 @@ func (c *client) do(ctx context.Context, method, path string, body []byte, extra
 		return nil, 0, err
 	}
 	defer resp.Body.Close()
-	out, err := io.ReadAll(resp.Body)
+	out, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, resp.StatusCode, err
+	}
+	if len(out) > maxResponseBytes {
+		return nil, resp.StatusCode, fmt.Errorf("controller response exceeds %d bytes; narrow the query", maxResponseBytes)
 	}
 	return out, resp.StatusCode, nil
 }

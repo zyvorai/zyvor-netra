@@ -38,3 +38,24 @@ func TestPathParamMustBePresent(t *testing.T) {
 		t.Fatalf("paths = %v", paths)
 	}
 }
+
+// url.PathEscape leaves "." and ".." alone, so a prompt-injected node or id of
+// ".." walked the call out of its route (DELETE /api/v1/vms/../capture).
+func TestPathParamRejectsDotSegments(t *testing.T) {
+	var paths []string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.EscapedPath())
+		w.Write([]byte(`{}`))
+	}))
+	defer ts.Close()
+	c := testClient(t, ts)
+	for _, v := range []string{"..", "."} {
+		res := callTool(t, c, true, "netra_capture_stop", map[string]any{"node": v})
+		if !res.IsError {
+			t.Errorf("node %q: want an error, got %+v", v, res)
+		}
+	}
+	if len(paths) != 0 {
+		t.Fatalf("requests reached the controller: %v", paths)
+	}
+}
