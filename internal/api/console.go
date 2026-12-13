@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,7 +21,7 @@ import (
 )
 
 var consoleUpgrader = websocket.Upgrader{
-	CheckOrigin:       func(*http.Request) bool { return true },
+	CheckOrigin:       sameOriginOrListed,
 	HandshakeTimeout:  10 * time.Second,
 	EnableCompression: false,
 }
@@ -159,6 +161,7 @@ func (s *Server) proxyPodExec(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer browser.Close()
+	browser.SetReadLimit(1 << 20) // keystrokes and resize messages, never bulk data
 
 	kubeConn, err := s.kube.DialPodExec(r.Context(), ns, name, container, command, true)
 	if err != nil {
@@ -284,4 +287,34 @@ func (s *Server) proxyVMVnc(w http.ResponseWriter, r *http.Request) {
 func closeSessionExpired(c *websocket.Conn) {
 	_ = c.WriteControl(websocket.CloseMessage,
 		websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "your sign-in token expired"), time.Now().Add(time.Second))
+}
+
+// sameOriginOrListed decides whether a websocket handshake may proceed. A
+// browser always sends Origin, and the session cookie is SameSite=Strict, which
+// does not separate pages that share a site (another app on a sibling host or
+// another port of the same address). So only the console's own origin, one in
+// NETRA_WS_ALLOWED_ORIGINS (comma-separated, for a console served from another
+// address than the API), or a request with no Origin at all (netractl, scripts,
+// which do not carry a browser's ambient cookies) is accepted.
+func sameOriginOrListed(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	if strings.EqualFold(u.Host, r.Host) {
+		return true
+	}
+	if fwd := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Host"), ",")[0]); fwd != "" && strings.EqualFold(u.Host, fwd) {
+		return true
+	}
+	for _, allowed := range strings.Split(os.Getenv("NETRA_WS_ALLOWED_ORIGINS"), ",") {
+		if allowed = strings.TrimRight(strings.TrimSpace(allowed), "/"); allowed != "" && strings.EqualFold(allowed, origin) {
+			return true
+		}
+	}
+	return false
 }

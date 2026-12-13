@@ -329,6 +329,7 @@ func (s *Server) agentCaptureStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close()
+	conn.SetReadLimit(1 << 20) // a frame is at most a few KiB; never buffer more than this from an agent
 	defer s.captureHub.drop(node)
 
 	var startedAt time.Time
@@ -467,6 +468,7 @@ func (s *Server) proxyCaptureStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close()
+	conn.SetReadLimit(4 << 10) // a viewer only listens; anything larger than a control frame is not one
 	defer s.closeAtTokenExpiry(r, func() { closeSessionExpired(conn); _ = conn.Close() })()
 	sess := s.captureHub.session(node)
 	sess.subscribe(conn)
