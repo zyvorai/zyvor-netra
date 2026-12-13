@@ -85,6 +85,9 @@ func TestScopedCredentialsKeepFilteredReadsAndComputePOSTs(t *testing.T) {
 	e := newAuthEnv(t, false)
 	addServiceCred(t, e, "ns-viewer", oidcauth.RoleViewer, []string{"team-a"}, nil, nil)
 	for pat := range viewerPOST {
+		if viewerPOSTUnscoped[pat] {
+			continue
+		}
 		if requiresUnrestricted(pat) {
 			t.Errorf("compute-only %s closed to scoped callers", pat)
 		}

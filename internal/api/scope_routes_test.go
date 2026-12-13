@@ -177,7 +177,8 @@ func scopeClass(t *testing.T, pat string) string {
 	add(scopeFilteredGET[pat], "filtered")
 	add(scopeNeutralGET[pat], "neutral")
 	add(scopeClosedGET[pat], "closed-read")
-	add(method != "GET" && viewerPOST[pat], "compute-post")
+	add(method != "GET" && viewerPOST[pat] && !viewerPOSTUnscoped[pat], "compute-post")
+	add(method != "GET" && viewerPOSTUnscoped[pat], "closed-compute-post")
 	add(method != "GET" && !openRoutes[pat] && !agentRoutes(t)[pat] && !viewerPOST[pat] && !adminOnly[pat], "mutation")
 	if len(classes) != 1 {
 		t.Errorf("%s has scope classes %v, want exactly one (classify it in rbac.go or scopeClosedGET)", pat, classes)

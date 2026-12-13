@@ -90,6 +90,18 @@ var viewerPOST = map[string]bool{
 	"POST /api/v1/incident/report":               true,
 }
 
+// viewerPOSTUnscoped is the part of viewerPOST that a namespace-, cluster- or
+// tenant-scoped credential may not call. These answer from every agent's counters
+// or the whole flow log and return workload identities (namespace, pod, node), and
+// their handlers do not filter by the caller's scope, so a viewer scoped to one
+// namespace could read the others'. An unscoped viewer keeps them.
+var viewerPOSTUnscoped = map[string]bool{
+	"POST /api/v1/watchlist/match":           true,
+	"POST /api/v1/ebpf/deny/preview":         true,
+	"POST /api/v1/ebpf/deny/preview-history": true,
+	"POST /api/v1/ebpf/scope/preview":        true,
+}
+
 // scopeFilteredGET lists reads whose handler itself keeps a scoped caller
 // inside its scope: it filters records to the caller's namespaces, refuses a
 // namespace outside them, or checks that the cluster and tenant scope covers
@@ -134,7 +146,7 @@ var handlerChecksController = map[string]bool{
 // baselines are not bound to a namespace, cluster or tenant) are closed, and a
 // read is open to a scoped caller only when it is listed in scopeFilteredGET
 // or scopeNeutralGET. A route nobody has classified therefore refuses scoped
-// callers until its handler filters. The compute-only POSTs stay open.
+// callers until its handler filters. The compute-only POSTs stay open, except the ones in viewerPOSTUnscoped.
 func requiresUnrestricted(pattern string) bool {
 	if adminOnly[pattern] || operatorGET[pattern] {
 		return true
@@ -143,7 +155,7 @@ func requiresUnrestricted(pattern string) bool {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 		return !scopeFilteredGET[pattern] && !scopeNeutralGET[pattern]
 	}
-	return !viewerPOST[pattern]
+	return !viewerPOST[pattern] || viewerPOSTUnscoped[pattern]
 }
 
 // controllerOutsideScope reports whether the principal's cluster or tenant
