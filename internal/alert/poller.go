@@ -279,10 +279,7 @@ func (p *Poller) dropSpikeEvents(now time.Time, agents []models.AgentStatus) []n
 		sort.Ints(reasons)
 		for _, r := range reasons {
 			delta := spiked[uint8(r)]
-			name := detective.ReasonName(uint8(r))
-			if name == "" {
-				name = fmt.Sprintf("reason-%d", r)
-			}
+			name := policyReasonName(uint8(r))
 			ev := notify.Event{
 				Source: "dropdiag-baseline", Kind: "policy-drop-spike", Severity: spikeSeverity(delta, p.cfg.DropSpikeMinAbsolute),
 				Subject: a.Node + "/" + name, Node: a.Node,
@@ -334,6 +331,15 @@ func (p *Poller) kernelNetworkEvents(now time.Time, agents []models.AgentStatus)
 		}
 	}
 	return out
+}
+
+// policyReasonName is how a policy-drop reason is named in alert subjects, so
+// the auto-capture can find the rows of the reason an alert is about.
+func policyReasonName(reason uint8) string {
+	if name := detective.ReasonName(reason); name != "" {
+		return name
+	}
+	return fmt.Sprintf("reason-%d", reason)
 }
 
 // spikeSeverity mirrors dropdiag.anomalies()'s own severity-doubling

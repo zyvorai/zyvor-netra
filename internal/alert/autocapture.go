@@ -169,7 +169,7 @@ func (a *AutoCapture) MaybeStart(now time.Time, ev notify.Event, agents []models
 
 	proto, host, port := a.cfg.Protocol, "", uint16(0)
 	if ev.Source == "dropdiag-baseline" && ev.Kind == "policy-drop-spike" {
-		if p, h, po, ok := enrichFromPolicyDrops(node, agents); ok {
+		if p, h, po, ok := enrichFromPolicyDrops(node, strings.TrimPrefix(ev.Subject, node+"/"), agents); ok {
 			proto, host, port = p, h, po
 		}
 	}
@@ -240,18 +240,27 @@ func agentForNode(node string, agents []models.AgentStatus) models.AgentStatus {
 	return models.AgentStatus{AgentReport: models.AgentReport{Node: node}}
 }
 
-func enrichFromPolicyDrops(node string, agents []models.AgentStatus) (proto, host string, port uint16, ok bool) {
-	var best *models.PolicyDropStat
+// enrichFromPolicyDrops picks the flow to filter a capture on: the node's
+// largest policy-drop row for the reason the alert names, or, when no row has
+// that reason (or the subject does not name one), its largest row of any reason.
+func enrichFromPolicyDrops(node, reason string, agents []models.AgentStatus) (proto, host string, port uint16, ok bool) {
+	var best, bestAny *models.PolicyDropStat
 	for i := range agents {
 		if agents[i].Node != node || agents[i].Stale {
 			continue
 		}
 		for j := range agents[i].PolicyDrops {
 			d := &agents[i].PolicyDrops[j]
-			if best == nil || d.Packets > best.Packets {
+			if bestAny == nil || d.Packets > bestAny.Packets {
+				bestAny = d
+			}
+			if reason != "" && policyReasonName(d.Reason) == reason && (best == nil || d.Packets > best.Packets) {
 				best = d
 			}
 		}
+	}
+	if best == nil {
+		best = bestAny
 	}
 	if best == nil {
 		return "", "", 0, false
