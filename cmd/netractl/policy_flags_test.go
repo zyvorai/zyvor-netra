@@ -46,3 +46,48 @@ func TestPolicyRollbackAndApplyRefuseAnUnknownFlag(t *testing.T) {
 		t.Fatalf("valid dry-run: err=%v calls=%d", err, calls)
 	}
 }
+
+// The same rule for gitops resync and archive import: a flag the command does
+// not know stops it, so a typo cannot silently change what it does.
+func TestPolicyGitopsResyncAndArchiveImportRefuseAnUnknownFlag(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(srv.Close)
+	useTestServer(t, srv.URL)
+	file := filepath.Join(t.TempDir(), "p.yaml")
+	if err := os.WriteFile(file, []byte("kind: x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"policy", "gitops", "resync", file, "--confirm-risks", "high"},
+		{"policy", "gitops", "resync", file, "--confirm-risk"},
+		{"policy", "archive", "import", file, "--mod", "replace"},
+		{"policy", "archive", "import", file, "--mode"},
+		{"policy", "archive", "import", file, "replace"},
+	} {
+		withArgs(t, args...)
+		if err := policy(); err == nil {
+			t.Errorf("%s: want an error", strings.Join(args, " "))
+		}
+	}
+	if calls != 0 {
+		t.Fatalf("%d requests reached the server", calls)
+	}
+	for _, args := range [][]string{
+		{"policy", "gitops", "resync", file, "--confirm-risk", "high"},
+		{"policy", "archive", "import", file, "--mode", "merge"},
+		{"policy", "archive", "import", file},
+	} {
+		withArgs(t, args...)
+		if err := policy(); err != nil {
+			t.Errorf("%s: %v", strings.Join(args, " "), err)
+		}
+	}
+	if calls != 3 {
+		t.Fatalf("valid invocations sent %d requests, want 3", calls)
+	}
+}
