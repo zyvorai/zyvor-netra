@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, authHeaders, HUBBLE_OFF_MESSAGE } from '../api';
+import { flowsPulse } from '../lib/flowsPulse';
 import FlowObserve from '../components/FlowObserve';
 import TerminalFrame from '../components/TerminalFrame';
 import PagePulse from '../components/kit/PagePulse';
@@ -114,7 +115,8 @@ export default function Flows() {
   }
 
   // Hubble switched off on purpose is a state, not a failure: no red chip, no retry hint.
-  const hubbleOff = summaryError.includes(HUBBLE_OFF_MESSAGE);
+  const pulse = flowsPulse(summary, summaryError);
+  const hubbleOff = pulse.hubbleOff;
   const verdicts = summary?.verdicts || {};
   const protocols = summary?.protocols || {};
 
@@ -122,11 +124,11 @@ export default function Flows() {
   return (
     <div className="grid">
       <PagePulse
-        headline={hubbleOff ? 'Hubble is off on this install.' : summary ? (dropped ? `${dropped} of ${summary.total ?? 0} sampled flows dropped.` : `${summary.total ?? 0} flows sampled, none dropped.`) : undefined}
+        headline={pulse.headline}
         tone={summary && dropped ? 'warn' : undefined}
         tick={summary}
-        error={summaryError && !hubbleOff ? summaryError : undefined}
-        live={!hubbleOff}
+        error={pulse.error}
+        live={pulse.live}
         figures={[
           { label: 'flows sampled', value: summary ? (summary.total ?? 0) : undefined },
           { label: 'forwarded', value: summary ? (verdicts.FORWARDED ?? 0) : undefined },
