@@ -240,6 +240,7 @@ func (s *Store) normalizeLocked(now time.Time) {
 		s.config.Revision++
 		s.appendAuditLocked(models.AuditEvent{At: now.UTC(), Actor: "system", Action: "ebpf.lease.expired", Target: "fast-path"})
 	}
+	s.revertAutoShieldLocked(now)
 	for token, p := range s.preflights {
 		if !now.Before(p.expiresAt) {
 			delete(s.preflights, token)
@@ -286,6 +287,7 @@ func (s *Store) SetMode(mode string, lease time.Duration, actor string) (models.
 		s.config.EnforceUntil = &until
 		s.config.LeaseSeconds = int64(lease.Seconds())
 	}
+	s.revertAutoShieldLocked(time.Now())
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.mode", Target: mode, Details: map[string]any{"leaseSeconds": s.config.LeaseSeconds}})
 	if err := s.persistLocked(); err != nil {
@@ -1464,6 +1466,7 @@ func (s *Store) SetShield(cfg models.ShieldConfig, actor string) (models.EBPFFas
 	protected := append([]string(nil), cfg.ProtectedIPv4...)
 	sort.Strings(protected)
 	next := cfg
+	next.AutoPrev = nil // only SetShieldAuto may set it; an operator's change is theirs to keep
 	next.ProtectedIPv4 = protected
 	next.Generation = prevGen + 1
 	s.config.Shield = &next
@@ -2048,6 +2051,7 @@ func cloneConfig(c models.EBPFFastPathConfig) models.EBPFFastPathConfig {
 		sh := *c.Shield
 		sh.ProtectedIPv4 = append([]string(nil), c.Shield.ProtectedIPv4...)
 		sh.ProtectedIPv6 = append([]string(nil), c.Shield.ProtectedIPv6...)
+		sh.AutoPrev = cloneShield(c.Shield.AutoPrev)
 		c.Shield = &sh
 	}
 	c.NetPolRules = cloneNetPolRules(c.NetPolRules)

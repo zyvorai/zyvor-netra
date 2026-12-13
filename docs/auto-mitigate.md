@@ -4,7 +4,7 @@ GA emergency controls when SYN-flood findings or UDP amplify packet
 deltas appear. On by default (`automitigate.enabled` /
 `NETRA_AUTOMITIGATE_ENABLED=true`); set `enabled: false` to disable.
 **Requires an active enforce lease**; does nothing in observe mode.
-Fails open when the lease expires.
+Fails open when the lease expires: the deny rules, rate limits and drop flags it adds stop applying with the global mode, and a shield change it made is restored to what you had before (with an `ebpf.shield.auto-revert` audit entry). A shield change you make yourself is never reverted.
 
 ```bash
 # Chart default is enabled; override if needed:
