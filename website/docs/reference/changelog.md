@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Toggling a feature needs an explicit `enabled`.** `POST /api/v1/features/{id}` decoded a body without `enabled` (an empty `{}`, a misspelt field, or `null`) as false and went on to switch the feature off by patching the deployment. It now answers 400. `{"enabled": true}` and `{"enabled": false}` behave as before.
+
 - **Saved state survives a power cut.** The metrics series index, the flow-history file, the DNS and scan detector findings and the metric-alert silences were saved by writing a temporary file and renaming it over the real one, without syncing the data first. After a power loss the rename could be on disk with the contents not, leaving an empty or short file; for the metrics series index that stops the controller from starting. These files now go through one helper that syncs the data, renames, then syncs the directory, the way the main state file already did.
 
 - **MCP tools refuse a missing or malformed path argument.** A path parameter that was left out, empty, or not a string or whole number (for example a list) became an empty URL segment, so a call such as `netra_capture_context` without an `id` requested `/capture/artifacts//context` instead of failing. The tool now returns an error naming the argument and sends nothing. A whole number such as `7` is accepted and sent as `7`.
