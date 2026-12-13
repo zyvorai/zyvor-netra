@@ -39,7 +39,10 @@ type captureHub struct {
 func newCaptureHub() *captureHub { return &captureHub{sessions: map[string]*captureSession{}} }
 
 type captureSession struct {
-	mu       sync.Mutex
+	mu sync.Mutex
+	// wmu serialises writes to the browsers: a websocket allows one writer at a
+	// time, and every agent connection for the node calls broadcast.
+	wmu      sync.Mutex
 	browsers map[*websocket.Conn]struct{}
 	// Metadata-only counters for MCP/agent summaries — never stores payloads.
 	frames      uint64
@@ -107,6 +110,9 @@ func (h *captureHub) drop(node string) {
 	delete(h.sessions, node)
 }
 
+// captureWriteTimeout bounds one frame write to one browser.
+const captureWriteTimeout = 2 * time.Second
+
 func (s *captureSession) subscribe(c *websocket.Conn) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -130,7 +136,11 @@ func (s *captureSession) broadcast(data []byte) {
 		conns = append(conns, c)
 	}
 	s.mu.Unlock()
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
 	for _, c := range conns {
+		// A deadline keeps one stalled browser from holding up the others.
+		_ = c.SetWriteDeadline(time.Now().Add(captureWriteTimeout))
 		if err := c.WriteMessage(websocket.BinaryMessage, data); err != nil {
 			s.unsubscribe(c)
 			_ = c.Close()

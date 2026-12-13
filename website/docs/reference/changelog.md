@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **A duplicate agent capture stream can no longer crash the controller.** Every agent connection for a node relays packet frames to the browsers watching it, and two connections for one node (a reconnect that overlaps the old one) wrote to the same browser socket at once; the websocket library panics on that. Writes are now serialised, and each write has a 2 s deadline so one stalled browser cannot hold up the others.
+
 - **Toggling a feature needs an explicit `enabled`.** `POST /api/v1/features/{id}` decoded a body without `enabled` (an empty `{}`, a misspelt field, or `null`) as false and went on to switch the feature off by patching the deployment. It now answers 400. `{"enabled": true}` and `{"enabled": false}` behave as before.
 
 - **Saved state survives a power cut.** The metrics series index, the flow-history file, the DNS and scan detector findings and the metric-alert silences were saved by writing a temporary file and renaming it over the real one, without syncing the data first. After a power loss the rename could be on disk with the contents not, leaving an empty or short file; for the metrics series index that stops the controller from starting. These files now go through one helper that syncs the data, renames, then syncs the directory, the way the main state file already did.
