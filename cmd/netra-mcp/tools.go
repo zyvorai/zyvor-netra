@@ -38,7 +38,9 @@ type endpointTool struct {
 func pathParamString(v any) (string, bool) {
 	switch x := v.(type) {
 	case string:
-		return x, x != ""
+		// url.PathEscape leaves "." and ".." intact, which would walk the call
+		// out of its route.
+		return x, x != "" && x != "." && x != ".."
 	case float64:
 		if x == float64(int64(x)) {
 			return strconv.FormatInt(int64(x), 10), true
