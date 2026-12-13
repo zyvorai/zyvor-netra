@@ -41,7 +41,7 @@ export `NETRA_API_KEY` yourself. It writes the key to `~/.netra/api-key` (mode
 600) and `~/.netra/env` so `netractl status` works without hand-exporting —
 see [`netractl.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/netractl.md). Paste that string into the password field.
 
-The login screen lists the two read commands (the Secret and `~/.netra/api-key`) under **Don't have the key?**,
+The login screen lists the read commands (the Secret with `kubectl`, the same with `sudo k3s kubectl` on a K3s host, and `~/.netra/api-key`, which only `scripts/deploy-remote.sh` writes) under **Don't have the key?**,
 with copy buttons. A Helm install with no `auth.apiKey` / `auth.agentKey` generates random keys and keeps them on
 upgrade; `helm template` and Argo CD cannot read the Secret, so set them (or `auth.existingSecret`) there.
 
