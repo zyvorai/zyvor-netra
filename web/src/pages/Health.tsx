@@ -12,6 +12,7 @@ import RankedList from '../components/kit/RankedList';
 import Section from '../components/kit/Section';
 import { countTone, scoreTone } from '../components/kit/tone';
 import { useSeries } from '../components/kit/useSeries';
+import { twoSpeedPoll } from '../lib/twoSpeedPoll';
 import ErrorNote from '../components/ui/ErrorNote';
 
 const ms = (us: number | undefined) => ((us || 0) / 1000).toFixed((us || 0) >= 100000 ? 0 : 1);
@@ -25,14 +26,19 @@ export default function Health() {
   const [capDrift, setCapDrift] = useState<any>();
   const [trend, setTrend] = useState<any>();
   const [err, setErr] = useState('');
-  const load = () => Promise.all([
+  // The four light calls stay live every 5 s. /api/v1/agents is the full per-agent
+  // status (3 MB+ on a busy cluster) and Health only reads its slowly changing drop
+  // and ICMP rows, so it is refreshed every 30 s. Each call fails on its own: one slow
+  // or failing call no longer blanks the rest of the page.
+  const fail = (e: unknown) => setErr(String(e));
+  const loadLight = () => Promise.all([
     api<any>('/api/v1/ebpf/health?limit=50'),
     api<any>('/api/v1/ebpf/summary'),
-    api<any>('/api/v1/agents'),
     api<any>('/api/v1/ebpf/capdrift'),
     api<any>('/api/v1/insights/health-trend'),
-  ]).then(([x, s, a, cd, tr]) => { setData(x); setSummary(s); setAgents(a.items || []); setCapDrift(cd); setTrend(tr); setErr(''); }).catch(e => setErr(String(e)));
-  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, []);
+  ]).then(([x, sm, cd, tr]) => { setData(x); setSummary(sm); setCapDrift(cd); setTrend(tr); setErr(''); }).catch(fail);
+  const loadAgents = () => api<any>('/api/v1/agents').then((a) => setAgents(a.items || [])).catch(fail);
+  useEffect(() => twoSpeedPoll(loadLight, loadAgents, 5000, 30000), []);
   const s = data?.summary || {};
   const anomalies = data?.summary?.anomalies || [];
   const scoreSeries = useSeries(data ? (s.healthScore ?? 100) : undefined, data);
@@ -59,7 +65,7 @@ export default function Health() {
         { label: 'est. TCP failures', value: data ? (s.estimatedConnectFailures || 0) : undefined, tone: data ? countTone(s.estimatedConnectFailures || 0) : undefined },
       ]}
     />
-    {err && <section className="card span3"><ErrorNote error={err} onRetry={() => void load()} /></section>}
+    {err && <section className="card span3"><ErrorNote error={err} onRetry={() => { void loadLight(); void loadAgents(); }} /></section>}
 
     <Section eyebrow="TCP pulse" title="Sockops connection health" span={2}>
       <div className="metrics">
