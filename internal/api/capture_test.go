@@ -5,10 +5,13 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -164,5 +167,47 @@ func TestCaptureBulkStartRefusesUnknownNodesPerNode(t *testing.T) {
 	}
 	if n := len(s.store.Captures()); n != 1 {
 		t.Fatalf("active captures = %d, want 1 (only the reporting node)", n)
+	}
+}
+
+// The 25-session limit used to be checked and then set in two separate store
+// calls, so simultaneous starts could each see a free slot and exceed it.
+func TestCaptureStartLimitHoldsUnderConcurrency(t *testing.T) {
+	s, h := newCaptureTestServer()
+	const nodes = 60
+	for i := 0; i < nodes; i++ {
+		registerCaptureNode(s, fmt.Sprintf("n%02d", i))
+	}
+	var wg sync.WaitGroup
+	var ok, refused atomic.Int32
+	start := make(chan struct{})
+	for i := 0; i < nodes; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-start
+			switch doCaptureStart(t, h, fmt.Sprintf("n%02d", i), map[string]any{"protocol": "tcp", "durationSeconds": 60}).Code {
+			case http.StatusOK:
+				ok.Add(1)
+			case http.StatusTooManyRequests:
+				refused.Add(1)
+			}
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+	if got := len(s.store.Captures()); got != maxConcurrentCaptures || int(ok.Load()) != maxConcurrentCaptures {
+		t.Fatalf("active=%d accepted=%d refused=%d, want exactly %d accepted", got, ok.Load(), refused.Load(), maxConcurrentCaptures)
+	}
+}
+
+func TestCaptureStartRefusesHugeMaxPPS(t *testing.T) {
+	s, h := newCaptureTestServer()
+	registerCaptureNode(s, "n1")
+	if rec := doCaptureStart(t, h, "n1", map[string]any{"protocol": "tcp", "maxPps": 4000000000}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("maxPps 4e9: want 400, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := doCaptureStart(t, h, "n1", map[string]any{"protocol": "tcp", "maxPps": maxCaptureMaxPPS}); rec.Code != http.StatusOK {
+		t.Fatalf("maxPps at the cap: want 200, got %d body=%s", rec.Code, rec.Body.String())
 	}
 }

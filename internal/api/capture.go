@@ -24,6 +24,9 @@ const (
 	// start (captureBulkStart) doesn't immediately trip it.
 	maxConcurrentCaptures = 25
 	defaultCaptureMaxPPS  = 2000
+	// maxCaptureMaxPPS bounds a requested per-session packet rate; the field
+	// is a uint32 and an enormous value would turn the limiter off.
+	maxCaptureMaxPPS = 100000
 )
 
 // captureHub fans agent-pushed capture frames out to every browser watching
@@ -192,6 +195,9 @@ func validateCaptureRequest(node string, x captureRequestBody) (spec models.Capt
 	if maxPPS == 0 {
 		maxPPS = defaultCaptureMaxPPS
 	}
+	if maxPPS > maxCaptureMaxPPS {
+		return models.CaptureSpec{}, 400, "maxPps cannot exceed " + strconv.Itoa(maxCaptureMaxPPS)
+	}
 	return models.CaptureSpec{
 		Node: node, Backend: backend, Protocol: protocol, Host: host, Port: x.Port, SnapLen: x.SnapLen, MaxPPS: maxPPS,
 		ExpiresAt: time.Now().UTC().Add(duration),
@@ -224,13 +230,11 @@ func (s *Server) captureStart(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, http.StatusNotFound, "no agent has reported for node "+node)
 		return
 	}
-	if len(s.store.Captures()) >= maxConcurrentCaptures {
-		if existing := s.store.Capture(node); existing == nil {
-			errorJSON(w, http.StatusTooManyRequests, "too many concurrent captures already active cluster-wide")
-			return
-		}
+	spec, ok := s.store.TrySetCapture(spec, actor(r), maxConcurrentCaptures)
+	if !ok {
+		errorJSON(w, http.StatusTooManyRequests, "too many concurrent captures already active cluster-wide")
+		return
 	}
-	spec = s.store.SetCapture(spec, actor(r))
 	writeJSON(w, 200, spec)
 }
 
@@ -275,13 +279,11 @@ func (s *Server) captureBulkStart(w http.ResponseWriter, r *http.Request) {
 			results = append(results, nodeResult{Node: node, Error: "no agent has reported for node " + node})
 			continue
 		}
-		if len(s.store.Captures()) >= maxConcurrentCaptures {
-			if existing := s.store.Capture(node); existing == nil {
-				results = append(results, nodeResult{Node: node, Error: "too many concurrent captures already active cluster-wide"})
-				continue
-			}
+		started, ok := s.store.TrySetCapture(spec, actor(r), maxConcurrentCaptures)
+		if !ok {
+			results = append(results, nodeResult{Node: node, Error: "too many concurrent captures already active cluster-wide"})
+			continue
 		}
-		started := s.store.SetCapture(spec, actor(r))
 		results = append(results, nodeResult{Node: node, OK: true, Spec: &started})
 	}
 	writeJSON(w, 200, map[string]any{"results": results})
