@@ -140,3 +140,23 @@ func TestImportJSON(t *testing.T) {
 		t.Fatalf("imported len %d", s.Len())
 	}
 }
+
+func TestSQLiteQueryPortFiltersBeforeTheLimit(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "flows.db"), flowlog.Options{Retain: 24 * time.Hour, Max: 10000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Now().UTC()
+	recs := []flowlog.Record{{ObservedAt: now.Add(-time.Hour), Peer: "10.0.0.1", Port: 443, Packets: 1}}
+	for i := 0; i < 10; i++ {
+		recs = append(recs, flowlog.Record{ObservedAt: now.Add(-time.Duration(i) * time.Second), Peer: "10.0.0.2", Port: 80, Packets: 2})
+	}
+	if err := s.Append(recs); err != nil {
+		t.Fatal(err)
+	}
+	res := s.Query(flowlog.Query{Port: 443, Limit: 3})
+	if len(res.Records) != 1 || res.Records[0].Port != 443 || res.Matched != 1 || res.Truncated {
+		t.Fatalf("port 443 with limit 3: %+v", res)
+	}
+}

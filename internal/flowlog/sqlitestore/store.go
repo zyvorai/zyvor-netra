@@ -261,6 +261,10 @@ func (s *Store) Query(q flowlog.Query) flowlog.Result {
 		where = append(where, "LOWER(app_protocol) = LOWER(?)")
 		args = append(args, q.AppProtocol)
 	}
+	if q.Port != 0 {
+		where = append(where, "port = ?")
+		args = append(args, int(q.Port))
+	}
 	clause := ""
 	if len(where) > 0 {
 		clause = " WHERE " + strings.Join(where, " AND ")

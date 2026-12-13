@@ -58,7 +58,10 @@ type Query struct {
 	Peer         string
 	Protocol     string
 	AppProtocol  string
-	Limit        int
+	// Port, when non-zero, keeps only flows to that port. It is part of the
+	// query so the row limit applies after it, not before.
+	Port  uint16
+	Limit int
 }
 
 // Result is GET /api/v1/flows/history.
@@ -399,6 +402,9 @@ func (l *Log) Query(q Query) Result {
 			continue
 		}
 		if q.AppProtocol != "" && !strings.EqualFold(rec.AppProtocol, q.AppProtocol) {
+			continue
+		}
+		if q.Port != 0 && rec.Port != q.Port {
 			continue
 		}
 		res.Matched++

@@ -108,18 +108,9 @@ func (s *Server) investigateConnection(w http.ResponseWriter, r *http.Request) {
 	hist := s.store.FlowQuery(flowlog.Query{
 		Since: since, Until: until,
 		Namespace: body.Namespace, Pod: body.Pod, Peer: body.Peer, Node: body.Node,
+		Port:  body.Port,
 		Limit: flowlog.DefaultMax,
 	})
-	if body.Port != 0 {
-		var filtered []flowlog.Record
-		for _, rec := range hist.Records {
-			if rec.Port == body.Port {
-				filtered = append(filtered, rec)
-			}
-		}
-		hist.Records = filtered
-		hist.Matched = len(filtered)
-	}
 
 	board := dnsboard.Build(agents, now, 50)
 	var dnsRows []investigate.DNSRow

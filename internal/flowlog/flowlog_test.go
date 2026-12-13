@@ -159,3 +159,25 @@ func TestPrune(t *testing.T) {
 		t.Fatalf("len %d", l.Len())
 	}
 }
+
+// Filtering by port after the row limit hides matches that sit below the first
+// Limit rows, so the port has to be part of the query.
+func TestQueryPortFiltersBeforeTheLimit(t *testing.T) {
+	l := NewLimited(time.Hour, 1000)
+	base := time.Now().UTC().Add(-time.Minute)
+	mk := func(port uint16, packets uint64) models.AgentReport {
+		return models.AgentReport{Node: "n1", Stats: []models.DestinationStat{{
+			DestinationIP: "10.0.0.8", Port: port, Protocol: "TCP", Direction: "egress",
+			Packets: packets, Bytes: packets, Namespace: "app", Pod: "api", WorkloadName: "api",
+		}}}
+	}
+	l.Ingest(base, mk(443, 1))
+	l.Ingest(base.Add(time.Second), mk(443, 5)) // delta on 443, the oldest row
+	for i := 0; i < 10; i++ {
+		l.Ingest(base.Add(time.Duration(2+i)*time.Second), mk(80, uint64(10+i))) // newer rows on 80
+	}
+	res := l.Query(Query{Port: 443, Limit: 3})
+	if len(res.Records) != 1 || res.Records[0].Port != 443 || res.Matched != 1 {
+		t.Fatalf("port 443 with limit 3: %+v", res)
+	}
+}
