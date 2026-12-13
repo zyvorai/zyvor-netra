@@ -52,7 +52,7 @@ export default function DropReasons() {
         ]}
       />
       <section className="card span3">
-        <p className="eyebrow">DROP REASONS</p>
+        <p className="eyebrow">DROPS BY REASON</p>
         <h2 className="card-title">FastPath action/reason histogram</h2>
         <p>No payloads. {data?.note || 'From current agent reports.'}</p>
         <div className="chips">

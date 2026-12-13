@@ -96,12 +96,12 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Workload SLO burn windows from observed traffic. Never applies policy or extends a lease.',
   },
   'drop-reasons': {
-    eyebrow: 'Drop reasons',
+    eyebrow: 'Drops by reason',
     title: 'Why the datapath said no.',
     lede: 'FastPath action/reason histogram across agents. Metadata only — no payloads.',
   },
   'listen-queues': {
-    eyebrow: 'Listen queues',
+    eyebrow: 'Accept queues',
     title: 'Accept queues under pressure.',
     lede: 'TCP listen depth and softirq/softnet histogram buckets from agents. Observe-only — never tunes the stack.',
   },
@@ -176,17 +176,17 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Sockops and packet hooks measure RTT, retransmits, RTOs, resets, and cleartext DNS latency.',
   },
   path: {
-    eyebrow: 'Path Diagnostics',
+    eyebrow: 'Connect latency',
     title: 'Connect latency and pressure.',
     lede: 'Measured active TCP establishment and cwnd/packets-out pressure from standalone sockops.',
   },
   drops: {
-    eyebrow: 'Drop Diagnostics',
+    eyebrow: 'Drops',
     title: 'Where packets disappear.',
     lede: 'Kernel skb reasons, softnet pressure, interface counters, windowed kernel-network diagnostics, and Netra policy-drop detective findings — see also Congestion Map for where in the stack.',
   },
   congestion: {
-    eyebrow: 'Drop Diagnostics',
+    eyebrow: 'Congestion',
     title: 'Where the stack is under pressure.',
     lede: 'A pictorial view of the Linux network stack — NIC, softirq, IP, sockets, qdisc, conntrack — colored by where the cluster is congested right now, cluster-wide with per-node drill-down.',
   },
@@ -201,7 +201,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'A "top"-like snapshot of host CPU, memory, and load average, plus per-workload cgroup CPU/memory usage — complements Sysctl Audit (settings) and Congestion Map (network-stack pressure) with raw compute pressure.',
   },
   l7: {
-    eyebrow: 'L7 Metadata',
+    eyebrow: 'HTTP & SNI',
     title: 'TLS and cleartext HTTP context.',
     lede: 'Best-effort SNI and HTTP Host from the datapath — evidence for review, not a full proxy. JA3/JA4 and encrypted DNS live under Surfaces.',
   },
@@ -216,7 +216,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Read-only view of leased deny rules created by declarative denysets: expiring soon, the create/extend/expire/revoke timeline and the safety rails.',
   },
   netlink: {
-    eyebrow: 'Netlink',
+    eyebrow: 'Route & link changes',
     title: 'Routes and links that changed.',
     lede: 'Read-only RTNL change recorder and findings — default-route loss, uplink down, failed neighbors. Netra never mutates the stack.',
   },
@@ -287,7 +287,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Health, stale agents, detached programs, and blocked events folded into a 0–100 board. Observe-only.',
   },
   talkers: {
-    eyebrow: 'Talkers',
+    eyebrow: 'Top destinations',
     title: 'Who is talking the most.',
     lede: 'Top destination IPs by packet count from current agent reports. No payloads.',
   },

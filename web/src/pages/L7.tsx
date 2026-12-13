@@ -69,7 +69,7 @@ export default function L7() {
       <p className="eyebrow">PROTOCOL DOWNGRADES</p><h2 className="card-title">TLS→cleartext correlation, baseline-relative</h2>
       <p>Workload/host pairs with TLS handshake history at baseline capture time that now also show cleartext HTTP to the same host. Coexistence-tolerant correlation, not a verdict — never read a finding here as a confirmed downgrade attack or MITM.</p>
       {downgrades?.l7Degraded && (
-        <p className="warning">L7 visibility is degraded on {(downgrades.l7DegradedNodes || []).join(', ') || 'one or more nodes'} — the TLS/HTTP BPF programs failed to load there. An empty result below does not mean "no downgrades"; it may only mean Netra can't see that node's TLS/HTTP traffic right now.</p>
+        <p className="warning">HTTP and SNI visibility is degraded on {(downgrades.l7DegradedNodes || []).join(', ') || 'one or more nodes'} — the TLS/HTTP BPF programs failed to load there. An empty result below does not mean "no downgrades"; it may only mean Netra can't see that node's TLS/HTTP traffic right now.</p>
       )}
       {!downgrades?.baselineCapturedAt && <p className="empty-state">No behavior baseline captured yet — this correlation needs one to compare against (see Insights → Behavior inventory).</p>}
       {downgrades?.baselineCapturedAt && !(downgrades.findings || []).length && <p className="empty-state">No workload/host pair with prior TLS history currently shows cleartext HTTP to the same host.</p>}
@@ -135,11 +135,11 @@ export default function L7() {
     </section>
 
     <section className="card span3">
-      <p className="eyebrow">L7 SAMPLED OPS</p>
+      <p className="eyebrow">SAMPLED HTTP &amp; SNI</p>
       <h2 className="card-title">{(sampled?.items || sampled?.ops || sampled?.samples || []).length} recent samples</h2>
       <p>GET /api/v1/l7/sampled — cleartext HTTP / TLS SNI samples. No payloads.</p>
       <div className="list">
-        {!(sampled?.items || sampled?.ops || sampled?.samples || []).length && <p className="empty-state">No sampled L7 ops yet.</p>}
+        {!(sampled?.items || sampled?.ops || sampled?.samples || []).length && <p className="empty-state">No sampled HTTP or SNI events yet.</p>}
         {(sampled?.items || sampled?.ops || sampled?.samples || []).slice(0, 12).map((s: any, i: number) => (
           <div className="agent wide" key={i}>
             <b>{s.method || s.kind || s.sni || s.host || 'sample'}</b>

@@ -76,6 +76,11 @@ export default function Drops() {
           {dropInfo?.nodesNotReporting ? ` · ${dropInfo.nodesNotReporting} nodes not reporting` : ''}
         </h2>
         <p>bpf drop-info attribution (reason + kernel function). Sensor may be off on some nodes.</p>
+        <div className="chips">
+          <button type="button" className="btn-secondary" onClick={() => navigate('drop-reasons')}>
+            Drops by reason
+          </button>
+        </div>
         <div className="list">
           {!(dropInfo?.reasons || []).length && <p className="empty-state">No drop-info reasons yet (sensor off or quiet).</p>}
           {(dropInfo?.reasons || []).slice(0, 12).map((r: any, i: number) => (
