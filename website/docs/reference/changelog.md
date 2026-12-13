@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Reading the MCP digest resource no longer moves the on-call fingerprint.** `netra://ai/digest` fetched `/api/v1/ai/digest` without `peek=1`, and that endpoint advances a shared "last fingerprint" slot unless asked to peek, so a client that only listed or read resources changed what the next on-call poll reported as changed. The resource now peeks, like the `netra_ai_digest` tool does when polling.
+
 - **A chat capture command with a filter it cannot read is refused.** `/netra capture start NODE ...` skipped a filter it could not parse, so `port=44x`, `port=0`, `duration=60` (no unit), a mistyped key such as `prot=tcp`, or a value left empty still produced a confirm button, for a capture broader than the one asked for (and captures hold packet bytes). Each of these now gets a reply naming the part it could not read, and no confirm button.
 
 - **A duplicate agent capture stream can no longer crash the controller.** Every agent connection for a node relays packet frames to the browsers watching it, and two connections for one node (a reconnect that overlaps the old one) wrote to the same browser socket at once; the websocket library panics on that. Writes are now serialised, and each write has a 2 s deadline so one stalled browser cannot hold up the others.
