@@ -77,8 +77,9 @@ type Identity struct {
 	Subject string
 	// Name is the audit identity, prefixed "oidc:" so it can never collide
 	// with the "api:<ip>" actors of key-authenticated callers.
-	Name    string
-	Role    Role
+	Name string
+	Role Role
+	// Expires is the last instant the token is accepted (exp plus clock-skew leeway).
 	Expires time.Time
 	// Scopes: empty slice means unrestricted on that dimension.
 	Namespaces []string
@@ -197,7 +198,10 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (*Identity, error) {
 		Tenants:    scopeValues(claims, v.cfg.TenantsClaim),
 	}
 	if exp, err := claims.GetExpirationTime(); err == nil && exp != nil {
-		id.Expires = exp.Time
+		// The last instant this verifier would still accept the token: exp plus
+		// its clock-skew leeway. A session opened with the token must not
+		// outlive it.
+		id.Expires = exp.Time.Add(v.cfg.ClockSkew)
 	}
 	return id, nil
 }

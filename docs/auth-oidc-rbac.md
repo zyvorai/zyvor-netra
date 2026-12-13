@@ -109,7 +109,7 @@ Audit records now name the person: `oidc:ada@example.com`. `X-Netra-Actor` is a
 client-supplied header, so it is **ignored for OIDC callers**; a verified
 identity always wins. Static-key callers keep the old behaviour (header, else
 `api:<ip>`), so existing integrations see no change. `GET /api/v1/whoami` returns
-the resolved `kind`, `role` and `identity` for the current credential.
+the resolved `kind`, `role` and `identity` for the current credential, and for an OIDC caller `expiresAt`, the last instant the token is accepted (its `exp` plus the clock-skew leeway).
 
 Denials are logged (actor, role, needed role, route) and counted in
 `netra_rbac_denied_total`.
@@ -238,7 +238,11 @@ must not see the whole fleet.
 ## Limits
 
 - No browser authorization-code/PKCE flow, no logout/session store, no token
-  revocation beyond expiry — keep token lifetimes short.
+  revocation beyond expiry — keep token lifetimes short. A long-lived session
+  opened with a token (pod shell, log follow, VM display, capture viewer) is
+  closed by the controller when that token expires, with a websocket close
+  frame 1008 or an SSE `error` event saying so; reopen it with a fresh token.
+  Static API keys do not expire, so their sessions are not cut.
 - OIDC only (no SAML/LDAP).
 - `NETRA_CHATOPS_API_KEY` remains admin-equivalent.
 - Roles remain three levels; scopes add namespace/cluster/tenant isolation.

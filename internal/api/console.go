@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -94,6 +95,8 @@ func (s *Server) streamPodLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer body.Close()
+	var tokenExpired atomic.Bool
+	defer s.closeAtTokenExpiry(r, func() { tokenExpired.Store(true); _ = body.Close() })()
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -112,7 +115,10 @@ func (s *Server) streamPodLogs(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := sc.Err(); err != nil && r.Context().Err() == nil {
+	if tokenExpired.Load() {
+		fmt.Fprintf(w, "event: error\ndata: %s\n\n", strconv.Quote("session ended: your sign-in token expired"))
+		f.Flush()
+	} else if err := sc.Err(); err != nil && r.Context().Err() == nil {
 		fmt.Fprintf(w, "event: error\ndata: %s\n\n", strconv.Quote(err.Error()))
 		f.Flush()
 	}
@@ -168,6 +174,8 @@ func (s *Server) proxyPodExec(w http.ResponseWriter, r *http.Request) {
 			_ = kubeConn.Close()
 		})
 	}
+
+	defer s.closeAtTokenExpiry(r, func() { closeSessionExpired(browser); closeBoth() })()
 
 	go func() {
 		defer closeBoth()
@@ -250,6 +258,8 @@ func (s *Server) proxyVMVnc(w http.ResponseWriter, r *http.Request) {
 	}
 	defer kubeConn.Close()
 
+	defer s.closeAtTokenExpiry(r, func() { closeSessionExpired(browser); _ = browser.Close(); _ = kubeConn.Close() })()
+
 	errc := make(chan struct{}, 2)
 	pump := func(dst, src *websocket.Conn) {
 		defer func() { errc <- struct{}{} }()
@@ -266,4 +276,12 @@ func (s *Server) proxyVMVnc(w http.ResponseWriter, r *http.Request) {
 	go pump(kubeConn, browser)
 	go pump(browser, kubeConn)
 	<-errc
+}
+
+// closeSessionExpired tells the browser why its websocket is closing: policy
+// violation (1008), reason "token expired". WriteControl is safe to call while
+// the session's own goroutines are writing.
+func closeSessionExpired(c *websocket.Conn) {
+	_ = c.WriteControl(websocket.CloseMessage,
+		websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "your sign-in token expired"), time.Now().Add(time.Second))
 }

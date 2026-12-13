@@ -467,6 +467,7 @@ func (s *Server) proxyCaptureStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close()
+	defer s.closeAtTokenExpiry(r, func() { closeSessionExpired(conn); _ = conn.Close() })()
 	sess := s.captureHub.session(node)
 	sess.subscribe(conn)
 	defer sess.unsubscribe(conn)

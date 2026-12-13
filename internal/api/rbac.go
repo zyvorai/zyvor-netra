@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/zyvorai/netra/internal/oidcauth"
 )
@@ -196,6 +197,9 @@ type principal struct {
 	Namespaces []string
 	Clusters   []string
 	Tenants    []string
+	// expires is the last instant the credential is accepted; zero for static
+	// keys, which do not expire. Long-lived sessions must end by then.
+	expires time.Time
 }
 
 type principalKey struct{}
@@ -254,6 +258,7 @@ func (s *Server) authenticate(r *http.Request) (principal, authResult) {
 		return principal{
 			kind: "oidc", name: id.Name, role: id.Role,
 			Namespaces: id.Namespaces, Clusters: id.Clusters, Tenants: id.Tenants,
+			expires: id.Expires,
 		}, authOK
 	case errors.Is(err, oidcauth.ErrNoRole):
 		return principal{}, authForbidden
@@ -267,6 +272,27 @@ func (s *Server) authenticate(r *http.Request) (principal, authResult) {
 		}
 		return principal{}, authDenied
 	}
+}
+
+// closeAtTokenExpiry ends a long-lived session (a shell, a log follow, a VM
+// display, a capture view) when the credential that opened it stops being valid.
+// Authentication happens once, when the request arrives, so without this a
+// session would outlive its token for as long as the connection stayed up. It
+// calls closeFn at that instant and returns a func that cancels the watch; call
+// it when the session ends first. Credentials that do not expire (static keys,
+// an open development server) get a no-op.
+func (s *Server) closeAtTokenExpiry(r *http.Request, closeFn func()) (stop func()) {
+	p, ok := principalFrom(r.Context())
+	if !ok || p.expires.IsZero() {
+		return func() {}
+	}
+	t := time.AfterFunc(time.Until(p.expires), func() {
+		if s.log != nil {
+			s.log.Info("closing a session: the sign-in token expired", "identity", p.name, "path", r.URL.Path)
+		}
+		closeFn()
+	})
+	return func() { t.Stop() }
 }
 
 // authRequired reports whether any credential is needed at all. With no API
@@ -324,6 +350,9 @@ func (s *Server) whoami(w http.ResponseWriter, r *http.Request) {
 		out["kind"], out["role"] = p.kind, p.role.String()
 		if p.name != "" {
 			out["identity"] = p.name
+		}
+		if !p.expires.IsZero() {
+			out["expiresAt"] = p.expires.UTC().Format(time.RFC3339)
 		}
 		if len(p.Namespaces) > 0 {
 			out["namespaces"] = p.Namespaces
