@@ -160,6 +160,9 @@ func (e *Engine) tick(fetchAgents func() []models.AgentStatus) {
 				f.Type != scandetect.FindingLateral && f.Type != scandetect.FindingPortScan {
 				continue
 			}
+			if f.Type != scandetect.FindingSYNFlood && !hasWorkload(f) {
+				continue // conn-rate is the only control for it, and it needs a workload
+			}
 			if e.already(f.ID) {
 				continue
 			}
@@ -179,7 +182,7 @@ func (e *Engine) tick(fetchAgents func() []models.AgentStatus) {
 		if acted >= e.cfg.MaxActionsPerTick {
 			break
 		}
-		if d.delta < e.cfg.UDPPacketDelta {
+		if d.delta < e.cfg.UDPPacketDelta || !blockableDst(d.dst) {
 			continue
 		}
 		if e.already("udp|" + d.dst) {
@@ -309,19 +312,51 @@ func (e *Engine) mark(key string, act Action) {
 	}
 }
 
-func (e *Engine) mitigateSYNFlood(f scandetect.Finding) bool {
-	if !e.mitigateConnRate(f) {
+// workloadSelector is the scope a conn-rate rule for this finding would use,
+// and whether it names anything. An empty selector matches no workload, and the
+// API refuses to create one, so a finding with no namespace, pod or workload
+// (traffic of a host process, say) has nothing to rate-limit.
+func workloadSelector(f scandetect.Finding) (models.EBPFWorkloadScope, bool) {
+	sel := models.EBPFWorkloadScope{Namespace: f.Namespace, Pod: f.Pod, WorkloadName: f.Workload}
+	return sel, sel.Namespace != "" || sel.Pod != "" || sel.WorkloadName != ""
+}
+
+func hasWorkload(f scandetect.Finding) bool {
+	_, ok := workloadSelector(f)
+	return ok
+}
+
+// blockableDst reports whether a destination is something a deny rule can
+// meaningfully protect. Loopback, unspecified, multicast, broadcast and
+// link-local addresses are not: a burst to them is local chatter (mDNS, SSDP,
+// the metadata address), and a rule for them protects no one.
+func blockableDst(dst string) bool {
+	addr, err := netip.ParseAddr(dst)
+	if err != nil {
 		return false
 	}
-	// Replace last action detail for clarity.
-	e.mu.Lock()
-	if len(e.recent) > 0 && e.recent[0].FindingID == f.ID {
-		e.recent[0].Detail = "syn_flood → conn-rate lease control"
-	}
-	e.mu.Unlock()
+	addr = addr.Unmap()
+	return !addr.IsLoopback() && !addr.IsUnspecified() && !addr.IsMulticast() &&
+		!addr.IsLinkLocalUnicast() && addr != netip.AddrFrom4([4]byte{255, 255, 255, 255})
+}
 
-	if e.cfg.ShieldSynPPS > 0 {
-		e.tightenShield("syn", e.cfg.ShieldSynPPS, f.ID)
+func (e *Engine) mitigateSYNFlood(f scandetect.Finding) bool {
+	workload := hasWorkload(f)
+	if workload {
+		if !e.mitigateConnRate(f) {
+			return false
+		}
+		// Replace last action detail for clarity.
+		e.mu.Lock()
+		if len(e.recent) > 0 && e.recent[0].FindingID == f.ID {
+			e.recent[0].Detail = "syn_flood → conn-rate lease control"
+		}
+		e.mu.Unlock()
+	}
+	acted := workload
+
+	if e.cfg.ShieldSynPPS > 0 && e.tightenShield("syn", e.cfg.ShieldSynPPS, f.ID) {
+		acted = true
 	}
 
 	for _, dst := range f.ExampleDsts {
@@ -332,18 +367,31 @@ func (e *Engine) mitigateSYNFlood(f scandetect.Finding) bool {
 		}
 		entry := models.EBPFSynDropEntry{Address: addr.String(), Direction: "egress"}
 		if _, err := e.store.AddSynDrop(entry, "automitigate"); err == nil {
+			acted = true
 			e.mark(f.ID+"|syn|"+addr.String(), Action{
 				At: time.Now().UTC(), Kind: "syn_drop", Target: addr.String(), FindingID: f.ID,
 			})
 		}
 	}
+	if !workload {
+		// No conn-rate rule marked the finding, so mark it here or every tick
+		// would repeat the shield and drop work; and with nothing applied there
+		// is nothing to report.
+		if !acted {
+			return false
+		}
+		e.mark(f.ID, Action{
+			At: time.Now().UTC(), Kind: "syn_flood", Target: f.Node, FindingID: f.ID,
+			Detail: "syn_flood with no workload → shield and SYN drops only",
+		})
+	}
 	return true
 }
 
 func (e *Engine) mitigateConnRate(f scandetect.Finding) bool {
-	sel := models.EBPFWorkloadScope{Namespace: f.Namespace, Pod: f.Pod}
-	if f.Workload != "" {
-		sel.WorkloadName = f.Workload
+	sel, ok := workloadSelector(f)
+	if !ok {
+		return false
 	}
 	rule := models.EBPFConnRateLimit{
 		Selector:  sel,
@@ -365,7 +413,7 @@ func (e *Engine) mitigateConnRate(f scandetect.Finding) bool {
 
 func (e *Engine) mitigateHighUDP(dst string, delta uint64) bool {
 	addr, err := netip.ParseAddr(dst)
-	if err != nil {
+	if err != nil || !blockableDst(dst) {
 		return false
 	}
 	var addErr error
@@ -390,7 +438,7 @@ func (e *Engine) mitigateHighUDP(dst string, delta uint64) bool {
 	return true
 }
 
-func (e *Engine) tightenShield(kind string, pps uint32, ref string) {
+func (e *Engine) tightenShield(kind string, pps uint32, ref string) bool {
 	cur := e.store.Config().Shield
 	next := models.ShieldConfig{}
 	if cur != nil {
@@ -415,10 +463,11 @@ func (e *Engine) tightenShield(kind string, pps uint32, ref string) {
 	}
 	if _, err := e.store.SetShield(next, "automitigate"); err != nil {
 		e.log.Warn("automitigate shield tighten failed", "err", err)
-		return
+		return false
 	}
 	e.mark("shield|"+kind+"|"+ref, Action{
 		At: time.Now().UTC(), Kind: "shield", Target: kind,
 		Detail: "tightened XDP Shield PPS ceiling",
 	})
+	return true
 }

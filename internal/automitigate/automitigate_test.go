@@ -410,3 +410,93 @@ func TestRunStopsWhenTheContextIsCancelledAndIsInertWhenDisabled(t *testing.T) {
 		t.Fatal("a disabled engine's Run should return at once")
 	}
 }
+
+// An empty selector matches no workload (workload.Match), so a conn-rate rule
+// built from a finding with no namespace, pod or workload does nothing, and the
+// API refuses to create one. The engine must not write it, and must not report
+// it as an applied control.
+func TestFindingWithoutAWorkloadGetsNoConnRateRule(t *testing.T) {
+	eng, st := newEngine(t, testConfig(), nil, true)
+	f := scandetect.Finding{ID: "node-1", Type: scandetect.FindingPortScan, Node: "n1", Comm: "scanner"}
+	if eng.mitigateConnRate(f) {
+		t.Fatal("reported a conn-rate control for a finding with no workload")
+	}
+	if rules := st.Config().ConnRateLimits; len(rules) != 0 {
+		t.Fatalf("wrote an empty-selector rule that matches nothing: %+v", rules)
+	}
+	if a := eng.StatusSnapshot().Recent; len(a) != 0 {
+		t.Fatalf("recorded an action that did nothing: %+v", a)
+	}
+}
+
+func TestSYNFloodWithoutAWorkloadStillDropsItsDestinationsAndTightensTheShield(t *testing.T) {
+	eng, st := newEngine(t, testConfig(), nil, true)
+	f := scandetect.Finding{ID: "node-syn", Type: scandetect.FindingSYNFlood, Node: "n1", ExampleDsts: []string{"203.0.113.9:443"}}
+	if !eng.mitigateSYNFlood(f) {
+		t.Fatal("the destination and shield controls were not applied")
+	}
+	c := st.Config()
+	if len(c.ConnRateLimits) != 0 {
+		t.Fatalf("empty-selector conn-rate rule written: %+v", c.ConnRateLimits)
+	}
+	if c.Shield == nil || c.Shield.SynPPS != 10000 {
+		t.Fatalf("shield = %+v, want SYN ceiling 10000", c.Shield)
+	}
+	if len(c.SynDrop) != 1 {
+		t.Fatalf("syn drops = %+v, want one", c.SynDrop)
+	}
+	if !eng.already("node-syn") {
+		t.Fatal("the finding is not in the cooldown, so every tick would repeat it")
+	}
+}
+
+func TestSYNFloodWithoutAWorkloadOrDestinationsDoesNothing(t *testing.T) {
+	cfg := testConfig()
+	cfg.ShieldSynPPS = 0
+	eng, st := newEngine(t, cfg, nil, true)
+	if eng.mitigateSYNFlood(scandetect.Finding{ID: "x", Type: scandetect.FindingSYNFlood}) {
+		t.Fatal("claimed to act with nothing to act on")
+	}
+	if c := st.Config(); len(c.ConnRateLimits) != 0 || len(c.SynDrop) != 0 || c.Shield != nil {
+		t.Fatalf("config changed: %+v", c)
+	}
+}
+
+// Loopback, unspecified, multicast and link-local addresses are not
+// destinations anyone can be flooding through the node: a deny rule for them
+// protects nothing and one for the wrong class can break local services.
+func TestHighUDPToANonRoutableAddressIsNeverBlocked(t *testing.T) {
+	for _, dst := range []string{"127.0.0.1", "0.0.0.0", "224.0.0.251", "239.255.255.250", "255.255.255.255", "169.254.169.254", "::1", "::", "ff02::fb", "fe80::1"} {
+		eng, st := newEngine(t, testConfig(), nil, true)
+		eng.tick(agents("n1", udpRow(dst, 1, 1_000)))
+		eng.tick(agents("n1", udpRow(dst, 1, 1_000+500_000)))
+		if got := blocked(st); len(got) != 0 {
+			t.Errorf("blocked %v for a burst to %s", got, dst)
+		}
+		if st.Config().Shield != nil {
+			t.Errorf("shield tightened for a burst to %s", dst)
+		}
+		pre := eng.Preview(agents("n1", udpRow(dst, 1, 1_000+900_000))())
+		if pre.WouldActCount != 0 {
+			t.Errorf("preview says it would act on %s: %+v", dst, pre)
+		}
+	}
+}
+
+func TestPreviewDoesNotCountAFindingWithoutAWorkload(t *testing.T) {
+	det := scandetect.New(scandetect.Config{Window: time.Minute, MaxDestIPs: 1, MaxDestPorts: 1, MinAttempts: 1, MaxWorkloads: 10, MaxDestPerWorkload: 10, FindingsTTL: time.Hour, MaxFindings: 10})
+	for i := 0; i < 5; i++ {
+		det.Observe(scandetect.Event{Timestamp: time.Now(), Node: "n1", Comm: "hostproc", DstIP: "203.0.113." + string(rune('1'+i)), DstPort: uint16(1000 + i)})
+	}
+	eng, _ := newEngine(t, testConfig(), det, true)
+	findings := det.Findings()
+	if len(findings) == 0 {
+		t.Skip("detector produced no finding for node-level traffic; cannot build the scenario")
+	}
+	pre := eng.Preview(nil)
+	for _, f := range findings {
+		if f.Namespace == "" && f.Pod == "" && f.Workload == "" && f.Type != scandetect.FindingSYNFlood && pre.WouldActCount != 0 {
+			t.Fatalf("preview would act on workload-less %s finding: %+v", f.Type, pre)
+		}
+	}
+}
