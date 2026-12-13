@@ -4,7 +4,7 @@ import ThemeMenu from './ThemeMenu';
 import { OPEN_PALETTE_EVENT } from './ui/CommandPalette';
 
 import { api } from '../api';
-import { hubbleIsOff, visibleNavGroups, type Page } from '../lib/navGroups';
+import { hubbleIsOff, versionLabel, visibleNavGroups, type Page } from '../lib/navGroups';
 
 export type { Page };
 
@@ -22,6 +22,7 @@ export default function Nav({
 }) {
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [hubbleOff, setHubbleOff] = useState(false);
+  const [version, setVersion] = useState('');
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
@@ -53,8 +54,12 @@ export default function Nav({
 
   useEffect(() => {
     let live = true;
-    api<{ hubble?: { enabled?: boolean } }>('/api/v1/status')
-      .then((st) => live && setHubbleOff(hubbleIsOff(st)))
+    api<{ hubble?: { enabled?: boolean }; version?: string }>('/api/v1/status')
+      .then((st) => {
+        if (!live) return;
+        setHubbleOff(hubbleIsOff(st));
+        setVersion(versionLabel(st));
+      })
       .catch(() => undefined);
     return () => {
       live = false;
@@ -83,7 +88,7 @@ export default function Nav({
   return (
     <nav className="nav" aria-label="Global" ref={navRef}>
       <div className="nav-inner">
-        <button type="button" className="brand" onClick={() => setPage('overview')} aria-label="Netra home">
+        <button type="button" className="brand" onClick={() => setPage('overview')} aria-label="Netra home" title={version ? `Netra ${version}` : 'Netra'}>
           <img src="/netra-logomark.svg" alt="" className="brand-mark" aria-hidden />
           Netra
         </button>
