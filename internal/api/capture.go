@@ -218,6 +218,12 @@ func (s *Server) captureStart(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, status, msg)
 		return
 	}
+	// No agent has reported for this node: nothing would ever run the capture,
+	// and it would hold one of the cluster-wide slots until it expired.
+	if !s.store.HasAgent(node) {
+		errorJSON(w, http.StatusNotFound, "no agent has reported for node "+node)
+		return
+	}
 	if len(s.store.Captures()) >= maxConcurrentCaptures {
 		if existing := s.store.Capture(node); existing == nil {
 			errorJSON(w, http.StatusTooManyRequests, "too many concurrent captures already active cluster-wide")
@@ -263,6 +269,10 @@ func (s *Server) captureBulkStart(w http.ResponseWriter, r *http.Request) {
 		spec, status, msg := validateCaptureRequest(node, x.captureRequestBody)
 		if status != 0 {
 			results = append(results, nodeResult{Node: node, Error: msg})
+			continue
+		}
+		if !s.store.HasAgent(node) {
+			results = append(results, nodeResult{Node: node, Error: "no agent has reported for node " + node})
 			continue
 		}
 		if len(s.store.Captures()) >= maxConcurrentCaptures {
