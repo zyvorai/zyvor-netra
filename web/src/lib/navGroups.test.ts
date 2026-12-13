@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 import { describe, expect, it } from 'vitest';
 import { pages } from './investigation';
-import { navGroups } from './navGroups';
+import { hubbleIsOff, navGroups, visibleNavGroups } from './navGroups';
 
 const navPages = navGroups.flatMap((g) => (g.page ? [g.page] : (g.children || []).map((c) => c.page)));
 
@@ -24,3 +24,21 @@ describe('navGroups', () => {
     }
   });
 });
+
+describe('Hubble stream in the menu', () => {
+  const links = (groups: ReturnType<typeof visibleNavGroups>) => groups.flatMap((g) => (g.children || []).map((c) => c.page));
+
+  it('is listed while Hubble is on and dropped while it is off', () => {
+    expect(links(visibleNavGroups(false))).toContain('flows');
+    expect(links(visibleNavGroups(true))).not.toContain('flows');
+    expect(links(visibleNavGroups(true))).toContain('flow-observe');
+  });
+
+  it('only counts Hubble as off when the controller says it is disabled', () => {
+    expect(hubbleIsOff({ hubbleError: 'Hubble integration is disabled; Netra standalone eBPF remains available' })).toBe(true);
+    expect(hubbleIsOff({ hubbleError: 'rpc error: code = Unavailable desc = name resolver error' })).toBe(false);
+    expect(hubbleIsOff({})).toBe(false);
+    expect(hubbleIsOff(undefined)).toBe(false);
+  });
+});
+

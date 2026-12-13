@@ -96,3 +96,14 @@ export const navGroups: NavGroup[] = [
   },
   { label: 'Fleet', page: 'fleet' },
 ];
+
+/** The menu without the pages that cannot show anything on this install. Hubble stream needs Hubble, so it goes while Hubble is switched off. */
+export function visibleNavGroups(hubbleOff: boolean): NavGroup[] {
+  if (!hubbleOff) return navGroups;
+  return navGroups.map((g) => (g.children ? { ...g, children: g.children.filter((c) => c.page !== 'flows') } : g));
+}
+
+/** True when /api/v1/status says Hubble is off on purpose, not just unreachable. */
+export function hubbleIsOff(status: { hubbleError?: string } | undefined): boolean {
+  return /Hubble integration is disabled/i.test(status?.hubbleError || '');
+}
