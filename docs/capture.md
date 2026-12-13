@@ -38,6 +38,8 @@ netractl capture context ARTIFACT_ID
 
 Like the eBPF path, an AF_PACKET request still requires at least one of `protocol`/`host`/`port` — unfiltered whole-interface captures are refused for both backends identically, since a promiscuous raw socket has the same blast radius as the in-kernel observer (it sees all host-visible traffic on the bound interfaces once promiscuous mode is enabled, which AF_PACKET capture always does — needed because the agent runs `hostNetwork: true` and a raw socket, unlike a TC hook, doesn't see other pods' traffic by default).
 
+A start for a node no agent has reported is refused with 404 (`no agent has reported for node …`), in a bulk start as an error on that node only, rather than accepted and left holding one of the cluster-wide capture slots until it expires. A node whose agent has reported but gone quiet is still accepted: the capture begins when the agent returns.
+
 ## Failure behavior
 
 When a session explicitly requests a backend the node can't provide (an AF_PACKET `CAP_NET_RAW` probe failure, or an eBPF `capture_spec` map that isn't attached), the agent does not silently fall back to the other backend or do nothing — it records the failure and surfaces it the same way a missing fast-path map is already surfaced: folded into `AgentReport.MissingMaps` (e.g. `"afpacket:CAP_NET_RAW"`, `"ebpf:capture_spec map unavailable"`), visible on the node's health data. This reuses the existing node-health channel rather than adding a second one for what's fundamentally the same "requested capability unavailable on this node" category.

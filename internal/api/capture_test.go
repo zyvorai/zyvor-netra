@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/zyvorai/netra/internal/models"
 	"github.com/zyvorai/netra/internal/store"
 )
 
@@ -71,7 +73,8 @@ func TestCaptureStart_UnknownBackendRejected(t *testing.T) {
 // old frontend builds) still works and is recorded as the default "ebpf",
 // not left blank in a way a client would need to special-case.
 func TestCaptureStart_BackendDefaultsToEBPF(t *testing.T) {
-	_, h := newCaptureTestServer()
+	s, h := newCaptureTestServer()
+	registerCaptureNode(s, "node-1")
 	rec := doCaptureStart(t, h, "node-1", map[string]any{"protocol": "tcp"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d body=%s", rec.Code, rec.Body.String())
@@ -88,7 +91,8 @@ func TestCaptureStart_BackendDefaultsToEBPF(t *testing.T) {
 }
 
 func TestCaptureStart_AFPacketBackendRecorded(t *testing.T) {
-	_, h := newCaptureTestServer()
+	s, h := newCaptureTestServer()
+	registerCaptureNode(s, "node-1")
 	rec := doCaptureStart(t, h, "node-1", map[string]any{"protocol": "tcp", "backend": "afpacket"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d body=%s", rec.Code, rec.Body.String())
@@ -101,5 +105,64 @@ func TestCaptureStart_AFPacketBackendRecorded(t *testing.T) {
 	}
 	if spec.Backend != "afpacket" {
 		t.Fatalf("expected backend=afpacket to be recorded, got %q", spec.Backend)
+	}
+}
+
+func registerCaptureNode(s *Server, node string) {
+	s.store.Report(models.AgentReport{Node: node, ObservedAt: time.Now().UTC()})
+}
+
+// A capture for a node no agent has reported used to answer 200 as if it had
+// started: nothing would ever run it, and it held one of the cluster-wide
+// capture slots until it expired.
+func TestCaptureStartRefusesUnknownNode(t *testing.T) {
+	s, h := newCaptureTestServer()
+	body := map[string]any{"protocol": "tcp", "durationSeconds": 30}
+	rec := doCaptureStart(t, h, "typo-node", body)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("capture on an unknown node: want 404, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if n := len(s.store.Captures()); n != 0 {
+		t.Fatalf("an unknown node's capture was recorded (%d active)", n)
+	}
+	registerCaptureNode(s, "real-node")
+	if rec := doCaptureStart(t, h, "real-node", body); rec.Code != http.StatusOK {
+		t.Fatalf("capture on a reporting node: want 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestCaptureBulkStartRefusesUnknownNodesPerNode(t *testing.T) {
+	s, h := newCaptureTestServer()
+	registerCaptureNode(s, "real-node")
+	b, _ := json.Marshal(map[string]any{"nodes": []string{"real-node", "typo-node"}, "protocol": "tcp", "durationSeconds": 30})
+	req := httptest.NewRequest("POST", "/api/v1/capture/bulk", bytes.NewReader(b))
+	req.Header.Set("Authorization", "Bearer ci-test-token")
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	var out struct {
+		Results []struct {
+			Node  string `json:"node"`
+			OK    bool   `json:"ok"`
+			Error string `json:"error"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || len(out.Results) != 2 {
+		t.Fatalf("bulk answer = %d %s (%v)", rec.Code, rec.Body.String(), err)
+	}
+	for _, r := range out.Results {
+		switch r.Node {
+		case "real-node":
+			if !r.OK {
+				t.Errorf("reporting node refused: %s", r.Error)
+			}
+		case "typo-node":
+			if r.OK || r.Error == "" {
+				t.Errorf("unknown node accepted in a bulk start: %+v", r)
+			}
+		}
+	}
+	if n := len(s.store.Captures()); n != 1 {
+		t.Fatalf("active captures = %d, want 1 (only the reporting node)", n)
 	}
 }

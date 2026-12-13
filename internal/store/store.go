@@ -1671,6 +1671,16 @@ func (s *Store) SetNetPolDefaultDeny(selector models.EBPFWorkloadScope, enabled 
 	return cloneConfig(s.config), nil
 }
 
+// HasAgent reports whether an agent has ever reported for node. It is a plain
+// map lookup, so callers that only need to know whether a node exists do not
+// pay for AgentStatuses, which copies every agent's full report.
+func (s *Store) HasAgent(node string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, ok := s.agents[node]
+	return ok
+}
+
 func (s *Store) Report(r models.AgentReport) {
 	s.mu.Lock()
 	var flowPath string
