@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,5 +62,21 @@ func TestAggregateFlowsMergesAndSurfacesPeerError(t *testing.T) {
 	}
 	if len(out.Limitations) < 2 {
 		t.Fatalf("limitations: %v", out.Limitations)
+	}
+}
+
+// A peer's error body is echoed into the rollup (Clusters[].Error and
+// Limitations), which reaches scoped viewers, so it must be cut short.
+func TestAggregateFlowsTruncatesPeerErrorBody(t *testing.T) {
+	big := strings.Repeat("x", 1<<20)
+	peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, big, http.StatusInternalServerError)
+	}))
+	defer peer.Close()
+	out := AggregateFlows(context.Background(), "home", flowlog.Result{}, flowlog.Query{Limit: 10},
+		[]Peer{{Name: "west", URL: peer.URL}}, peer.Client())
+	b, _ := json.Marshal(out)
+	if len(b) > 4096 {
+		t.Fatalf("rollup carries %d bytes of a peer's error body, want it truncated", len(b))
 	}
 }
