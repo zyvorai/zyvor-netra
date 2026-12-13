@@ -1838,6 +1838,9 @@ func (s *Store) appendAuditLocked(e models.AuditEvent) {
 	}
 }
 
+// maxPreflights bounds outstanding plan receipts.
+const maxPreflights = 1000
+
 func (s *Store) IssuePreflight(body []byte, risk, actor string, ttl time.Duration) (models.PreflightReceipt, error) {
 	var raw [24]byte
 	if _, err := rand.Read(raw[:]); err != nil {
@@ -1849,6 +1852,18 @@ func (s *Store) IssuePreflight(body []byte, risk, actor string, ttl time.Duratio
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.normalizeLocked(now)
+	// Receipts live for minutes; cap the outstanding set so a plan loop cannot
+	// grow it (and every state write) without bound. The soonest to expire goes.
+	for len(s.preflights) >= maxPreflights {
+		var oldest string
+		var oldestAt time.Time
+		for tk, p := range s.preflights {
+			if oldest == "" || p.expiresAt.Before(oldestAt) {
+				oldest, oldestAt = tk, p.expiresAt
+			}
+		}
+		delete(s.preflights, oldest)
+	}
 	s.preflights[token] = preflight{hash: sha256.Sum256(body), expiresAt: expires, risk: risk, actor: actor}
 	if err := s.persistLocked(); err != nil {
 		delete(s.preflights, token)

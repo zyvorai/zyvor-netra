@@ -9,7 +9,7 @@ Operator-configured limits checked when a deny lease is created (a denyset `add`
 | `NETRA_LEASE_MAX_BREADTH_V4` | total IPv4 addresses across active CIDR leases (a `/24` is 256) | `lease_rail_max_breadth` |
 | `NETRA_LEASE_MAX_BREADTH_V6` | total IPv6 `/64` networks across active CIDR leases (a `/48` is 65536) | `lease_rail_max_breadth` |
 | `NETRA_LEASE_BREAK_GLASS_REQUIRED=true` | a catch-all (`/0`) rule, or a rule the lockout check says reaches a protected destination, needs a break-glass confirm | `lease_rail_catch_all`, `lease_rail_protected` |
-| `NETRA_LEASE_ACTOR_RATE=10/1m` | lease creations plus extensions per actor per window | `lease_rail_actor_rate` |
+| `NETRA_LEASE_ACTOR_RATE=10/1m` | lease creations plus extensions per caller per window (the caller is the verified identity, else the credential kind, never the self-asserted `X-Netra-Actor` label) | `lease_rail_actor_rate` |
 
 A malformed value is reported on `GET /api/v1/ebpf/deny-leases/rails` (`configError`) and in the controller log, and the rails stay off rather than guess.
 
@@ -41,7 +41,7 @@ With the break-glass rail on, a request that would add a catch-all or protected-
 
 ## Dry run
 
-`netractl denyset plan FILE` (and `POST /api/v1/ebpf/denysets/plan`, MCP `netra_denyset_plan`) reports `rails.trips` (what would refuse the apply), `breakGlassRequired` and `applicable`. A dry run never consumes the rate budget. A plan blocked by a hard rail gets no apply receipt.
+`netractl denyset plan FILE` (and `POST /api/v1/ebpf/denysets/plan`, MCP `netra_denyset_plan`) reports `rails.trips` (what would refuse the apply), `breakGlassRequired` and `applicable`. A dry run never consumes the rate budget. A plan blocked by a hard rail gets no apply receipt. At most 1000 receipts are outstanding at once; a new one past that drops the one closest to expiry.
 
 ## Decisions are visible
 

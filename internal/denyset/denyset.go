@@ -278,6 +278,12 @@ func parseRule(tok []string) (Rule, error) {
 			if err != nil {
 				return Rule{}, fmt.Errorf("invalid CIDR %q", truncate(pos[1], 60))
 			}
+			// The agent loads a mapped CIDR of /96 or longer as the IPv4
+			// CIDR it names; keep the same form so the lockout check, the
+			// catch-all and breadth rails and the key all see IPv4.
+			if p.Addr().Is4In6() && p.Bits() >= 96 {
+				p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96)
+			}
 			r.CIDR = p.Masked().String()
 		}
 	case "port":

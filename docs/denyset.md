@@ -23,6 +23,7 @@ deny port tcp 445 ingress
 
 - The first non-comment line must be `netra-denyset/1`. `name:` and `lease:` are required, once each.
 - Rules: `deny cidr CIDR DIR`, `deny ip ADDR DIR` (stored as `/32` or `/128`), `deny port tcp|udp|any PORT DIR`. `DIR` is `egress`, `ingress` or `both` and is required (no silent default).
+- An IPv4-mapped IPv6 CIDR of `/96` or longer (`::ffff:10.0.0.0/104`) is stored as the IPv4 CIDR it names (`10.0.0.0/8`), matching how the agent loads it, so the lockout check and the catch-all and breadth rails see it as IPv4.
 - `#` starts a comment. Unknown directives, unknown options, duplicate rules and duplicate `name:`/`lease:` are errors.
 - Limits: 64 KiB per file, 512 bytes per line, 500 rules, no control characters, UTF-8 only. At most 50 errors are reported, each with its line number.
 - A file with no `deny` lines is valid: planning it removes every lease the denyset owns.

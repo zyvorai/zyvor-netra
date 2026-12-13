@@ -175,3 +175,22 @@ func TestEmptyFileRemovesOnlyOwned(t *testing.T) {
 		t.Fatalf("%+v", items)
 	}
 }
+
+// A mapped CIDR of /96 or longer is enforced as the IPv4 CIDR it names, so the
+// file form must collapse to it; otherwise ::ffff:0.0.0.0/96 would slip past
+// the catch-all rail and the lockout check while denying all IPv4.
+func TestParseMappedCIDRIsIPv4(t *testing.T) {
+	f, errs := Parse([]byte("netra-denyset/1\nname: m\nlease: 5m\ndeny cidr ::ffff:10.0.0.0/104 egress\ndeny cidr ::ffff:0.0.0.0/96 ingress\ndeny cidr ::ffff:0:0/80 both\n"))
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	got := map[string]bool{}
+	for _, r := range f.Rules {
+		got[r.Direction+"|"+r.CIDR] = true
+	}
+	for _, w := range []string{"egress|10.0.0.0/8", "ingress|0.0.0.0/0"} {
+		if !got[w] {
+			t.Errorf("missing %s in %v", w, got)
+		}
+	}
+}

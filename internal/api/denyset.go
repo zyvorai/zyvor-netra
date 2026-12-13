@@ -104,10 +104,28 @@ func proposalFor(r denyset.Rule) denysim.Proposal {
 	return p
 }
 
+// rateKey is what the per-actor lease rate rail counts under. Unlike actor(r)
+// it never reads X-Netra-Actor, which a static-key caller sets freely: a
+// verified identity counts under its own name, every other authenticated
+// caller under its credential kind, and an unauthenticated one by address.
+func rateKey(r *http.Request) string {
+	if who, ok := verifiedActor(r); ok {
+		return who
+	}
+	if p, ok := principalFrom(r.Context()); ok {
+		return "principal:" + p.kind
+	}
+	host := r.RemoteAddr
+	if i := strings.LastIndex(host, ":"); i > 0 {
+		host = host[:i]
+	}
+	return "addr:" + host
+}
+
 // buildDenysetPlan diffs f against current leases and decorates each change
 // with the self-lockout check and an observed-counter preview. It never
 // mutates the store.
-func (s *Server) buildDenysetPlan(f *denyset.File, who, breakGlass string) *denysetPlan {
+func (s *Server) buildDenysetPlan(f *denyset.File, who, rk, breakGlass string) *denysetPlan {
 	leases, present, tok := s.store.DenysetPlanState()
 	items := denyset.Diff(f, leases, present)
 	plan := &denysetPlan{Name: f.Name, PlanHash: denyset.Hash(f.Name, items), Summary: denyset.Counts(items), token: tok, itemsRaw: items, protected: map[string]bool{}, Caveat: denysetCaveat, Risk: "low"}
@@ -143,7 +161,7 @@ func (s *Server) buildDenysetPlan(f *denyset.File, who, breakGlass string) *deny
 		}
 		plan.Items = append(plan.Items, di)
 	}
-	plan.Rails = s.store.EvaluateRails(f.Name, who, items, plan.protected, breakGlass)
+	plan.Rails = s.store.EvaluateRails(f.Name, who, rk, items, plan.protected, breakGlass)
 	plan.RailsEnabled = s.store.LeaseRails().Enabled()
 	plan.BreakGlassNeeded = plan.Rails.NeedsBreakGlass
 	plan.Applicable = plan.Rails.Allowed()
@@ -167,7 +185,7 @@ func (s *Server) ebpfDenysetPlan(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	plan := s.buildDenysetPlan(f, actor(r), b.BreakGlass)
+	plan := s.buildDenysetPlan(f, actor(r), rateKey(r), b.BreakGlass)
 	s.metricsData.denysetPlans.Add(1)
 	// A receipt only goes to a caller that can use it: nothing to apply, a hard
 	// rail trip, or an explicit opt-out (the read-only MCP plan tool) gets none.
@@ -198,7 +216,7 @@ func (s *Server) ebpfDenysetApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	who := actor(r)
-	plan := s.buildDenysetPlan(f, who, b.BreakGlass)
+	plan := s.buildDenysetPlan(f, who, rateKey(r), b.BreakGlass)
 	if b.PlanHash != plan.PlanHash {
 		s.metricsData.preflightRejects.Add(1)
 		codedError(w, http.StatusConflict, "plan_hash_mismatch", "the plan no longer matches the file or the current leases; plan again", map[string]any{"currentPlanHash": plan.PlanHash})
@@ -234,7 +252,7 @@ func (s *Server) ebpfDenysetApply(w http.ResponseWriter, r *http.Request) {
 		codedError(w, 409, "risk_confirm_required", "plan risk is "+risk+"; plan again and apply with X-Netra-Confirm-Risk: "+risk, nil)
 		return
 	}
-	res, err := s.store.ApplyDenyset(store.ApplyRequest{Owner: f.Name, Actor: who, Items: plan.itemsRaw, Protected: plan.protected, BreakGlass: b.BreakGlass, Token: plan.token})
+	res, err := s.store.ApplyDenyset(store.ApplyRequest{Owner: f.Name, Actor: who, RateKey: rateKey(r), Items: plan.itemsRaw, Protected: plan.protected, BreakGlass: b.BreakGlass, Token: plan.token})
 	var re *store.RailsError
 	switch {
 	case errors.As(err, &re):
