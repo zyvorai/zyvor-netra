@@ -57,7 +57,7 @@ func NewTwilioChannel(cfg TwilioConfig) (Channel, error) {
 	}
 	return &twilioChannel{
 		cfg:    cfg,
-		client: &http.Client{Timeout: cfg.timeout},
+		client: &http.Client{Timeout: cfg.timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
 

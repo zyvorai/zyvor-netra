@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **A redirecting alert URL no longer looks like a delivered alert.** Webhook, Slack, Teams, Twilio, HTTP-bridge and metric-export clients followed redirects. A `301`, `302` or `303` on the POST is re-sent as a GET with no body, and the page it lands on answers `200`, so the alert was lost yet counted as delivered and never retried (a `http://` URL that redirects to `https://` does this). Custom headers such as API keys also went to the redirect target. A `3xx` reply is now a failed attempt: it is retried, logged and visible as a failure, and nothing is sent to the redirect target. Point the URL at its final address.
+
 - **Slack ChatOps confirmation buttons now expire.** The button carried the whole pending action but no issue time, so a `/netra mode enforce` confirmation clicked an hour later still applied, and it still applied after `NETRA_CHATOPS_ALLOW_MUTATIONS` had been turned off. The button now carries the time it was issued and is refused after five minutes, the same lifetime Teams confirmations already had, and a click while mutations are disabled is refused. Buttons issued before this change are refused and the command has to be re-run.
 
 - **GitOps no longer flips a policy between two manifests that define it.** When two files, or two documents in one file, defined the same CiliumNetworkPolicy namespace and name, every reconcile pass applied one and then the other, so the live policy changed every interval and each flip wrote revisions and audit entries. Both now show an error naming the files in `gitops/status` and neither is applied until one is removed. Other manifests are reconciled as before.

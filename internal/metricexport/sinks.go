@@ -121,7 +121,7 @@ func (r *RemoteWrite) Send(ctx context.Context, batch []Series) error {
 	}
 	c := r.Client
 	if c == nil {
-		c = &http.Client{Timeout: 30 * time.Second}
+		c = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
 	// Large batches are split so a single request stays well under typical
 	// receiver limits.
@@ -202,7 +202,7 @@ func (o *OTLP) Send(ctx context.Context, batch []Series) error {
 	}
 	c := o.Client
 	if c == nil {
-		c = &http.Client{Timeout: 30 * time.Second}
+		c = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
 	const perReq = 1000
 	for i := 0; i < len(batch); i += perReq {
