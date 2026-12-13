@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
@@ -57,5 +58,37 @@ func TestListWorkloads(t *testing.T) {
 	}
 	if len(items) != 1 || items[0].Namespace != "payments" || items[0].WorkloadKind != "ReplicaSet" || items[0].Labels["app"] != "api" {
 		t.Fatalf("items=%#v", items)
+	}
+}
+
+func TestBearerTokenReReadAfterRotation(t *testing.T) {
+	dir := t.TempDir()
+	tokFile := dir + "/token"
+	if err := os.WriteFile(tokFile, []byte("old\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var seen string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = r.Header.Get("Authorization")
+		w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	c := NewForTesting(srv.URL, srv.Client())
+	c.tokenFile = tokFile
+	c.tokenTTL = 0 // re-read on every request
+	if _, err := c.ListPolicies(context.Background(), "ns"); err != nil {
+		t.Fatal(err)
+	}
+	if seen != "Bearer old" {
+		t.Fatalf("got %q", seen)
+	}
+	if err := os.WriteFile(tokFile, []byte("new\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ListPolicies(context.Background(), "ns"); err != nil {
+		t.Fatal(err)
+	}
+	if seen != "Bearer new" {
+		t.Fatalf("token not re-read after rotation: %q", seen)
 	}
 }

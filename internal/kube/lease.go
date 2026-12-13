@@ -168,8 +168,8 @@ func (c *Client) leaseRequest(ctx context.Context, method, p string, body []byte
 	if err != nil {
 		return 0, nil, err
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+	if tok := c.bearer(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	req.Header.Set("Accept", "application/json")
 	if body != nil {
