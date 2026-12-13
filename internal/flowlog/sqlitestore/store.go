@@ -319,15 +319,24 @@ func (s *Store) Len() int {
 	return s.count
 }
 
+// dbFileBytes is the size of the pages that hold data. Pages freed by a DELETE
+// stay in the file until VACUUM, so counting them would keep the prune loop
+// deleting rows long after the data already fits the budget.
 func (s *Store) dbFileBytes() (int64, error) {
-	var pages, pageSize int64
+	var pages, free, pageSize int64
 	if err := s.db.QueryRow(`PRAGMA page_count`).Scan(&pages); err != nil {
+		return 0, err
+	}
+	if err := s.db.QueryRow(`PRAGMA freelist_count`).Scan(&free); err != nil {
 		return 0, err
 	}
 	if err := s.db.QueryRow(`PRAGMA page_size`).Scan(&pageSize); err != nil {
 		return 0, err
 	}
-	return pages * pageSize, nil
+	if free > pages {
+		free = pages
+	}
+	return (pages - free) * pageSize, nil
 }
 
 func (s *Store) Close() error {
