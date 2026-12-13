@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The menu really hides Hubble stream when Hubble is off, and Overview no longer says Hubble is enabled when it is not.** With Hubble disabled `GET /api/v1/status` answers `hubble: {enabled: false}` with no error, so the previous check, which looked for an error message, never fired and the Hubble stream entry stayed in the menu. The menu now reads `hubble.enabled`, and the Overview "Hubble" row treats `enabled: false` as Disabled instead of calling any `hubble` object Enabled.
+
 - **The Helm chart keeps one self-signed certificate across restarts.** The init container made a new certificate every time the controller pod started, so after every restart or upgrade the browser showed a certificate warning again and API clients that pinned the certificate broke. The chart now keeps one in the `netra-tls` Secret (`tls.persistCert`, default true) and reuses it on upgrade; delete the Secret to mint a new one. `tls.existingSecret` still serves your own certificate, and `tls.persistCert=false` restores the per-start certificate. The first upgrade to this version changes the certificate once.
 
 - **The console menu hides Hubble stream while Hubble is off, and page headlines say what the page shows.** The menu asks `/api/v1/status` once and drops the Hubble stream entry only when the controller says Hubble is disabled; an enabled but unreachable Relay keeps it, so the error is still visible. The Security menu, which has 16 pages, opens as a three-column panel instead of scrolling inside a box. About 25 headlines such as "Pass the pager cleanly." and "Know the workload." are now plain descriptions ("Notes for the next on-call.", "Workloads and their network evidence.").

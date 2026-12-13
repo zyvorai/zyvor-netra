@@ -513,7 +513,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
             <li><span>Datapath</span><b>{data?.datapath || '—'}</b></li>
             <li><span>Fast path</span><b>{fp?.mode || '—'}</b></li>
             <li><span>Cilium</span><b>{data?.ciliumRequired ? 'Required' : 'Optional'}</b></li>
-            <li><span>Hubble</span><b>{data?.hubble ? 'Enabled' : 'Disabled'}</b></li>
+            <li><span>Hubble</span><b>{data?.hubble && data.hubble.enabled !== false ? 'Enabled' : 'Disabled'}</b></li>
             <li><span>Blocked reasons</span><b>{(obs?.blockReasons || []).length ? obs.blockReasons.slice(0, 2).map((x: any) => `${x.name} · ${x.count}`).join(', ') : 'none'}</b></li>
           </ul>
         </section>

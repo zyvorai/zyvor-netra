@@ -53,7 +53,7 @@ export default function Nav({
 
   useEffect(() => {
     let live = true;
-    api<{ hubbleError?: string }>('/api/v1/status')
+    api<{ hubble?: { enabled?: boolean } }>('/api/v1/status')
       .then((st) => live && setHubbleOff(hubbleIsOff(st)))
       .catch(() => undefined);
     return () => {
