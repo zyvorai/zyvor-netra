@@ -62,6 +62,9 @@ func (s *Server) investigateConnection(w http.ResponseWriter, r *http.Request) {
 	if body.Since == "" {
 		body.Since = q.Get("since")
 	}
+	if body.Until == "" {
+		body.Until = q.Get("until")
+	}
 
 	if !s.namedNamespaceReadOK(w, r, body.Namespace) {
 		return
@@ -83,12 +86,22 @@ func (s *Server) investigateConnection(w http.ResponseWriter, r *http.Request) {
 			since = now.Add(-d)
 		} else if t, err := time.Parse(time.RFC3339, body.Since); err == nil {
 			since = t.UTC()
+		} else {
+			errorJSON(w, 400, "since must be a positive duration or an RFC3339 time")
+			return
 		}
 	}
 	if body.Until != "" {
-		if t, err := time.Parse(time.RFC3339, body.Until); err == nil {
-			until = t.UTC()
+		t, err := time.Parse(time.RFC3339, body.Until)
+		if err != nil {
+			errorJSON(w, 400, "until must be an RFC3339 time")
+			return
 		}
+		until = t.UTC()
+	}
+	if !since.Before(until) {
+		errorJSON(w, 400, "since must be before until")
+		return
 	}
 
 	agents := s.store.AgentStatuses(now, s.agentStaleAfter)
