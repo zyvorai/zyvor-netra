@@ -57,6 +57,9 @@ type TeamsConfig struct {
 	Client *Client
 	// Verifier is overridable for tests; defaults to NewTeamsVerifier(AppID).
 	Verifier *TeamsVerifier
+	// TokenKey signs the "/netra confirm" tokens. Optional: left empty, a key
+	// random to this process is used, so tokens do not survive a restart.
+	TokenKey []byte
 }
 
 // NewTeamsHandler returns the POST /chatops/teams handler: registered
@@ -70,7 +73,7 @@ type TeamsConfig struct {
 // Connector API reply shape — meaningfully more machinery than Slack's
 // "reply directly in the HTTP response" model. For v1, Teams instead asks
 // the user to send a second message, "/netra confirm <token>", reusing
-// encodePending/decodePending exactly as Slack's button value does.
+// a signed, per-user, five-minute token (sealTeamsPending); Slack's button value needs no such token because Slack signs the click.
 func NewTeamsHandler(cfg TeamsConfig) http.Handler {
 	if cfg.AppID == "" {
 		panic("chatops: NewTeamsHandler requires a non-empty AppID")
@@ -113,14 +116,17 @@ func NewTeamsHandler(cfg TeamsConfig) http.Handler {
 func dispatchTeamsActivity(ctx context.Context, cfg TeamsConfig, activity teamsActivity) string {
 	text := stripTeamsMention(activity)
 	if strings.HasPrefix(text, teamsConfirmPrefix) {
-		return confirmTeamsPending(ctx, cfg.Client, strings.TrimSpace(strings.TrimPrefix(text, teamsConfirmPrefix)), activity.From.ID)
+		return confirmTeamsPending(ctx, cfg, strings.TrimSpace(strings.TrimPrefix(text, teamsConfirmPrefix)), activity.From.ID)
 	}
 	cmdText := strings.TrimSpace(strings.TrimPrefix(text, "/netra"))
 	reply, pending := Dispatch(ctx, cfg.Client, cfg.AllowMutations, cmdText, teamsConversationKey(activity))
 	if pending == nil {
 		return reply
 	}
-	return reply + "\nReply `" + teamsConfirmPrefix + encodePending(*pending) + "` to proceed."
+	if activity.From.ID == "" {
+		return reply + "\nCould not identify you in Teams, so this cannot be confirmed here."
+	}
+	return reply + "\nReply `" + teamsConfirmPrefix + sealTeamsPending(cfg, *pending, activity.From.ID) + "` within 5 minutes to proceed (only you can confirm it)."
 }
 
 // teamsConversationKey mirrors slackConversationKey's (channel, user) pair
@@ -138,13 +144,17 @@ func teamsConversationKey(activity teamsActivity) string {
 // actor "chatops-teams:<from-id>" — mirroring Slack's "chatops:<user-id>"
 // convention exactly but with a distinct prefix, so the two providers stay
 // distinguishable in the audit log.
-func confirmTeamsPending(ctx context.Context, c *Client, tokenValue, fromID string) string {
-	p, err := decodePending(tokenValue)
-	if err != nil {
-		return "This confirmation has expired or is malformed; re-run the slash command."
-	}
+func confirmTeamsPending(ctx context.Context, cfg TeamsConfig, tokenValue, fromID string) string {
+	c := cfg.Client
 	if fromID == "" {
 		return "Could not identify the confirming Teams user; refusing to apply."
+	}
+	if !cfg.AllowMutations {
+		return "Mutating commands are disabled on this integration (NETRA_CHATOPS_ALLOW_MUTATIONS is not set)."
+	}
+	p, err := openTeamsPending(cfg, tokenValue, fromID)
+	if err != nil {
+		return "This confirmation has expired, was issued to someone else or is malformed; re-run the command."
 	}
 	callCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()

@@ -47,7 +47,7 @@ Confirm: switch fast-path mode to enforce for 15m (auto-reverts to observe on ex
 Reply `/netra confirm <token>` to proceed.
 ```
 
-`<token>` is `encodePending(...)` — the exact same `method|path|base64(body)|summary` encoding Slack's button `value` uses, reused as-is. When an inbound message starts with `/netra confirm `, the handler decodes the rest as a `pendingAction` and executes it via `Client.Do`, with no server-side pending-action cache here either — same as Slack, the token *is* the state.
+`<token>` is signed: the pending action plus the Teams user it was offered to and an expiry five minutes out, authenticated with an HMAC-SHA256 key that is random per `netrad` process (set `TeamsConfig.TokenKey` to keep tokens valid across restarts). When an inbound message starts with `/netra confirm `, the handler checks the signature, the expiry and that the sender is the user the token was issued to, then runs the action via `Client.Do`. A hand-typed token, another user's token, an expired one, or any token while `NETRA_CHATOPS_ALLOW_MUTATIONS` is off is refused. Slack's button value needs none of this because Slack signs the click itself.
 
 ## Audit trail
 
@@ -62,7 +62,7 @@ Bot Framework accepts a synchronous reply as an `Activity` JSON object in the HT
 - **No CLI or MCP surface for this feature**, same as Slack ChatOps.
 - **`/netra mode` is the only mutating command**, gated by the same `NETRA_CHATOPS_ALLOW_MUTATIONS` flag Slack ChatOps uses (shared, not per-provider).
 - **The confirming Teams user (`from.id`) is trusted as-is.** Netra does not maintain its own Teams-tenant membership or role mapping — scope who can invoke `/netra mode` via the Teams app's own installation/permission scope, not Netra.
-- **A malformed or expired confirmation token fails closed**, same as Slack.
+- **A malformed, forged, expired or someone else's confirmation token fails closed.** Before this check, the token was an unsigned `method|path|base64(body)|summary` string that any Teams user could type, so it could run any `/api/v1/` call with the ChatOps API key, even with mutations disabled.
 
 ## Validation
 
