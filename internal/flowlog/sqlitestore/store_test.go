@@ -73,6 +73,41 @@ func TestSQLiteByteBudget(t *testing.T) {
 	}
 }
 
+// The byte budget trims the oldest rows until the data fits. Deleted pages stay
+// in the file, so measuring the file size instead of the live pages made every
+// prune run until the table was empty.
+func TestSQLiteByteBudgetKeepsTheNewestRows(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(filepath.Join(dir, "flows.db"), flowlog.Options{Retain: 24 * time.Hour, Max: 100000, MaxBytes: 64 * 1024})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Now().UTC()
+	const total = 3000
+	batch := make([]flowlog.Record, 0, total)
+	for i := 0; i < total; i++ {
+		batch = append(batch, flowlog.Record{
+			ObservedAt: now.Add(time.Duration(i) * time.Second),
+			Peer:       "10.0.0.9", Port: 8080, Namespace: "ns", Pod: "pod",
+			Packets: uint64(i + 1), Bytes: uint64(i * 100), Comm: "pad-comm-value",
+		})
+	}
+	if err := s.Append(batch); err != nil {
+		t.Fatal(err)
+	}
+	if s.Len() == 0 {
+		t.Fatal("the byte budget wiped the whole history")
+	}
+	if s.Len() >= total {
+		t.Fatalf("expected some pruning under the budget, len=%d", s.Len())
+	}
+	res := s.Query(flowlog.Query{Limit: 1})
+	if len(res.Records) != 1 || res.Records[0].Packets != uint64(total) {
+		t.Fatalf("the newest row must survive the prune: %+v", res.Records)
+	}
+}
+
 func TestImportJSON(t *testing.T) {
 	dir := t.TempDir()
 	jsonPath := filepath.Join(dir, "state.flows")
