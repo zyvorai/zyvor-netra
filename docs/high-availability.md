@@ -38,7 +38,7 @@ If the storage lock cannot be acquired, the replica releases the Lease and stays
 ## Demotion sequence
 
 1. `/readyz` flips to HTTP 503 and new API requests are rejected.
-2. Existing in-flight requests drain.
+2. Existing in-flight requests are cancelled and given up to 5 seconds to end; any websocket session (pod shell, VM display, capture stream) that is still open has its connection closed, so a long-lived session cannot hold the state lock and stall failover.
 3. The state file is closed and its exclusive lock is released.
 4. On graceful shutdown, the Kubernetes Lease is released immediately.
 
