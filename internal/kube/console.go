@@ -33,8 +33,8 @@ func (c *Client) StreamPodLogs(ctx context.Context, ns, pod, container string, t
 	if err != nil {
 		return nil, err
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+	if tok := c.bearer(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	resp, err := c.streamHTTP.Do(req)
 	if err != nil {
@@ -75,8 +75,8 @@ func (c *Client) DialPodExec(ctx context.Context, ns, pod, container string, com
 	u.RawQuery = q.Encode()
 
 	header := http.Header{}
-	if c.token != "" {
-		header.Set("Authorization", "Bearer "+c.token)
+	if tok := c.bearer(); tok != "" {
+		header.Set("Authorization", "Bearer "+tok)
 	}
 	dialer := websocket.Dialer{
 		TLSClientConfig: c.tlsConfig,
@@ -103,8 +103,8 @@ func (c *Client) DialVMIVnc(ctx context.Context, ns, name string) (*websocket.Co
 	u.Scheme = strings.Replace(u.Scheme, "http", "ws", 1)
 	u.Path = "/apis/subresources.kubevirt.io/v1/namespaces/" + esc(ns) + "/virtualmachineinstances/" + esc(name) + "/vnc"
 	header := http.Header{}
-	if c.token != "" {
-		header.Set("Authorization", "Bearer "+c.token)
+	if tok := c.bearer(); tok != "" {
+		header.Set("Authorization", "Bearer "+tok)
 	}
 	dialer := websocket.Dialer{TLSClientConfig: c.tlsConfig}
 	conn, resp, err := dialer.DialContext(ctx, u.String(), header)

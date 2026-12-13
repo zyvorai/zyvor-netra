@@ -295,8 +295,8 @@ func (c *Client) doRaw(ctx context.Context, method, p string, body []byte, conte
 	if err != nil {
 		return nil, 0, err
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+	if tok := c.bearer(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)

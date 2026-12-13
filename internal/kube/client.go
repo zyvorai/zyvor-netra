@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zyvorai/netra/internal/models"
@@ -25,6 +26,40 @@ type Client struct {
 	http        *http.Client
 	streamHTTP  *http.Client
 	tlsConfig   *tls.Config
+
+	// tokenFile is re-read (at most every tokenTTL) so a rotated projected
+	// service-account token is picked up; token is the fallback.
+	tokenFile string
+	tokenTTL  time.Duration
+	tokMu     sync.Mutex
+	tokRead   time.Time
+	tokCached string
+}
+
+const saTokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+// bearer returns the current bearer token. Bound service-account tokens are
+// rotated by the kubelet (about hourly), so a token read once at start-up
+// eventually gets 401 from the API server.
+func (c *Client) bearer() string {
+	if c.tokenFile == "" {
+		return c.token
+	}
+	c.tokMu.Lock()
+	defer c.tokMu.Unlock()
+	if c.tokCached != "" && time.Since(c.tokRead) < c.tokenTTL {
+		return c.tokCached
+	}
+	if b, err := os.ReadFile(c.tokenFile); err == nil {
+		if t := strings.TrimSpace(string(b)); t != "" {
+			c.tokCached, c.tokRead = t, time.Now()
+			return t
+		}
+	}
+	if c.tokCached != "" {
+		return c.tokCached
+	}
+	return c.token
 }
 
 func NewFromEnvironment() (*Client, error) {
@@ -37,7 +72,7 @@ func NewFromEnvironment() (*Client, error) {
 		port = "443"
 	}
 	base := "https://" + host + ":" + port
-	tokenBytes, _ := os.ReadFile("/var/run/secrets/kubernetes.io/serviceaccount/token")
+	tokenBytes, _ := os.ReadFile(saTokenPath)
 	ca, _ := os.ReadFile("/var/run/secrets/kubernetes.io/serviceaccount/ca.crt")
 	pool, _ := x509.SystemCertPool()
 	if pool == nil {
@@ -51,6 +86,8 @@ func NewFromEnvironment() (*Client, error) {
 	return &Client{
 		base:       base,
 		token:      strings.TrimSpace(string(tokenBytes)),
+		tokenFile:  saTokenPath,
+		tokenTTL:   time.Minute,
 		http:       &http.Client{Timeout: 15 * time.Second, Transport: tr},
 		streamHTTP: &http.Client{Timeout: 0, Transport: tr},
 		tlsConfig:  tlsCfg,
@@ -73,8 +110,8 @@ func (c *Client) do(ctx context.Context, method, p string, body []byte, contentT
 	if err != nil {
 		return nil, err
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+	if tok := c.bearer(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
@@ -102,8 +139,8 @@ func (c *Client) GetPolicy(ctx context.Context, ns, name string) ([]byte, bool, 
 	if err != nil {
 		return nil, false, err
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+	if tok := c.bearer(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.http.Do(req)
@@ -198,8 +235,11 @@ func ExtractIdentity(b []byte) (string, string, error) {
 	if ns == "" {
 		ns = "default"
 	}
-	if path.Clean(ns) != ns || strings.Contains(ns, "/") {
+	if path.Clean(ns) != ns || strings.Contains(ns, "/") || ns == "." || ns == ".." {
 		return "", "", fmt.Errorf("invalid namespace")
+	}
+	if n := x.Metadata.Name; n == "." || n == ".." || strings.Contains(n, "/") {
+		return "", "", fmt.Errorf("invalid metadata.name")
 	}
 	return ns, x.Metadata.Name, nil
 }
