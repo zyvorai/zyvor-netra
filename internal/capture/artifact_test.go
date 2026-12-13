@@ -3,6 +3,7 @@
 package capture
 
 import (
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"strings"
@@ -167,5 +168,64 @@ func TestParseAutoRequestor(t *testing.T) {
 	src, kind, ok := ParseAutoRequestor("auto-capture:kerneldiag/qdisc")
 	if !ok || src != "kerneldiag" || kind != "qdisc" {
 		t.Fatalf("%s %s %v", src, kind, ok)
+	}
+}
+
+func TestArtifactFilesArePrivate(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "auto")
+	s, err := NewArtifactStore(dir, 2, 1<<20, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(dir); st.Mode().Perm()&0o077 != 0 {
+		t.Fatalf("artifact dir mode %v exposes captures to group/other", st.Mode().Perm())
+	}
+	now := time.Now().UTC()
+	s.StageContext("n", models.DropIncidentContext{})
+	id, err := s.Begin("n", "a", "b", "c", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.WriteFrame("n", EncodeFrame(Frame{ObservedAtUnixNano: now.UnixNano(), OrigLen: 2, Data: []byte{1, 2}}))
+	meta, _ := s.Finalize("n", now)
+	for _, p := range []string{meta.Path, meta.ContextPath} {
+		if p == "" {
+			t.Fatalf("missing path for %s", id)
+		}
+		if st, err := os.Stat(p); err != nil || st.Mode().Perm()&0o077 != 0 {
+			t.Fatalf("%s mode %v err %v: captured traffic must not be group/world readable", p, st.Mode().Perm(), err)
+		}
+	}
+}
+
+// A frame longer than the pcap snaplen, or longer than its own original
+// length, would write a record Wireshark rejects as corrupt.
+func TestWriteFrameKeepsPCAPRecordsValid(t *testing.T) {
+	s, err := NewArtifactStore(t.TempDir(), 2, 1<<30, 1<<30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if _, err := s.Begin("n", "a", "b", "c", now); err != nil {
+		t.Fatal(err)
+	}
+	s.WriteFrame("n", EncodeFrame(Frame{ObservedAtUnixNano: now.UnixNano(), OrigLen: 10, Data: make([]byte, MaxCapLen+500)}))
+	s.WriteFrame("n", EncodeFrame(Frame{ObservedAtUnixNano: now.UnixNano(), OrigLen: 2, Data: make([]byte, 40)}))
+	meta, _ := s.Finalize("n", now)
+	raw, err := os.ReadFile(meta.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := 24
+	for off+16 <= len(raw) {
+		capLen := int(binary.LittleEndian.Uint32(raw[off+8:]))
+		origLen := int(binary.LittleEndian.Uint32(raw[off+12:]))
+		if capLen > MaxCapLen || capLen > origLen {
+			t.Fatalf("record at %d: caplen %d origlen %d (snaplen %d)", off, capLen, origLen, MaxCapLen)
+		}
+		off += 16 + capLen
+	}
+	if off != len(raw) {
+		t.Fatalf("file not a whole number of records: %d vs %d", off, len(raw))
 	}
 }

@@ -3717,10 +3717,24 @@ func (a *Agent) runCaptureStream(ctx context.Context, be captureBackend) {
 	}
 	defer conn.Close()
 
+	// Once this loop stops reading, drain the backend so a producer blocked
+	// on a full channel can exit (its Close, run above, ends the producer).
+	defer func() {
+		go func() {
+			for range be.Frames() {
+			}
+		}()
+	}()
 	for {
-		frame, ok := <-be.Frames()
-		if !ok {
+		var frame capture.Frame
+		select {
+		case <-ctx.Done():
 			return
+		case f, ok := <-be.Frames():
+			if !ok {
+				return
+			}
+			frame = f
 		}
 		if err := conn.WriteMessage(websocket.BinaryMessage, capture.EncodeFrame(frame)); err != nil {
 			if ctx.Err() == nil {

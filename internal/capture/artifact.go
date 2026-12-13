@@ -77,7 +77,7 @@ func NewArtifactStore(dir string, maxArtifacts int, maxTotal, maxSession int64) 
 	if maxSession <= 0 {
 		maxSession = DefaultMaxSessionBytes
 	}
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("auto-capture dir: %w", err)
 	}
 	s := &ArtifactStore{
@@ -146,7 +146,7 @@ func (s *ArtifactStore) Begin(node, triggerSource, triggerKind, triggerSubject s
 		return "", fmt.Errorf("refusing artifact id %q", id)
 	}
 	path := filepath.Join(s.Dir, id+artifactFileSuffix)
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return "", err
 	}
@@ -215,6 +215,14 @@ func (s *ArtifactStore) WriteFrame(node string, raw []byte) {
 	f, err := DecodeFrame(raw)
 	if err != nil {
 		return
+	}
+	// Keep every record valid for readers: no longer than the file's
+	// snaplen, and no longer than the packet's original length.
+	if len(f.Data) > MaxCapLen {
+		f.Data = f.Data[:MaxCapLen]
+	}
+	if f.OrigLen < uint32(len(f.Data)) {
+		f.OrigLen = uint32(len(f.Data))
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -376,7 +384,7 @@ func writeContextFile(path string, ctx models.DropIncidentContext) error {
 		return err
 	}
 	b = append(b, '\n')
-	return os.WriteFile(path, b, 0o640)
+	return os.WriteFile(path, b, 0o600)
 }
 
 func removeContext(meta ArtifactMeta) {

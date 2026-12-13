@@ -86,6 +86,7 @@ func Open(ctx context.Context, ifaces []string, spec capture.SpecValue) (*Sessio
 	done := make(chan struct{})
 	go func() {
 		wg.Wait()
+		close(out) // every sender has exited; lets consumers see the session end
 		close(done)
 	}()
 
