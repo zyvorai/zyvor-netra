@@ -29,6 +29,7 @@
 <meta name="twitter:image:alt" content="Netra: See every packet&#x27;s story. The window shows the Netra web dashboard with lab data.">
 <link rel="stylesheet" href="assets/landing.css">
 <link rel="stylesheet" href="assets/zyvor-buyer.css">
+<link rel="stylesheet" href="assets/graphics.css">
 <style>:root{--accent-btn:#0071e3;--accent-ink:#0071e3;--accent-grad-a:#0a84ff;--accent-grad-b:#63e6be}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--accent-ink:#2997ff}}:root[data-theme="dark"]{--accent-ink:#2997ff}</style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Netra","applicationCategory":"DeveloperApplication","operatingSystem":"Linux (Kubernetes), macOS 15 or later (client app)","softwareVersion":"0.33.0","downloadUrl":"https://github.com/zyvorai/zyvor-netra/releases","url":"https://zyvorai.github.io/zyvor-netra/","description":"Netra: standalone eBPF network observability and emergency network control for Linux and Kubernetes. Kernel drop attribution, path and congestion diagnostics, live packet capture and leased deny rules that return to observe on their own, on any CNI. Source-available, with a native Mac client.","image":"https://zyvorai.github.io/zyvor-netra/social/og.png","publisher":{"@type":"Organization","name":"Zyvor AI Labs Private Limited","url":"https://zyvor.dev"}}</script>
 </head>
@@ -61,12 +62,86 @@
 
 <section class="outcomes" aria-labelledby="outcomes-h">
   <h2 id="outcomes-h">What Netra gives you.</h2>
-  <ul class="tiles"><li class="tile"><h3>See where packets are dropped</h3><p>Kernel drop attribution, and a Congestion Map that colors every layer of the Linux network stack by its worst finding.</p></li><li class="tile"><h3>Contain it, then let go</h3><p>Leased deny rules return to observe on their own when the lease expires or the controller restarts.</p></li><li class="tile"><h3>Preview before you enforce</h3><p>Preflight compares live policy and runs a Kubernetes dry-run before anything is applied.</p></li></ul>
+  <ul class="tiles"><li class="tile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h9M4 18h6"/><path d="M16 14l5 5m0-5l-5 5"/></svg><h3>See where packets are dropped</h3><p>Kernel drop attribution, and a Congestion Map that colors every layer of the Linux network stack by its worst finding.</p></li><li class="tile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3>Contain it, then let go</h3><p>Leased deny rules return to observe on their own when the lease expires or the controller restarts.</p></li><li class="tile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><h3>Preview before you enforce</h3><p>Preflight compares live policy and runs a Kubernetes dry-run before anything is applied.</p></li></ul>
 </section>
 
 <section class="band" aria-label="Overview">
   <h2>Observe first. Enforce briefly. Fail open.</h2>
   <p>Rules can be staged while observing, and nothing is dropped until you enforce. Enforcement is leased: it returns to observe when the lease expires, when the agent cannot refresh controller state, when the controller restarts or when HA leadership changes.</p>
+<figure class="diagram" aria-labelledby="lease-cap">
+  <svg viewBox="0 0 880 256" role="img" aria-label="Timeline: Netra observes, enforcement is leased for a limited time, then it returns to observe on its own.">
+    <text x="20" y="30" class="d-dim" font-size="15">Time</text>
+    <path class="d-line" d="M60 26h790"/><path class="d-arrow" d="M850 21l10 5-10 5z"/>
+    <rect class="d-obs" x="20" y="60" width="250" height="64" rx="14"/>
+    <text x="145" y="89" text-anchor="middle" font-size="19" class="t-strong">Observe</text>
+    <text x="145" y="111" text-anchor="middle" font-size="14" class="d-dim">stage rules, nothing dropped</text>
+    <rect class="d-enf" x="290" y="60" width="300" height="64" rx="14"/>
+    <text x="440" y="89" text-anchor="middle" font-size="19" class="t-hold">Enforce, on a lease</text>
+    <text x="440" y="111" text-anchor="middle" font-size="14" class="d-dim">a clock is always running</text>
+    <rect class="d-obs" x="610" y="60" width="250" height="64" rx="14"/>
+    <text x="735" y="89" text-anchor="middle" font-size="19" class="t-strong">Observe again</text>
+    <text x="735" y="111" text-anchor="middle" font-size="14" class="d-dim">on its own, no one has to remember</text>
+    <path class="d-flow" d="M270 92h14"/><path class="d-arrow-b" d="M284 86l10 6-10 6z"/>
+    <path class="d-back" d="M590 92h14"/><path class="d-arrow-g" d="M604 86l10 6-10 6z"/>
+    <path class="d-back d-dash" d="M440 126V150"/><path class="d-arrow-g" d="M434 148l6 10 6-10z"/>
+    <text x="440" y="178" text-anchor="middle" font-size="15" class="d-dim">Any one of these ends enforcement:</text>
+    <g font-size="15">
+      <rect class="d-box" x="20" y="194" width="185" height="44" rx="12"/><text x="112" y="221" text-anchor="middle">the lease expires</text>
+      <rect class="d-box" x="221" y="194" width="255" height="44" rx="12"/><text x="348" y="221" text-anchor="middle">the agent can&#8217;t reach the controller</text>
+      <rect class="d-box" x="492" y="194" width="190" height="44" rx="12"/><text x="587" y="221" text-anchor="middle">the controller restarts</text>
+      <rect class="d-box" x="698" y="194" width="162" height="44" rx="12"/><text x="779" y="221" text-anchor="middle">HA leadership moves</text>
+    </g>
+  </svg>
+  <figcaption id="lease-cap">Enforcement is a loan, not a switch. Whatever goes wrong, the node ends up observing again.</figcaption>
+</figure>
+</section>
+
+<section class="how" aria-labelledby="how-h">
+  <h2 id="how-h" class="sr">How it fits together</h2>
+  <figure class="diagram" aria-labelledby="how-cap">
+    <svg viewBox="0 0 880 330" role="img" aria-label="Diagram: an eBPF agent on each node reports to a controller, the controller sends leased rules back, and you use the web console, netractl, the Mac app or MCP.">
+      <rect class="d-box" x="20" y="40" width="230" height="200" rx="18"/>
+      <text x="135" y="72" text-anchor="middle" font-size="16" class="d-dim">On every node</text>
+      <rect class="d-obs" x="40" y="90" width="190" height="62" rx="12"/>
+      <text x="135" y="118" text-anchor="middle" font-size="17" class="t-strong">Netra agent</text>
+      <text x="135" y="138" text-anchor="middle" font-size="13" class="d-dim">owns its own eBPF programs</text>
+      <rect class="d-box" x="40" y="166" width="190" height="56" rx="12" style="fill:var(--bg)"/>
+      <text x="135" y="190" text-anchor="middle" font-size="15">Linux kernel</text>
+      <text x="135" y="208" text-anchor="middle" font-size="13" class="d-dim">any CNI, Cilium optional</text>
+      <path class="d-line" d="M135 152v14"/>
+
+      <rect class="d-box" x="330" y="40" width="230" height="200" rx="18"/>
+      <text x="445" y="72" text-anchor="middle" font-size="16" class="d-dim">Control plane</text>
+      <rect class="d-obs" x="350" y="90" width="190" height="62" rx="12"/>
+      <text x="445" y="118" text-anchor="middle" font-size="17" class="t-strong">Netra controller</text>
+      <text x="445" y="138" text-anchor="middle" font-size="13" class="d-dim">one API for everything</text>
+      <g font-size="14">
+        <text x="445" y="180" text-anchor="middle">flow history &#183; drops &#183; metrics</text>
+        <text x="445" y="202" text-anchor="middle">rules &#183; leases &#183; audit log</text>
+      </g>
+
+      <rect class="d-box" x="640" y="40" width="220" height="200" rx="18"/>
+      <text x="750" y="72" text-anchor="middle" font-size="16" class="d-dim">You</text>
+      <g font-size="15">
+        <rect class="d-obs" x="660" y="90" width="180" height="34" rx="10"/><text x="750" y="112" text-anchor="middle">Web console</text>
+        <rect class="d-obs" x="660" y="132" width="180" height="34" rx="10"/><text x="750" y="154" text-anchor="middle">netractl</text>
+        <rect class="d-obs" x="660" y="174" width="180" height="34" rx="10"/><text x="750" y="196" text-anchor="middle">Mac app &#183; MCP</text>
+      </g>
+
+      <path class="d-flow" d="M250 104h72"/><path class="d-arrow-b" d="M322 98l10 6-10 6z"/>
+      <text x="290" y="94" text-anchor="middle" font-size="13" class="d-dim">what it sees</text>
+      <path class="d-back" d="M330 138h-72"/><path class="d-arrow-g" d="M258 132l-10 6 10 6z"/>
+      <text x="290" y="162" text-anchor="middle" font-size="12" class="t-ok">leased rules</text>
+      <path class="d-line" d="M560 140h72"/><path class="d-arrow" d="M632 134l10 6-10 6z"/>
+      <text x="600" y="130" text-anchor="middle" font-size="12" class="d-dim">you ask</text>
+
+      <rect class="d-box d-dash" x="330" y="262" width="230" height="46" rx="12" style="fill:none"/>
+      <text x="445" y="283" text-anchor="middle" font-size="14">Cilium and Hubble, if you run them</text>
+      <text x="445" y="300" text-anchor="middle" font-size="12" class="d-dim">optional, never required</text>
+      <path class="d-line d-dash" d="M445 240v22"/>
+    </svg>
+    <figcaption id="how-cap">The agent watches and enforces on the node. The controller keeps the record and the clock. Nothing you run Netra on has to change.</figcaption>
+  </figure>
 </section>
 
 <div id="features">
@@ -81,12 +156,12 @@
 
 <section class="more" aria-labelledby="more-h">
   <h2 id="more-h">And the rest of the toolbox.</h2>
-  <div class="cards"><div class="card"><h3>Per-second metrics</h3><p>Host, network, cgroup, process-group, eBPF and workload RED series every second, with anomaly detection and metric alerts. A spike links to the flows and drops behind it.</p></div><div class="card"><h3>Node isolation</h3><p>A per-node allow-only egress filter in <b>shadow</b> (count what it would block) or <b>enforce</b>, as a standalone TCX program.</p></div><div class="card"><h3>MCP server for AI agents</h3><p>An MCP server for investigation. Mutating tools stay behind <code>NETRA_MCP_ALLOW_MUTATIONS</code>; the built-in AI briefs are read-only.</p></div><div class="card"><h3>Export</h3><p>SIEM (CEF, syslog, JSONL, OTLP), Prometheus, Grafana, Loki, Graphite, and Slack and Teams ChatOps.</p></div></div>
+  <div class="cards"><div class="card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 5-8 4 5"/></svg><h3>Per-second metrics</h3><p>Host, network, cgroup, process-group, eBPF and workload RED series every second, with anomaly detection and metric alerts. A spike links to the flows and drops behind it.</p></div><div class="card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 9l6 6m0-6l-6 6"/></svg><h3>Node isolation</h3><p>A per-node allow-only egress filter in <b>shadow</b> (count what it would block) or <b>enforce</b>, as a standalone TCX program.</p></div><div class="card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 11l7.4-3.8M8.3 13l7.4 3.8"/></svg><h3>MCP server for AI agents</h3><p>An MCP server for investigation. Mutating tools stay behind <code>NETRA_MCP_ALLOW_MUTATIONS</code>; the built-in AI briefs are read-only.</p></div><div class="card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg><h3>Export</h3><p>SIEM (CEF, syslog, JSONL, OTLP), Prometheus, Grafana, Loki, Graphite, and Slack and Teams ChatOps.</p></div></div>
 </section>
 
 <section class="privacy" aria-labelledby="privacy-h">
   <h2 id="privacy-h">Safe to leave running.</h2>
-  <div class="cards"><div class="card"><h3>Observe-first</h3><p>Rules can be staged while observing. Nothing is dropped until you enforce.</p></div><div class="card"><h3>Leased enforcement</h3><p>Returns to observe when the lease expires, the agent cannot refresh controller state, the controller restarts or HA leadership changes.</p></div><div class="card"><h3>No payloads</h3><p>No application payloads, no argv or cmdline, no Secret contents. Opt-in sampled sensors keep counts only.</p></div></div>
+  <div class="cards"><div class="card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><h3>Observe-first</h3><p>Rules can be staged while observing. Nothing is dropped until you enforce.</p></div><div class="card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3>Leased enforcement</h3><p>Returns to observe when the lease expires, the agent cannot refresh controller state, the controller restarts or HA leadership changes.</p></div><div class="card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 5l16 14"/></svg><h3>No payloads</h3><p>No application payloads, no argv or cmdline, no Secret contents. Opt-in sampled sensors keep counts only.</p></div></div>
 </section>
 
 <section class="specs" id="specs" aria-labelledby="specs-h">
