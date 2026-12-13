@@ -1807,15 +1807,29 @@ func (s *Server) ebpfAllowPortMutate(w http.ResponseWriter, r *http.Request, del
 	}
 	writeJSON(w, 200, cfg)
 }
-func (s *Server) ebpfUIDAdd(w http.ResponseWriter, r *http.Request) {
+
+// decodeUID reads {"uid": N} and insists on the field. Left out, it would decode
+// as 0 and install a rule for root, which every node daemon runs as.
+func decodeUID(w http.ResponseWriter, r *http.Request, limit int64) (uint32, bool) {
 	var x struct {
-		UID uint32 `json:"uid"`
+		UID *uint32 `json:"uid"`
 	}
-	if err := decodeJSON(r, &x, 1<<16); err != nil {
+	if err := decodeJSON(r, &x, limit); err != nil {
 		errorJSON(w, 400, err.Error())
+		return 0, false
+	}
+	if x.UID == nil {
+		errorJSON(w, 400, "uid is required")
+		return 0, false
+	}
+	return *x.UID, true
+}
+func (s *Server) ebpfUIDAdd(w http.ResponseWriter, r *http.Request) {
+	uid, ok := decodeUID(w, r, 1<<16)
+	if !ok {
 		return
 	}
-	cfg, err := s.store.AddUID(x.UID, actor(r))
+	cfg, err := s.store.AddUID(uid, actor(r))
 	if err != nil {
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist UID rule: "+err.Error())
@@ -1838,14 +1852,11 @@ func (s *Server) ebpfUIDDelete(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, cfg)
 }
 func (s *Server) ebpfAllowUIDAdd(w http.ResponseWriter, r *http.Request) {
-	var x struct {
-		UID uint32 `json:"uid"`
-	}
-	if err := decodeJSON(r, &x, 1<<16); err != nil {
-		errorJSON(w, 400, err.Error())
+	uid, ok := decodeUID(w, r, 1<<16)
+	if !ok {
 		return
 	}
-	cfg, err := s.store.AddAllowedUID(x.UID, actor(r))
+	cfg, err := s.store.AddAllowedUID(uid, actor(r))
 	if err != nil {
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist allow-uid: "+err.Error())
@@ -2615,14 +2626,11 @@ func (s *Server) ebpfRulePatch(w http.ResponseWriter, r *http.Request) {
 		}
 		edit.Port = x
 	case "uid":
-		var x struct {
-			UID uint32 `json:"uid"`
-		}
-		if err := decodeJSON(r, &x, 1<<12); err != nil {
-			errorJSON(w, 400, err.Error())
+		uid, ok := decodeUID(w, r, 1<<12)
+		if !ok {
 			return
 		}
-		edit.UID = x.UID
+		edit.UID = uid
 	case "dns", "sni":
 		var x struct {
 			Name string `json:"name"`
