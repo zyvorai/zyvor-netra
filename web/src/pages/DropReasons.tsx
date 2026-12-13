@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
+import { count } from '../components/kit/format';
 import { navigate } from '../hooks/useInvestigation';
 import ErrorNote from '../components/ui/ErrorNote';
 
@@ -87,8 +88,8 @@ export default function DropReasons() {
               <b>{r.reason || r.action || `bucket ${i + 1}`}</b>
               {r.action && r.reason && <span className="severity-badge info">{r.action}</span>}
               <small>
-                n={r.count ?? r.packets ?? 0}
-                {r.blocked != null ? ` · blocked ${r.blocked}` : ''}
+                n={count(r.count ?? r.packets)}
+                {r.blocked != null ? ` · blocked ${count(r.blocked)}` : ''}
               </small>
             </div>
           ))}
