@@ -49,6 +49,7 @@ func (s *Server) enforceGate(breakGlass string) leaserails.Decision {
 		if !p.IsValid() {
 			return
 		}
+		p = denysim.CanonPrefix(p)
 		req.Resulting = append(req.Resulting, leaserails.Held{Prefix: p})
 		op := leaserails.Op{Rule: ruleText(p.String(), dir), Prefix: p, CatchAll: p.Bits() == 0}
 		kind, value := denysim.KindCIDR, p.String()

@@ -80,7 +80,7 @@ func parseProtectedToken(tok string) (Protected, error) {
 		}
 		return Protected{Name: tok, Kind: KindProcess, Value: strings.ToLower(rest)}, nil
 	}
-	if strings.HasPrefix(tok, ":") {
+	if strings.HasPrefix(tok, ":") && !strings.HasPrefix(tok, "::") {
 		n, err := strconv.ParseUint(tok[1:], 10, 16)
 		if err != nil || n == 0 {
 			return Protected{}, fmt.Errorf("port must be 1-65535")
@@ -169,7 +169,7 @@ func CheckLockout(p Proposal, protected []Protected) (Lockout, error) {
 
 	// A catch-all prefix reaches everything, protected list or not.
 	if p.Kind == KindCIDR {
-		if pfx, err := netip.ParsePrefix(p.Value); err == nil && pfx.Bits() == 0 {
+		if pfx, err := netip.ParsePrefix(p.Value); err == nil && canonPrefix(pfx).Bits() == 0 {
 			add("all destinations", "the proposal covers every address, including the kube-apiserver, DNS and the controller", true)
 		}
 	}
@@ -244,9 +244,22 @@ func nameMatch(a, b string) bool {
 	return false
 }
 
+// canonPrefix turns an IPv4-mapped IPv6 prefix of /96 or longer into the IPv4
+// prefix it names, the same conversion the agent applies when it loads a CIDR
+// rule, so the lockout check sees what the datapath enforces.
+func canonPrefix(p netip.Prefix) netip.Prefix {
+	if p.Addr().Is4In6() && p.Bits() >= 96 {
+		return netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96).Masked()
+	}
+	return p.Masked()
+}
+
+// CanonPrefix is canonPrefix for callers outside the package.
+func CanonPrefix(p netip.Prefix) netip.Prefix { return canonPrefix(p) }
+
 func toPrefix(s string) (netip.Prefix, bool) {
 	if p, err := netip.ParsePrefix(s); err == nil {
-		return p.Masked(), true
+		return canonPrefix(p), true
 	}
 	if a, err := netip.ParseAddr(s); err == nil {
 		a = a.Unmap()
