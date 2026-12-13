@@ -92,3 +92,16 @@ func TestBearerTokenReReadAfterRotation(t *testing.T) {
 		t.Fatalf("token not re-read after rotation: %q", seen)
 	}
 }
+
+func TestExtractIdentityRejectsDotSegments(t *testing.T) {
+	for _, m := range []string{
+		`{"kind":"CiliumNetworkPolicy","metadata":{"name":"x","namespace":".."}}`,
+		`{"kind":"CiliumNetworkPolicy","metadata":{"name":"x","namespace":"."}}`,
+		`{"kind":"CiliumNetworkPolicy","metadata":{"name":"..","namespace":"ns"}}`,
+		`{"kind":"CiliumNetworkPolicy","metadata":{"name":".","namespace":"ns"}}`,
+	} {
+		if ns, n, err := ExtractIdentity([]byte(m)); err == nil {
+			t.Errorf("accepted %s -> %q/%q", m, ns, n)
+		}
+	}
+}

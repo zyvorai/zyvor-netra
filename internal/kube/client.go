@@ -235,8 +235,11 @@ func ExtractIdentity(b []byte) (string, string, error) {
 	if ns == "" {
 		ns = "default"
 	}
-	if path.Clean(ns) != ns || strings.Contains(ns, "/") {
+	if path.Clean(ns) != ns || strings.Contains(ns, "/") || ns == "." || ns == ".." {
 		return "", "", fmt.Errorf("invalid namespace")
+	}
+	if n := x.Metadata.Name; n == "." || n == ".." || strings.Contains(n, "/") {
+		return "", "", fmt.Errorf("invalid metadata.name")
 	}
 	return ns, x.Metadata.Name, nil
 }
