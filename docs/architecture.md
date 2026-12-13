@@ -45,7 +45,7 @@ When Cilium is enabled, the dashboard also exposes **Pods** and **VMs** (KubeVir
 
 ## HTTPS default
 
-`netrad` listens on `:30870` by default. **Helm and plain manifests enable in-pod HTTPS by default** and generate a self-signed P-256 certificate in an init container. The agent opts into certificate verification bypass for that generated internal certificate (`tls.agentInsecureSkipVerify=true` / `NETRA_TLS_INSECURE=true`); use a trusted certificate/CA path in hardened environments instead. Set `tls.enabled=false` (Helm) or remove `NETRA_TLS_CERT`/`NETRA_TLS_KEY` (plain) only when TLS is terminated by a trusted proxy/ingress.
+`netrad` listens on `:30870` by default. **Helm and plain manifests enable in-pod HTTPS by default** and, with Helm, keep one self-signed certificate in the `netra-tls` Secret, so it survives restarts and upgrades (`tls.persistCert=false` mints a fresh P-256 certificate in an init container on every pod start, as plain manifests do; `tls.existingSecret` serves your own). The agent opts into certificate verification bypass for that generated internal certificate (`tls.agentInsecureSkipVerify=true` / `NETRA_TLS_INSECURE=true`); use a trusted certificate/CA path in hardened environments instead. Set `tls.enabled=false` (Helm) or remove `NETRA_TLS_CERT`/`NETRA_TLS_KEY` (plain) only when TLS is terminated by a trusted proxy/ingress.
 
 **CLI:** `netractl` skips verify on loopback when `NETRA_TLS_INSECURE` is unset, and loads `~/.netra/env` + `~/.netra/api-key` automatically (`deploy-remote.sh` writes those). For NodePort over a public IP, set `NETRA_TLS_INSECURE=true` or use `~/.netra/env`. See [`docs/netractl.md`](netractl.md).
 

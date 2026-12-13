@@ -7,7 +7,7 @@ built-in password.** `admin` / `Admin@321` will not work.
 
 ## How to sign in (copy this)
 
-1. Open `https://<controller-host>:30870/` (port/TLS: [HTTPS default](architecture.md#https-default)). Accept the browser's self-signed cert warning if needed.
+1. Open `https://<controller-host>:30870/` (port/TLS: [HTTPS default](architecture.md#https-default)). Accept the browser's self-signed cert warning if needed; with the Helm chart the certificate is kept in the `netra-tls` Secret, so you accept it once and it stays accepted across restarts and upgrades.
 2. Enter:
 
 | Field | Value |

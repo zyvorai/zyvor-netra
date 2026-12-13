@@ -37,3 +37,12 @@ netra-auth
 netra-agent-mtls
 {{- end -}}
 {{- end -}}
+
+{{/* The Secret that holds the controller's serving certificate: the one the operator names, else the chart's own stable one, else empty (a cert minted per pod start). */}}
+{{- define "netra.tlsSecret" -}}
+{{- if .Values.tls.existingSecret -}}
+{{- .Values.tls.existingSecret -}}
+{{- else if .Values.tls.persistCert -}}
+netra-tls
+{{- end -}}
+{{- end -}}
