@@ -5,6 +5,7 @@ package dnsdetect
 import (
 	"encoding/json"
 	"errors"
+	"github.com/zyvorai/netra/internal/fsutil"
 	"os"
 	"time"
 )
@@ -67,11 +68,7 @@ func (d *Detector) SavePersist(path string) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsutil.WriteFileAtomic(path, b, 0o600)
 }
 
 // LoadPersist reads a sidecar. Missing file is fine.

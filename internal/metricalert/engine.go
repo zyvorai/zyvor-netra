@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/zyvorai/netra/internal/fsutil"
 	"log/slog"
 	"math"
 	"os"
@@ -726,11 +727,7 @@ func (e *Engine) saveSilences() {
 		ss = append(ss, s)
 	}
 	data, _ := json.Marshal(ss)
-	tmp := e.opts.SilenceFile + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err == nil {
-		err = os.Rename(tmp, e.opts.SilenceFile)
-		if err != nil {
-			e.opts.Log.Warn("save metric alert silences", "error", err)
-		}
+	if err := fsutil.WriteFileAtomic(e.opts.SilenceFile, data, 0o600); err != nil {
+		e.opts.Log.Warn("save metric alert silences", "error", err)
 	}
 }
