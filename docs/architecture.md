@@ -49,6 +49,12 @@ When Cilium is enabled, the dashboard also exposes **Pods** and **VMs** (KubeVir
 
 **CLI:** `netractl` skips verify on loopback when `NETRA_TLS_INSECURE` is unset, and loads `~/.netra/env` + `~/.netra/api-key` automatically (`deploy-remote.sh` writes those). For NodePort over a public IP, set `NETRA_TLS_INSECURE=true` or use `~/.netra/env`. See [`docs/netractl.md`](netractl.md).
 
+## API responses
+
+- **Compression.** A `GET` response of type `application/json` of 1 KiB or more is gzip-compressed when the client sends `Accept-Encoding: gzip`. Browsers and Go clients do this by default; with `curl`, add `--compressed`. The full agent list, megabytes on a busy cluster, shrinks about tenfold. Nothing else is compressed: event streams, CSV, capture files, websocket upgrades and every `POST` reply go out as written, so a one-time plan token never sits next to text the caller chose in a compressed body. A client that does not ask for gzip gets the same plain body as before.
+- **Caching and framing.** Every `/api/` response carries `Cache-Control: no-store`; all responses carry `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and a same-origin Content-Security-Policy.
+- **Redirects.** `netractl`, `netra-mcp` and the app collectors follow a redirect only within the same scheme, host and port, so an API key or scrape credential is never forwarded to another origin.
+
 ## Architecture
 
 ![Netra architecture: Browser, netractl and netra-mcp talk to the netrad controller; netrad sends desired config to the netra-agent on every Linux node and gets node reports back; the agent's cgroup skb and socket hooks, and optional TCX and XDP programs, write to Netra maps and a ring buffer under /sys/fs/bpf/netra; the Kubernetes Cilium NetworkPolicy API and Hubble Relay are optional integrations beside netrad.](ux/architecture.svg)
