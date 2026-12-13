@@ -109,7 +109,7 @@ export default function Nav({
                   {g.label}
                 </button>
                 <div
-                  className={`mega-panel${openGroup === g.label ? ' open' : ''}`}
+                  className={`mega-panel${g.children.length > 12 ? ' wide' : ''}${openGroup === g.label ? ' open' : ''}`}
                   role="region"
                   aria-label={g.label}
                   onMouseEnter={() => scheduleOpen(g.label)}

@@ -522,6 +522,11 @@ button:disabled,
   transition: opacity 0.22s var(--ease-apple), transform 0.22s var(--ease-apple), visibility 0.22s;
   box-shadow: var(--shadow-3);
 }
+.mega-panel.wide {
+  /* A group with more than 12 pages gets a third column instead of a scrollbar. */
+  min-width: 760px;
+  max-width: 1040px;
+}
 .mega-panel.open {
   opacity: 1;
   visibility: visible;
