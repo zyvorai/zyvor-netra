@@ -1327,11 +1327,16 @@ func (a *Agent) fetchConfig(ctx context.Context) (models.EBPFFastPathConfig, err
 	return cfg, err
 }
 func (a *Agent) forceObserve() error {
-	a.enforceUntil = time.Time{}
 	if a.collection == nil || a.collection.Maps["config_map"] == nil {
 		return fmt.Errorf("config_map unavailable")
 	}
-	return a.collection.Maps["config_map"].Put(uint32(0), uint32(0))
+	if err := a.collection.Maps["config_map"].Put(uint32(0), uint32(0)); err != nil {
+		return err
+	}
+	// Forget the lease only once observe is really written: the Run loop retries
+	// the local expiry every tick while enforceUntil is set.
+	a.enforceUntil = time.Time{}
+	return nil
 }
 
 func (a *Agent) applyConfig(cfg models.EBPFFastPathConfig) error {
