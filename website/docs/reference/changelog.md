@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **The Flows page stops saying "Loading…" when Hubble is off.** The previous fix removed the red "Could not load · retrying" chip, but with no summary and no error the chip fell back to a permanent "Loading…". With Hubble off the page now says so in its headline and hides the live chip, since there is nothing to poll.
+
 - **The Flows page no longer reports a failure when Hubble is simply off.** With Hubble disabled, `GET /api/v1/flows/summary` answers 502 with "Hubble integration is disabled", and the console showed that as "Hubble Relay is not reachable" plus a red "Could not load · retrying" chip, as if something had broken. It now says Hubble flows are off on this install and that flow history, observe and the agent-report pages work without it, and the status chip stays quiet. A Relay that is enabled but unreachable still shows the error.
 
 - **The sign-in help says which key command fits which install.** The "Don't have the key?" box listed `cat ~/.netra/api-key` next to the Secret command without saying that only `scripts/deploy-remote.sh` writes that file, so on a Helm install it failed with "No such file or directory". It now says that file is for deploy-remote installs only, adds the `sudo k3s kubectl` form for K3s hosts (where `kubectl` needs root), and tells you to keep each command on one line, since a wrapped paste loses the `-o` flag's argument. See [`dashboard-login.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/dashboard-login.md).

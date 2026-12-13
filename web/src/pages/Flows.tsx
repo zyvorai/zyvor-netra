@@ -122,10 +122,11 @@ export default function Flows() {
   return (
     <div className="grid">
       <PagePulse
-        headline={summary ? (dropped ? `${dropped} of ${summary.total ?? 0} sampled flows dropped.` : `${summary.total ?? 0} flows sampled, none dropped.`) : undefined}
+        headline={hubbleOff ? 'Hubble flows are off on this install.' : summary ? (dropped ? `${dropped} of ${summary.total ?? 0} sampled flows dropped.` : `${summary.total ?? 0} flows sampled, none dropped.`) : undefined}
         tone={summary && dropped ? 'warn' : undefined}
         tick={summary}
         error={summaryError && !hubbleOff ? summaryError : undefined}
+        live={!hubbleOff}
         figures={[
           { label: 'flows sampled', value: summary ? (summary.total ?? 0) : undefined },
           { label: 'forwarded', value: summary ? (verdicts.FORWARDED ?? 0) : undefined },
