@@ -13,6 +13,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -38,13 +39,23 @@ func httpPost(ctx context.Context, c *http.Client, url string, body []byte, hdr 
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("%s: HTTP %d: %s", url, resp.StatusCode, strings.TrimSpace(string(b)))
+		return fmt.Errorf("%s: HTTP %d: %s", redactURL(url), resp.StatusCode, strings.TrimSpace(string(b)))
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
 	return nil
 }
 
 // ParseHeaders reads "K=V,K2=V2" (the OTEL_EXPORTER_OTLP_HEADERS style).
+// redactURL masks any userinfo password so a destination URL that carries
+// basic-auth credentials can appear in logs and the status endpoint.
+func redactURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "<unparseable url>"
+	}
+	return u.Redacted()
+}
+
 func ParseHeaders(s string) map[string]string {
 	out := map[string]string{}
 	for _, kv := range strings.Split(s, ",") {
