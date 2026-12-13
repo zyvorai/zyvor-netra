@@ -4,6 +4,8 @@
 
 - **A workload that first appears mid-window no longer shows a huge traffic rate.** The rate window works out growth from each source's counter at the start and end of the window. A source with no starting sample was treated as starting from zero, so its whole lifetime total counted as growth inside the window, giving a spike for a pod that may have been quiet. Sources without both samples are now left out until they have one.
 
+- **`netractl policy apply` and `policy rollback` stop on a flag they do not know.** A mistyped safety flag was ignored, so `policy rollback prod web 3 --dryrun` performed the real rollback, and `--confirm-risk` with no value was dropped. Both commands now refuse an unknown flag, a value flag with no value, and extra arguments, before any request is sent.
+
 - **Connection investigation now rejects a time window it cannot read.** A mistyped `since` or `until` (for example `since=yesterday`) was ignored, so the answer covered the default last 15 minutes while looking like it covered what you asked for. `until` was also ignored in the query string. A malformed value, or a `since` that is not before `until`, is now a 400 with the reason.
 
 - **A mutation that fails to save no longer eats the oldest audit event.** The audit log keeps the newest 1000 events, so once it was full every append also dropped the oldest. When a change could not be persisted, the rollback cut the log back to its old length, which kept the failed change's event and permanently lost the oldest real one. The rollback now restores the log as it was.

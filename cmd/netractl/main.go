@@ -384,6 +384,9 @@ func policy() error {
 		}
 		return request("POST", "/api/v1/policies/simulate", b)
 	case "apply":
+		if err := checkFlags(os.Args[3:], 1, []string{"--dry-run"}, []string{"--confirm-risk", "--file"}); err != nil {
+			return err
+		}
 		file, err := policyFile(os.Args[3:])
 		if err != nil {
 			return err
@@ -466,6 +469,9 @@ func policy() error {
 		if len(os.Args) < 6 {
 			return fmt.Errorf("namespace, name and revision required")
 		}
+		if err := checkFlags(os.Args[6:], 0, []string{"--dry-run"}, []string{"--confirm-risk"}); err != nil {
+			return err
+		}
 		q := url.Values{}
 		if hasArg(os.Args[6:], "--dry-run") {
 			q.Set("dryRun", "true")
@@ -545,6 +551,32 @@ func policyFile(args []string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("file required")
+}
+
+// checkFlags rejects what a command would otherwise ignore: an unknown flag, a
+// value flag with no value, or more than maxPositional bare words. A mistyped
+// safety flag such as --dryrun must stop the command, not run it for real.
+func checkFlags(args []string, maxPositional int, bools, values []string) error {
+	positional := 0
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case hasArg(bools, a):
+		case hasArg(values, a):
+			if i+1 >= len(args) {
+				return fmt.Errorf("%s requires a value", a)
+			}
+			i++
+		case strings.HasPrefix(a, "-"):
+			return fmt.Errorf("unknown flag %s", a)
+		default:
+			positional++
+			if positional > maxPositional {
+				return fmt.Errorf("unexpected argument %q", a)
+			}
+		}
+	}
+	return nil
 }
 func hasArg(args []string, want string) bool {
 	for _, arg := range args {
