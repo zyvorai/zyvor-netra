@@ -30,6 +30,7 @@ type Detail = {
   lockdownPolicy: string;
   lockedDown: boolean;
   policies: { name: string; namespace: string; lockdown: boolean }[];
+  policyNote?: string;
 };
 
 const PAGE_SIZES = [50, 100, 200] as const;
@@ -298,6 +299,7 @@ export default function Workloads({ kind }: { kind: Kind }) {
               {detail.node}
               {detail.podIP ? ` · ${detail.podIP}` : ''}
             </p>
+            {detail.policyNote && <p className="kit-caption">{detail.policyNote}</p>}
             <div className="toolbar">
               <button className="danger" onClick={lockdown} disabled={detail.lockedDown}>
                 Lock down
