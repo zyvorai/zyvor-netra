@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"strconv"
@@ -216,6 +217,9 @@ func parseHAProxyCSV(s string) ([]map[string]string, error) {
 
 // lineConn sends cmd over TCP and returns the response lines up to and
 // including the terminator check.
+// maxLineConnBytes bounds one TCP status reply (Redis INFO, memcached stats).
+const maxLineConnBytes = 8 << 20
+
 func lineConn(ctx context.Context, addr string, send []string, done func(line string) bool) ([]string, error) {
 	d := net.Dialer{}
 	conn, err := d.DialContext(ctx, "tcp", addr)
@@ -228,7 +232,9 @@ func lineConn(ctx context.Context, addr string, send []string, done func(line st
 	} else {
 		_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
 	}
-	r := bufio.NewReaderSize(conn, 64*1024)
+	// Cap the whole reply so a hostile peer cannot make the agent buffer an
+	// endless line before the deadline.
+	r := bufio.NewReaderSize(io.LimitReader(conn, maxLineConnBytes), 64*1024)
 	var lines []string
 	for i, cmd := range send {
 		if _, err := conn.Write([]byte(cmd)); err != nil {
