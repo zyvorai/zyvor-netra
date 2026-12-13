@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **MCP tools refuse a missing or malformed path argument.** A path parameter that was left out, empty, or not a string or whole number (for example a list) became an empty URL segment, so a call such as `netra_capture_context` without an `id` requested `/capture/artifacts//context` instead of failing. The tool now returns an error naming the argument and sends nothing. A whole number such as `7` is accepted and sent as `7`.
+
 - **A workload that first appears mid-window no longer shows a huge traffic rate.** The rate window works out growth from each source's counter at the start and end of the window. A source with no starting sample was treated as starting from zero, so its whole lifetime total counted as growth inside the window, giving a spike for a pod that may have been quiet. Sources without both samples are now left out until they have one.
 
 - **`netractl policy apply` and `policy rollback` stop on a flag they do not know.** A mistyped safety flag was ignored, so `policy rollback prod web 3 --dryrun` performed the real rollback, and `--confirm-risk` with no value was dropped. Both commands now refuse an unknown flag, a value flag with no value, and extra arguments, before any request is sent.

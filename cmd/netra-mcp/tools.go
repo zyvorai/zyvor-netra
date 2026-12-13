@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/zyvorai/netra/internal/mcpserver"
@@ -31,6 +32,21 @@ type endpointTool struct {
 	headers     map[string]string // fixed headers always sent, e.g. a static risk/replace confirmation
 }
 
+// pathParamString turns a tool argument into one URL path segment. A missing,
+// empty or structured value is refused: it would otherwise leave an empty
+// segment and the request would reach a different route than the one named.
+func pathParamString(v any) (string, bool) {
+	switch x := v.(type) {
+	case string:
+		return x, x != ""
+	case float64:
+		if x == float64(int64(x)) {
+			return strconv.FormatInt(int64(x), 10), true
+		}
+	}
+	return "", false
+}
+
 func registerEndpointTool(srv *mcpserver.Server, c *client, t endpointTool) error {
 	return srv.Register(mcpserver.Tool{
 		Name:        t.name,
@@ -46,7 +62,10 @@ func registerEndpointTool(srv *mcpserver.Server, c *client, t endpointTool) erro
 
 			path := t.path
 			for _, name := range t.pathParams {
-				v, _ := args[name].(string)
+				v, ok := pathParamString(args[name])
+				if !ok {
+					return fmt.Sprintf("invalid arguments: %s must be a non-empty string or a whole number", name), true, nil
+				}
 				path = strings.ReplaceAll(path, "{"+name+"}", url.PathEscape(v))
 				delete(args, name)
 			}
