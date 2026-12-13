@@ -1300,6 +1300,14 @@ func cgroupsByPID(stats []models.TCPHealthStat) map[uint32]uint64 {
 	}
 	return out
 }
+
+// Caps on what the agent buffers from the controller. The config is the only
+// large legitimate response; error bodies are only ever quoted in a log line.
+const (
+	maxControllerConfigBody = 32 << 20
+	maxControllerErrBody    = 4 << 10
+)
+
 func (a *Agent) fetchConfig(ctx context.Context) (models.EBPFFastPathConfig, error) {
 	var cfg models.EBPFFastPathConfig
 	req, _ := http.NewRequestWithContext(ctx, "GET", a.server+"/api/v1/ebpf/config?node="+url.QueryEscape(a.node), nil)
@@ -1312,10 +1320,10 @@ func (a *Agent) fetchConfig(ctx context.Context) (models.EBPFFastPathConfig, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		b, _ := io.ReadAll(resp.Body)
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, maxControllerErrBody))
 		return cfg, fmt.Errorf("config: %s %s", resp.Status, b)
 	}
-	err = json.NewDecoder(resp.Body).Decode(&cfg)
+	err = json.NewDecoder(io.LimitReader(resp.Body, maxControllerConfigBody)).Decode(&cfg)
 	return cfg, err
 }
 func (a *Agent) forceObserve() error {
@@ -3710,7 +3718,7 @@ func (a *Agent) report(ctx context.Context, r models.AgentReport) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		x, _ := io.ReadAll(resp.Body)
+		x, _ := io.ReadAll(io.LimitReader(resp.Body, maxControllerErrBody))
 		return fmt.Errorf("report: %s %s", resp.Status, x)
 	}
 	return nil
