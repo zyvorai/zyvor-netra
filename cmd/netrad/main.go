@@ -918,7 +918,9 @@ func electionLoop(
 		if !gate.IsLeader() {
 			return
 		}
-		gate.Demote()
+		if !gate.Demote() {
+			log.Warn("demote: some requests did not end in time; closing state anyway", "identity", identity)
+		}
 		if intelRefreshCancel != nil {
 			intelRefreshCancel()
 			intelRefreshWG.Wait()

@@ -3,25 +3,48 @@
 package ha
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"sync"
+	"time"
 )
+
+// DefaultDrainTimeout is how long Demote lets in-flight requests finish after
+// cancelling them, and again after closing hijacked connections.
+const DefaultDrainTimeout = 5 * time.Second
 
 // Gate keeps follower replicas alive without allowing them to serve mutable API
 // traffic. Kubernetes readiness targets /readyz, so only the elected leader is
 // selected by the Service.
 type Gate struct {
 	mu       sync.Mutex
-	wg       sync.WaitGroup
 	leader   bool
 	identity string
 	handler  http.Handler
 	version  string
+	drain    time.Duration
+	flights  map[*flight]struct{}
+}
+
+// flight is one request the leader is serving.
+type flight struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+	conn   net.Conn // set when the handler hijacked the connection (websocket)
 }
 
 func NewGate(identity, version string) *Gate {
-	return &Gate{identity: identity, version: version}
+	return &Gate{identity: identity, version: version, drain: DefaultDrainTimeout, flights: map[*flight]struct{}{}}
+}
+
+// SetDrainTimeout sets how long Demote waits for requests to end.
+func (g *Gate) SetDrainTimeout(d time.Duration) {
+	g.mu.Lock()
+	g.drain = d
+	g.mu.Unlock()
 }
 
 func (g *Gate) Promote(h http.Handler) {
@@ -31,14 +54,49 @@ func (g *Gate) Promote(h http.Handler) {
 	g.leader = true
 }
 
-// Demote prevents new requests before waiting for in-flight leader requests to
-// finish. Callers can then safely close the persistent store and release locks.
-func (g *Gate) Demote() {
+// Demote stops new requests, then ends the in-flight ones so the caller can
+// close the persistent store and release locks. A shell, a log follow or an
+// agent's capture stream can run for hours, so waiting for them would hold the
+// lock and stall failover: requests get their context cancelled first, and any
+// that still run (a hijacked websocket blocked on its own connection) have the
+// connection closed. It reports whether every request ended; a handler that
+// ignores both is abandoned after the timeout rather than waited on forever.
+func (g *Gate) Demote() (drained bool) {
 	g.mu.Lock()
 	g.leader = false
 	g.handler = nil
+	d := g.drain
+	live := make([]*flight, 0, len(g.flights))
+	for f := range g.flights {
+		live = append(live, f)
+		f.cancel()
+	}
 	g.mu.Unlock()
-	g.wg.Wait()
+
+	if waitAll(live, d) {
+		return true
+	}
+	g.mu.Lock()
+	for _, f := range live {
+		if f.conn != nil {
+			_ = f.conn.Close()
+		}
+	}
+	g.mu.Unlock()
+	return waitAll(live, d)
+}
+
+func waitAll(fs []*flight, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	for _, f := range fs {
+		select {
+		case <-f.done:
+		case <-t.C:
+			return false
+		}
+	}
+	return true
 }
 
 func (g *Gate) IsLeader() bool {
@@ -75,10 +133,48 @@ func (g *Gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h := g.handler
-	g.wg.Add(1)
+	ctx, cancel := context.WithCancel(r.Context())
+	f := &flight{cancel: cancel, done: make(chan struct{})}
+	g.flights[f] = struct{}{}
 	g.mu.Unlock()
-	defer g.wg.Done()
-	h.ServeHTTP(w, r)
+	defer func() {
+		cancel()
+		g.mu.Lock()
+		delete(g.flights, f)
+		g.mu.Unlock()
+		close(f.done)
+	}()
+	h.ServeHTTP(&flightWriter{ResponseWriter: w, g: g, f: f}, r.WithContext(ctx))
+}
+
+// flightWriter lets the handler keep streaming (Flush) and upgrading to a
+// websocket (Hijack) while the gate learns which connection to close.
+type flightWriter struct {
+	http.ResponseWriter
+	g *Gate
+	f *flight
+}
+
+func (w *flightWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *flightWriter) Flush() {
+	if fl, ok := w.ResponseWriter.(http.Flusher); ok {
+		fl.Flush()
+	}
+}
+
+func (w *flightWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hj, ok := w.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, http.ErrNotSupported
+	}
+	c, rw, err := hj.Hijack()
+	if err == nil {
+		w.g.mu.Lock()
+		w.f.conn = c
+		w.g.mu.Unlock()
+	}
+	return c, rw, err
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
