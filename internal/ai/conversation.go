@@ -27,6 +27,10 @@ const (
 	// turn, so a very long question can't grow the prompt sent to the
 	// provider unboundedly across turns.
 	turnClipRunes = 240
+	// maxConversationIDLen bounds the caller-chosen conversation id. The id
+	// is the map key and the request body allows 64 KiB, so without a cap
+	// maxConversations entries could pin ~128 MiB of key strings.
+	maxConversationIDLen = 128
 )
 
 // Turn is one already-answered exchange, kept only so a later question in
@@ -76,7 +80,7 @@ func conversationHistory(id string) []Turn {
 // conversations already exist, silently drops the turn instead of growing
 // the store further or erroring the caller's request.
 func recordConversationTurn(id string, t Turn) {
-	if id == "" {
+	if id == "" || len(id) > maxConversationIDLen {
 		return
 	}
 	t.Question = clipRunes(t.Question, turnClipRunes)

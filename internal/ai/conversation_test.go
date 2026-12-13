@@ -5,6 +5,7 @@ package ai
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -149,4 +150,21 @@ func TestClearConversation(t *testing.T) {
 	// Clearing an unknown or empty id must not panic.
 	ClearConversation("unknown")
 	ClearConversation("")
+}
+
+func TestConversationIDLengthIsBounded(t *testing.T) {
+	resetConversations(t)
+	long := strings.Repeat("x", maxConversationIDLen+1)
+	recordConversationTurn(long, Turn{Question: "q", Summary: "a"})
+	convMu.Lock()
+	n := len(convStore)
+	convMu.Unlock()
+	if n != 0 {
+		t.Fatalf("over-long conversation id was stored (%d entries)", n)
+	}
+	ok := strings.Repeat("x", maxConversationIDLen)
+	recordConversationTurn(ok, Turn{Question: "q", Summary: "a"})
+	if len(conversationHistory(ok)) != 1 {
+		t.Fatal("id at the limit should be stored")
+	}
 }
