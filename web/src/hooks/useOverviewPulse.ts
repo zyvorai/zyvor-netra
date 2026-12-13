@@ -82,7 +82,7 @@ export function useOverviewPulse(): OverviewPulse {
         api('/api/v1/ebpf/l7?limit=1'),
         api('/api/v1/insights/summary'),
         api('/api/v1/ebpf/path?limit=1'),
-        api('/api/v1/ebpf/drops?limit=1'),
+        api('/api/v1/ebpf/drops?limit=8'),
         api<{ summary?: { on?: number; off?: number } }>('/api/v1/features'),
         soft(api('/api/v1/ebpf/dns-findings')),
         soft(api('/api/v1/ebpf/scan-findings')),

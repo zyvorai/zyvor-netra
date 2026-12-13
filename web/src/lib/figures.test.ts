@@ -39,3 +39,36 @@ describe('scoreTone', () => {
     expect(scoreTone(undefined)).toBe('idle');
   });
 });
+
+import { topDropReasons } from './figures';
+
+describe('topDropReasons', () => {
+  const nodes = [
+    { kernelDrops: [{ reason: 2, reasonName: 'NO_SOCKET', count: 30 }, { reason: 5, reasonName: 'TCP_RESET', count: 10 }] },
+    { kernelDrops: [{ reason: 2, reasonName: 'NO_SOCKET', count: 20 }, { reason: 9, count: 40 }] },
+  ];
+  it('sums across nodes, sorts, and takes a share of all drops', () => {
+    const { rows, total } = topDropReasons(nodes, 5);
+    expect(total).toBe(100);
+    expect(rows.map((r) => [r.name, r.count])).toEqual([['NO_SOCKET', 50], ['reason 9', 40], ['TCP_RESET', 10]]);
+    expect(rows[0].share).toBeCloseTo(0.5);
+  });
+  it('keeps the share against the full total when only some rows are shown', () => {
+    const { rows, total } = topDropReasons(nodes, 1);
+    expect(rows).toHaveLength(1);
+    expect(total).toBe(100);
+    expect(rows[0].share).toBeCloseTo(0.5);
+  });
+  it('ignores zero, negative, non-finite and malformed rows', () => {
+    const { rows, total } = topDropReasons(
+      [null, {}, { kernelDrops: 'x' }, { kernelDrops: [null, { count: 0 }, { count: -3 }, { count: NaN }, { reasonName: 'A', count: 4 }] }],
+      5,
+    );
+    expect(total).toBe(4);
+    expect(rows).toEqual([{ name: 'A', count: 4, share: 1 }]);
+  });
+  it('is empty for missing input', () => {
+    expect(topDropReasons(undefined)).toEqual({ rows: [], total: 0 });
+    expect(topDropReasons([], 3)).toEqual({ rows: [], total: 0 });
+  });
+});

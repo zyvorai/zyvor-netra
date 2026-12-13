@@ -621,6 +621,17 @@ button.overview-link:hover { background: none; text-decoration: underline; }
 .score-ring span { position: relative; font-size: 12px; color: var(--text-secondary); }
 .score-ring b { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; color: var(--text-primary); margin-right: 1px; }
 @media (prefers-reduced-motion: reduce) { .score-ring__fill { transition: none; } }
+.overview-chapter__side { display: grid; gap: 20px; min-width: 0; }
+.drop-reasons { margin: 0; padding: 16px 0 0; border-top: 1px solid var(--hairline-1); }
+.drop-reasons figcaption { margin: 0 0 10px; font-size: 12px; color: var(--text-secondary); }
+.drop-reasons ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.drop-reasons li { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: 13px; }
+.drop-reasons__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+.drop-reasons__bar { display: block; height: 8px; border-radius: 4px; background: var(--hairline-1); overflow: hidden; }
+.drop-reasons__bar i { display: block; height: 100%; border-radius: 4px; background: #ffb340; transition: width 0.6s ease; }
+.drop-reasons b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+@media (max-width: 600px) { .drop-reasons li { grid-template-columns: minmax(0, 1fr) auto; } .drop-reasons__bar { grid-column: 1 / -1; order: 3; } }
+@media (prefers-reduced-motion: reduce) { .drop-reasons__bar i { transition: none; } }
 .overview-signals {
   display: grid;
   gap: 6px;
