@@ -1973,7 +1973,8 @@ code {
 
 /* Narrow screens: brand and actions on the first row, the sections as a
    scrollable strip of pills on the second. */
-@media (max-width: 900px) {
+/* Eight top-level menu entries need about 1030px; below that the menu is a scrolling strip under the brand row. */
+@media (max-width: 1020px) {
   :root {
     --nav-h: 96px;
   }
@@ -2032,6 +2033,10 @@ code {
   }
   .mega-panel.open { transform: translateY(0); }
   .mega-panel.open::before { content: none; }
+  .mega-panel.wide { min-width: 0; max-width: none; }
+}
+
+@media (max-width: 900px) {
   .card { padding: 20px; }
   .hero,
   .page-hero { margin: 8px 0 24px; }

@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **The menu no longer collides with the brand and buttons on mid-width windows.** With eight top-level entries the menu needs about 1030px; between roughly 900 and 1030px it overlapped the logo and the right-hand buttons (measured at 1000px and 920px). Below 1020px it now becomes the scrolling strip it already was on phones. The wide Security panel no longer forces a 760px minimum on a phone.
+
 - **Search still finds a page by its old name.** The menu search and the command palette (Ctrl or Cmd+K) match the previous names of renamed pages, so typing "surfaces", "talkers", "netlink", "l7", "scorecard", "handoff" or "flow observe" still lands on Threat boards, Top destinations, Route & link changes, HTTP & SNI, Health score, Shift handoff and Flows, and "hubble" finds Hubble stream.
 
 - **The menu really hides Hubble stream when Hubble is off, and Overview no longer says Hubble is enabled when it is not.** With Hubble disabled `GET /api/v1/status` answers `hubble: {enabled: false}` with no error, so the previous check, which looked for an error message, never fired and the Hubble stream entry stayed in the menu. The menu now reads `hubble.enabled`, and the Overview "Hubble" row treats `enabled: false` as Disabled instead of calling any `hubble` object Enabled.
