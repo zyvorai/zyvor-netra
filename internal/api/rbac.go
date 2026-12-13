@@ -101,6 +101,12 @@ var viewerPOSTUnscoped = map[string]bool{
 	"POST /api/v1/ebpf/deny/preview":         true,
 	"POST /api/v1/ebpf/deny/preview-history": true,
 	"POST /api/v1/ebpf/scope/preview":        true,
+	// Evaluates every observed edge of every workload whose labels match the
+	// candidate selector, in any namespace, and names source and target.
+	"POST /api/v1/policies/simulate": true,
+	// Matches the selector against every pod in the cluster and reports how
+	// many matched and whether allow rules cover them.
+	"POST /api/v1/ebpf/netpol/default-deny/plan": true,
 }
 
 // scopeFilteredGET lists reads whose handler itself keeps a scoped caller
