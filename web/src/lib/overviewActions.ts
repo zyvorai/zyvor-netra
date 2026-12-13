@@ -31,7 +31,7 @@ const PAGE_CTA: Partial<Record<Page, string>> = {
   path: 'Open Path Diagnostics',
   drops: 'Open Drop Diagnostics',
   detect: 'Open Detect',
-  surfaces: 'Open Surfaces',
+  surfaces: 'Open Threat boards',
   'deny-preview': 'Open Deny Preview',
   'deny-leases': 'Open Deny Leases',
   netlink: 'Open Netlink',

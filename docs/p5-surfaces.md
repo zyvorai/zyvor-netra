@@ -60,7 +60,7 @@ use plan-token + lease for any containment.
 
 ## Console
 
-**Surfaces → Threat / Encrypted / Fleet** tabs. L7 shows JA3 + DoH/DoT
+**Threat boards → Threat / Encrypted / Fleet** tabs. L7 shows JA3 + DoH/DoT
 summaries; Fleet shows tenant risk.
 
 ## Boundaries

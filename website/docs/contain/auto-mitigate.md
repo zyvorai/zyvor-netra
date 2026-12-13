@@ -61,7 +61,7 @@ the previous reading:
   first.
 - Cooldown entries and baselines for destinations no longer reported are dropped.
 
-**UX:** Surfaces → Auto-mitigate. Parent catalog:
+**UX:** Threat boards → Auto-mitigate. Parent catalog:
 [`p0-p5-surfaces.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/p0-p5-surfaces.md).
 
 See also: [scan-detect.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/scan-detect.md), [tcx-and-shield.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/tcx-and-shield.md),

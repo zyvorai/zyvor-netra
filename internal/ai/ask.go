@@ -152,7 +152,7 @@ func specialize(b Brief, snap Snapshot, intent Intent) Brief {
 		}
 		b.Summary = lead + "ClientHello JA3/JA4, DoT/DoH, and ECH-blind findings are observe-only metadata — no decrypt. " + b.Summary
 		b.NextSteps = append([]string{
-			"Open Surfaces → TLS / Encrypted DNS, or: netractl ebpf tls-fingerprint-risk",
+			"Open Threat boards → TLS / Encrypted DNS, or: netractl ebpf tls-fingerprint-risk",
 		}, b.NextSteps...)
 	case IntentNetlink:
 		b.Headline = "Netlink / route churn"

@@ -85,7 +85,7 @@ export default function FlowObserve() {
         In-memory deltas only. App protocol is a port hint. Process is comm and pid when TCP health matched. No
         payloads. For filters, polling and profiles open{' '}
         <button type="button" className="overview-link" onClick={() => navigate('flow-observe')}>
-          Flow observe
+          Flows
         </button>
         .
       </p>

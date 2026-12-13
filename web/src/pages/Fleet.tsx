@@ -129,7 +129,7 @@ export default function Fleet() {
       <section className="card span3">
         <p className="eyebrow">TENANTS</p>
         <h2 className="card-title">{(tenants?.tenants || tenants?.items || []).length} tenant rollups</h2>
-        <p>MSSP-style risk rollup from local + peer clusters. Full board also under Surfaces → Fleet.</p>
+        <p>MSSP-style risk rollup from local + peer clusters. Full board also under Threat boards → Fleet.</p>
         <div className="list">
           {(tenants?.tenants || tenants?.items || []).length === 0 && <p className="empty-state">No tenant labels yet — set <code>NETRA_CLUSTER_TENANT</code> on peers.</p>}
           {(tenants?.tenants || tenants?.items || []).map((t: any, i: number) => (

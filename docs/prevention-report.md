@@ -16,14 +16,14 @@ Typical sections include:
 - Threat-intel feed loaded + recent hits  
 - Detector enablement (scan, DNS, …)  
 - AI destinations, encrypted DNS, JA3 unique counts  
-- Aggregate **`coverageScore`** for the Report / Surfaces boards  
+- Aggregate **`coverageScore`** for the Briefing / Threat boards  
 
 ```text
 GET /api/v1/report/prevention
 netractl report prevention
 ```
 
-**UX:** Surfaces → Prevention report; Report page.
+**UX:** Threat boards → Prevention report; Briefing page.
 
 See [competitive-quantum.md](competitive-quantum.md), [threat-intel.md](threat-intel.md),
 [buyers guide](sales/buyers-guide.md).

@@ -169,7 +169,7 @@ export default function InvestigateConnection() {
             </button>
           )}
           <button type="button" className="btn-secondary" onClick={() => navigate('flow-observe', { namespace: form.namespace, pod: form.pod, query: form.peer })}>
-            Flow observe
+            Flows
           </button>
           <button type="button" className="btn-secondary" onClick={() => navigate('ai')}>
             Ask Netra

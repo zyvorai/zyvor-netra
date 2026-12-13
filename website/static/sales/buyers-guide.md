@@ -79,7 +79,7 @@ risk — without decrypt?”* Netra answers with observe-only surfaces.
 
 ### Console
 
-All of the above are wired into the Netra dashboard **Surfaces** page
+All of the above are wired into the Netra dashboard **Threat boards** page
 (Diagnostics + Security), with summaries on **L7**, **Fleet**, and **Report**.
 
 Full technical map: [`../p0-p5-surfaces.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/p0-p5-surfaces.md).
@@ -137,7 +137,7 @@ Peer eBPF observability gaps, which do name those products:
 
 1. Run `netra-doctor` — cgroup v2, bpffs, BTF baselines.  
 2. Deploy Helm observe-only — Overview, Path, Drop, Congestion Map.  
-3. Open **Surfaces** — confirm JA3 (after TLS traffic), encrypted DNS, shadow SaaS (set `NETRA_SANCTIONED_HOSTS`).  
+3. Open **Threat boards** — confirm JA3 (after TLS traffic), encrypted DNS, shadow SaaS (set `NETRA_SANCTIONED_HOSTS`).  
 4. Load a small intel feed — see hits; do **not** apply until a lease drill.  
 5. Exercise capture (and optionally auto-capture) on a non-prod signal.  
 6. Pilot a **leased** deny with blast-radius preview; confirm auto-revert.  

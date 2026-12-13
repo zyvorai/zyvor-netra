@@ -29,7 +29,7 @@ export function surfaceRowHandoff(
       return {
         page: 'flow-observe',
         scope: { ...base, query: host || pod || ns },
-        label: 'Flow observe',
+        label: 'Flows',
       };
     case 'dnsintel':
     case 'intel':
@@ -67,12 +67,12 @@ export function surfaceRowHandoff(
     case 'tenants':
       return { page: 'fleet', scope: { query: String(row.tenant || row.name || row.id || '') }, label: 'Fleet' };
     case 'compliance':
-      return { page: 'report', scope: base, label: 'Report' };
+      return { page: 'report', scope: base, label: 'Briefing' };
     case 'prevention':
-      return { page: 'handoff', scope: emptyScope, label: 'Handoff' };
+      return { page: 'handoff', scope: emptyScope, label: 'Shift handoff' };
     default:
       if (ns || pod) {
-        return { page: 'investigate', scope: base, label: 'Investigate' };
+        return { page: 'investigate', scope: base, label: 'Connection timeline' };
       }
       return null;
   }

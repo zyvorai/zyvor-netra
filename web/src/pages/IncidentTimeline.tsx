@@ -71,7 +71,7 @@ export default function IncidentTimeline() {
             Incidents
           </button>
           <button type="button" className="btn-secondary" onClick={() => navigate('handoff')}>
-            Handoff
+            Shift handoff
           </button>
           <button type="button" className="btn-secondary" onClick={() => navigate('audit')}>
             Audit

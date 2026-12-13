@@ -24,6 +24,6 @@ GET /api/v1/insights/destination-risk
 netractl insights destination-risk
 ```
 
-**UX:** Surfaces → Destination risk. Pairs with [`prevention-report.md`](prevention-report.md).
+**UX:** Threat boards → Destination risk. Pairs with [`prevention-report.md`](prevention-report.md).
 
 See [competitive-sse.md](competitive-sse.md), [buyers guide](sales/buyers-guide.md).

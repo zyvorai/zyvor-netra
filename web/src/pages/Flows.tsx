@@ -122,7 +122,7 @@ export default function Flows() {
   return (
     <div className="grid">
       <PagePulse
-        headline={hubbleOff ? 'Hubble flows are off on this install.' : summary ? (dropped ? `${dropped} of ${summary.total ?? 0} sampled flows dropped.` : `${summary.total ?? 0} flows sampled, none dropped.`) : undefined}
+        headline={hubbleOff ? 'Hubble is off on this install.' : summary ? (dropped ? `${dropped} of ${summary.total ?? 0} sampled flows dropped.` : `${summary.total ?? 0} flows sampled, none dropped.`) : undefined}
         tone={summary && dropped ? 'warn' : undefined}
         tick={summary}
         error={summaryError && !hubbleOff ? summaryError : undefined}
@@ -139,7 +139,7 @@ export default function Flows() {
         <p className="eyebrow">LIVE STREAM</p>
         <h2 className="card-title">Filters</h2>
         <p>
-          Optional Cilium/Hubble live stream. Native flow history, RED and traces sit below — and work without Hubble.
+          Live stream from Hubble Relay. Flow history from Netra agents is under Flows.
         </p>
         <div className="filters">
           {Object.entries(filter).map(([k, v]) => (

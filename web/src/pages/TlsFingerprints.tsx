@@ -157,7 +157,7 @@ export default function TlsFingerprints() {
             Security Review
           </button>
           <button type="button" className="btn-secondary" onClick={() => navigate('surfaces')}>
-            Surfaces
+            Threat boards
           </button>
         </div>
         {risk?.note && <p className="kit-caption">{risk.note}</p>}

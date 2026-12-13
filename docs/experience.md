@@ -32,7 +32,7 @@ GET /api/v1/insights/experience
 netractl insights experience
 ```
 
-**UX:** Surfaces → Fit → Experience. Each row shows the score, the connect and DNS timings, retransmissions and DNS failures. Complements Path, Drop, and Congestion Map.
+**UX:** Threat boards → Fit → Experience. Each row shows the score, the connect and DNS timings, retransmissions and DNS failures. Complements Path, Drop, and Congestion Map.
 
 Rate, errors, and duration over a window are a separate board, not this score. `GET /api/v1/insights/red` uses flow-counter deltas, blocked packets, TCP retransmission/RTO, and average SRTT. `http5xx` is a cumulative cleartext HTTP/1 count, not a request latency and not HTTP/2 or HTTP/3. See [`flow-log.md`](flow-log.md).
 

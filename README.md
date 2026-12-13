@@ -110,7 +110,7 @@ Flows with pod and owner attribution, TCP health, DNS, TLS SNI and HTTP Host met
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/history-dark.webp">
-  <img alt="Flow observe: filters for time window, namespace, pod, peer, protocol and app, above a flow history table showing workload, peer, protocol, process, packets and blocked counts." src="docs/ux/console/history-light.webp">
+  <img alt="Flows: filters for time window, namespace, pod, peer, protocol and app, above a flow history table showing workload, peer, protocol, process, packets and blocked counts." src="docs/ux/console/history-light.webp">
 </picture>
 
 *Flow history without Hubble: who talked to whom, by which process, how many packets and how many were blocked.*

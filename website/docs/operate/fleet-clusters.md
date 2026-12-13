@@ -32,7 +32,7 @@ netractl fleet-clusters
 netractl fleet-tenants
 ```
 
-**UX:** Surfaces → Fleet clusters / tenants; Fleet page.
+**UX:** Threat boards → Fleet clusters / tenants; Fleet page.
 
 Helm: `fleet.clusterName`, `fleet.clusterTenant`, `fleet.peers`.
 

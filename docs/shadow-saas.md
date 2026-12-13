@@ -26,7 +26,7 @@ GET /api/v1/insights/shadow-saas
 netractl insights shadow-saas
 ```
 
-**UX:** Surfaces → Shadow SaaS.
+**UX:** Threat boards → Shadow SaaS.
 
 ## Containment (separate step)
 

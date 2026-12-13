@@ -19,10 +19,10 @@ export default function AI() {
             Open handoff pack
           </button>
           <button type="button" className="btn-secondary" onClick={() => navigate('investigate')}>
-            Investigate connection
+            Connection timeline
           </button>
           <button type="button" className="btn-secondary" onClick={() => navigate('flow-observe')}>
-            Flow observe
+            Flows
           </button>
         </div>
       </section>
