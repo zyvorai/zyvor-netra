@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func activityWithMentionEntity(botID, mentionText, text string) teamsActivity {
@@ -70,6 +71,7 @@ func TestDispatchTeamsActivityModeReturnsConfirmToken(t *testing.T) {
 	c := fakeControllerClient(t, func(w http.ResponseWriter, r *http.Request) { t.Fatal("must not execute before confirmation") })
 	cfg := TeamsConfig{AppID: "app-1", AllowMutations: true, Client: c}
 	a := teamsActivity{Type: "message", Text: "/netra mode enforce"}
+	a.From.ID = "teams-user-1"
 	reply := dispatchTeamsActivity(context.Background(), cfg, a)
 	if !strings.Contains(reply, teamsConfirmPrefix) {
 		t.Fatalf("expected reply to include the confirm instruction, got %q", reply)
@@ -138,8 +140,9 @@ func TestConfirmTeamsPendingExecutesAndTagsActor(t *testing.T) {
 		gotBody = b.String()
 		w.Write([]byte(`{"mode":"enforce"}`))
 	})
+	cfg := TeamsConfig{AppID: "app-1", AllowMutations: true, Client: c}
 	p := pendingAction{Method: "PUT", Path: "/api/v1/ebpf/mode?lease=15m", Body: `{"mode":"enforce"}`, Summary: "switch to enforce"}
-	reply := confirmTeamsPending(context.Background(), c, encodePending(p), "teams-user-1")
+	reply := confirmTeamsPending(context.Background(), cfg, sealTeamsPending(cfg, p, "teams-user-1"), "teams-user-1")
 	if gotActor != "chatops-teams:teams-user-1" {
 		t.Fatalf("actor=%q, want chatops-teams:teams-user-1", gotActor)
 	}
@@ -155,8 +158,9 @@ func TestConfirmTeamsPendingMalformedToken(t *testing.T) {
 	c := fakeControllerClient(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Fatal("must not call the controller for a malformed token")
 	})
-	reply := confirmTeamsPending(context.Background(), c, "not-a-valid-token", "teams-user-1")
-	if !strings.Contains(reply, "expired or is malformed") {
+	cfg := TeamsConfig{AppID: "app-1", AllowMutations: true, Client: c}
+	reply := confirmTeamsPending(context.Background(), cfg, "not-a-valid-token", "teams-user-1")
+	if !strings.Contains(reply, "expired") {
 		t.Fatalf("reply=%q", reply)
 	}
 }
@@ -165,8 +169,9 @@ func TestConfirmTeamsPendingMissingFromID(t *testing.T) {
 	c := fakeControllerClient(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Fatal("must not call the controller with no confirming user")
 	})
+	cfg := TeamsConfig{AppID: "app-1", AllowMutations: true, Client: c}
 	p := pendingAction{Method: "PUT", Path: "/api/v1/ebpf/mode", Body: `{"mode":"observe"}`, Summary: "switch to observe"}
-	reply := confirmTeamsPending(context.Background(), c, encodePending(p), "")
+	reply := confirmTeamsPending(context.Background(), cfg, sealTeamsPending(cfg, p, "u"), "")
 	if !strings.Contains(reply, "Could not identify") {
 		t.Fatalf("reply=%q", reply)
 	}
@@ -257,7 +262,9 @@ func TestTeamsHandlerEndToEndConfirmFlow(t *testing.T) {
 	h := NewTeamsHandler(TeamsConfig{AppID: "app-1", AllowMutations: true, Client: c, Verifier: f.verifier("app-1")})
 	tok := signTestJWT(t, f.priv, f.kid, validTeamsClaims("app-1"))
 
-	modeBody, _ := json.Marshal(teamsActivity{Type: "message", Text: "/netra mode enforce"})
+	modeAct := teamsActivity{Type: "message", Text: "/netra mode enforce"}
+	modeAct.From.ID = "teams-user-9"
+	modeBody, _ := json.Marshal(modeAct)
 	r := httptest.NewRequest("POST", "/chatops/teams", bytes.NewReader(modeBody))
 	r.Header.Set("Authorization", "Bearer "+tok)
 	rec := httptest.NewRecorder()
@@ -299,5 +306,65 @@ func TestTeamsHandlerEndToEndConfirmFlow(t *testing.T) {
 	}
 	if !strings.Contains(second.Text, "teams-user-9") {
 		t.Fatalf("text=%q", second.Text)
+	}
+}
+
+func teamsConfirmFixture(t *testing.T) (TeamsConfig, *int) {
+	t.Helper()
+	calls := 0
+	c := fakeControllerClient(t, func(w http.ResponseWriter, r *http.Request) { calls++; w.Write([]byte(`{"ok":true}`)) })
+	return TeamsConfig{AppID: "app-1", AllowMutations: true, Client: c}, &calls
+}
+
+func TestConfirmTeamsPendingRejectsAHandTypedToken(t *testing.T) {
+	cfg, calls := teamsConfirmFixture(t)
+	// The old format: anyone could type this and run any API call as the chat-ops key.
+	forged := encodePending(pendingAction{Method: "DELETE", Path: "/api/v1/policies/default/x", Summary: "x"})
+	reply := confirmTeamsPending(context.Background(), cfg, forged, "mallory")
+	if *calls != 0 || !strings.Contains(reply, "expired") {
+		t.Fatalf("a typed token must not run: calls=%d reply=%q", *calls, reply)
+	}
+}
+
+func TestConfirmTeamsPendingRejectsATokenSignedWithAnotherKey(t *testing.T) {
+	cfg, calls := teamsConfirmFixture(t)
+	other := cfg
+	other.TokenKey = []byte("some other key entirely, 32 bytes!!")
+	tok := sealTeamsPending(other, pendingAction{Method: "PUT", Path: "/api/v1/ebpf/mode", Body: `{"mode":"enforce"}`, Summary: "x"}, "u1")
+	reply := confirmTeamsPending(context.Background(), cfg, tok, "u1")
+	if *calls != 0 || !strings.Contains(reply, "expired") {
+		t.Fatalf("calls=%d reply=%q", *calls, reply)
+	}
+}
+
+func TestConfirmTeamsPendingIsBoundToTheUserWhoWasOfferedIt(t *testing.T) {
+	cfg, calls := teamsConfirmFixture(t)
+	tok := sealTeamsPending(cfg, pendingAction{Method: "PUT", Path: "/api/v1/ebpf/mode", Body: `{"mode":"enforce"}`, Summary: "x"}, "alice")
+	if reply := confirmTeamsPending(context.Background(), cfg, tok, "bob"); *calls != 0 || !strings.Contains(reply, "someone else") {
+		t.Fatalf("another user must not confirm: calls=%d reply=%q", *calls, reply)
+	}
+	if reply := confirmTeamsPending(context.Background(), cfg, tok, "alice"); *calls != 1 || !strings.Contains(reply, "Done by alice") {
+		t.Fatalf("the user it was issued to can: calls=%d reply=%q", *calls, reply)
+	}
+}
+
+func TestConfirmTeamsPendingExpires(t *testing.T) {
+	cfg, calls := teamsConfirmFixture(t)
+	now := time.Now()
+	teamsNow = func() time.Time { return now }
+	defer func() { teamsNow = time.Now }()
+	tok := sealTeamsPending(cfg, pendingAction{Method: "PUT", Path: "/api/v1/ebpf/mode", Body: `{"mode":"enforce"}`, Summary: "x"}, "u1")
+	teamsNow = func() time.Time { return now.Add(teamsConfirmTTL + time.Second) }
+	if reply := confirmTeamsPending(context.Background(), cfg, tok, "u1"); *calls != 0 || !strings.Contains(reply, "expired") {
+		t.Fatalf("an old token must not run: calls=%d reply=%q", *calls, reply)
+	}
+}
+
+func TestConfirmTeamsPendingHonoursMutationsDisabled(t *testing.T) {
+	cfg, calls := teamsConfirmFixture(t)
+	tok := sealTeamsPending(cfg, pendingAction{Method: "PUT", Path: "/api/v1/ebpf/mode", Body: `{"mode":"enforce"}`, Summary: "x"}, "u1")
+	cfg.AllowMutations = false
+	if reply := confirmTeamsPending(context.Background(), cfg, tok, "u1"); *calls != 0 || !strings.Contains(reply, "disabled") {
+		t.Fatalf("calls=%d reply=%q", *calls, reply)
 	}
 }
