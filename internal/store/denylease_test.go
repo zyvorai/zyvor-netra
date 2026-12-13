@@ -262,3 +262,26 @@ func TestDenysetRateRailKeyedByRateKeyNotActorLabel(t *testing.T) {
 		t.Fatalf("a new actor label reset the rate budget: %v", err)
 	}
 }
+
+// Receipts live for minutes and each issue persists state, so the outstanding
+// set must be bounded; the newest receipt must stay usable.
+func TestIssuePreflightIsBounded(t *testing.T) {
+	s := New()
+	var last models.PreflightReceipt
+	for i := 0; i < maxPreflights*3; i++ {
+		r, err := s.IssuePreflight([]byte("plan"), "low", "a", 5*time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		last = r
+	}
+	s.mu.Lock()
+	n := len(s.preflights)
+	s.mu.Unlock()
+	if n > maxPreflights {
+		t.Fatalf("%d outstanding receipts, cap %d", n, maxPreflights)
+	}
+	if _, ok, _ := s.ConsumePreflight(last.Token, []byte("plan")); !ok {
+		t.Fatal("newest receipt was evicted")
+	}
+}

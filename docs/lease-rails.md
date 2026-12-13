@@ -41,7 +41,7 @@ With the break-glass rail on, a request that would add a catch-all or protected-
 
 ## Dry run
 
-`netractl denyset plan FILE` (and `POST /api/v1/ebpf/denysets/plan`, MCP `netra_denyset_plan`) reports `rails.trips` (what would refuse the apply), `breakGlassRequired` and `applicable`. A dry run never consumes the rate budget. A plan blocked by a hard rail gets no apply receipt.
+`netractl denyset plan FILE` (and `POST /api/v1/ebpf/denysets/plan`, MCP `netra_denyset_plan`) reports `rails.trips` (what would refuse the apply), `breakGlassRequired` and `applicable`. A dry run never consumes the rate budget. A plan blocked by a hard rail gets no apply receipt. At most 1000 receipts are outstanding at once; a new one past that drops the one closest to expiry.
 
 ## Decisions are visible
 
