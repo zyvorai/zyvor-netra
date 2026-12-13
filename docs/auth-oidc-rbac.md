@@ -201,9 +201,9 @@ Empty scope lists mean unrestricted (today's default). Scoped callers:
   `POST`/`PUT`/`PATCH`/`DELETE` needs an unscoped credential. The exceptions
   are the compute-only POSTs listed under the `viewer` role above (plan,
   simulate, build, intel preview, investigate, incident verify/report), except
-  `policies/simulate`, `netpol/default-deny/plan`, `deny/preview`,
+  `policies/simulate`, `netpol/default-deny/plan`, `denysets/plan`, `deny/preview`,
   `deny/preview-history`, `scope/preview` and `watchlist/match`: those read every agent's counters or the whole flow log and
-  return pod and namespace names, so they need an unscoped credential.
+  return pod and namespace names or cross-namespace hit counts, so they need an unscoped credential.
 - Cannot read packet captures (artifact download, capture context, capture
   stream), on any scope dimension: a capture covers a whole node.
 - On `investigate/connection`, a namespace-scoped caller must name an allowed

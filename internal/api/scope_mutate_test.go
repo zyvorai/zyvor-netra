@@ -93,8 +93,13 @@ func TestScopedCredentialsKeepFilteredReadsAndComputePOSTs(t *testing.T) {
 		}
 	}
 	file, _ := json.Marshal(map[string]string{"file": dsText("deny cidr 203.0.113.0/24 egress")})
-	if rec := e.do("POST", "/api/v1/ebpf/denysets/plan", "ns-viewer", string(file), nil); rec.Code != http.StatusOK {
-		t.Fatalf("scoped plan: %d %s", rec.Code, rec.Body)
+	// denysets/plan previews against every namespace's counters, so it is closed
+	// to scoped callers (see TestScopedViewerCannotProbeOtherNamespacesWithDenysetPlan).
+	if rec := e.do("POST", "/api/v1/ebpf/denysets/plan", "ns-viewer", string(file), nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("scoped plan: %d %s, want 403", rec.Code, rec.Body)
+	}
+	if rec := e.do("POST", "/api/v1/policies/plan", "ns-viewer", "{}", nil); rec.Code == http.StatusForbidden {
+		t.Fatalf("scoped compute-only policies/plan closed: %d %s", rec.Code, rec.Body)
 	}
 	// Leases are not bound to a namespace, so reading them is closed to scoped callers.
 	if rec := e.do("GET", "/api/v1/ebpf/deny-leases", "ns-viewer", "", nil); rec.Code != http.StatusForbidden {
