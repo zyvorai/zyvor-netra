@@ -306,3 +306,28 @@ func TestDispatchAskRendersErrorOnNon2xx(t *testing.T) {
 		t.Fatalf("reply=%q", reply)
 	}
 }
+
+// A filter the parser could not read used to be dropped, leaving a broader
+// capture than the person asked for, with the confirm button still shown.
+func TestDispatchCaptureStartRefusesAnUnreadableFilter(t *testing.T) {
+	c := fakeControllerClient(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Fatal("must not call the controller")
+	})
+	for _, cmd := range []string{
+		"capture start node-1 protocol=tcp port=44x",
+		"capture start node-1 protocol=tcp port=0",
+		"capture start node-1 protocol=tcp port=70000",
+		"capture start node-1 protocol=tcp duration=60",
+		"capture start node-1 protocol=tcp duration=-5s",
+		"capture start node-1 protocol=tcp snapLen=abc",
+		"capture start node-1 host= protocol=tcp",
+		"capture start node-1 port=",
+		"capture start node-1 prot=tcp port=443",
+		"capture start node-1 protocol=tcp stray",
+	} {
+		reply, pending := Dispatch(context.Background(), c, true, cmd, "")
+		if pending != nil {
+			t.Errorf("%q produced a confirm button: %q", cmd, reply)
+		}
+	}
+}
