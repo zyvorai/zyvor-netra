@@ -90,6 +90,19 @@ func (s *Store) migrate() error {
 			return fmt.Errorf("sqlite migrate: %w", err)
 		}
 	}
+	// dns_name / tls_sni arrived after the first schema; add them to older
+	// files. DEFAULT '' keeps old rows scannable into plain strings.
+	for _, col := range []string{"dns_name", "tls_sni"} {
+		var n int
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('flows') WHERE name = ?`, col).Scan(&n); err != nil {
+			return fmt.Errorf("sqlite migrate: %w", err)
+		}
+		if n == 0 {
+			if _, err := s.db.Exec(`ALTER TABLE flows ADD COLUMN ` + col + ` TEXT NOT NULL DEFAULT ''`); err != nil {
+				return fmt.Errorf("sqlite migrate: %w", err)
+			}
+		}
+	}
 	return nil
 }
 
@@ -142,8 +155,8 @@ func (s *Store) Append(recs []flowlog.Record) error {
 	stmt, err := tx.Prepare(`INSERT INTO flows (
 		observed_at, node, namespace, pod, workload_kind, workload_name,
 		peer, port, protocol, direction, app_protocol,
-		packets, bytes, blocked, retrans, rtos, srtt_us, pid, comm
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+		packets, bytes, blocked, retrans, rtos, srtt_us, pid, comm, dns_name, tls_sni
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		_ = tx.Rollback()
 		return err
@@ -154,7 +167,7 @@ func (s *Store) Append(recs []flowlog.Record) error {
 			r.ObservedAt.UTC().UnixNano(),
 			r.Node, r.Namespace, r.Pod, r.WorkloadKind, r.WorkloadName,
 			r.Peer, int(r.Port), r.Protocol, r.Direction, r.AppProtocol,
-			r.Packets, r.Bytes, r.Blocked, r.Retrans, r.RTOs, r.SRTTUS, r.PID, r.Comm,
+			r.Packets, r.Bytes, r.Blocked, r.Retrans, r.RTOs, r.SRTTUS, r.PID, r.Comm, r.DNSName, r.TLSSNI,
 		)
 		if err != nil {
 			_ = tx.Rollback()
@@ -279,7 +292,7 @@ func (s *Store) Query(q flowlog.Query) flowlog.Result {
 
 	selectQ := `SELECT observed_at, node, namespace, pod, workload_kind, workload_name,
 		peer, port, protocol, direction, app_protocol,
-		packets, bytes, blocked, retrans, rtos, srtt_us, pid, comm
+		packets, bytes, blocked, retrans, rtos, srtt_us, pid, comm, dns_name, tls_sni
 		FROM flows` + clause + ` ORDER BY observed_at DESC, id DESC LIMIT ?`
 	args = append(args, q.Limit)
 	rows, err := s.db.Query(selectQ, args...)
@@ -295,7 +308,7 @@ func (s *Store) Query(q flowlog.Query) flowlog.Result {
 		if err := rows.Scan(
 			&ts, &rec.Node, &rec.Namespace, &rec.Pod, &rec.WorkloadKind, &rec.WorkloadName,
 			&rec.Peer, &port, &rec.Protocol, &rec.Direction, &rec.AppProtocol,
-			&rec.Packets, &rec.Bytes, &rec.Blocked, &rec.Retrans, &rec.RTOs, &rec.SRTTUS, &pid, &rec.Comm,
+			&rec.Packets, &rec.Bytes, &rec.Blocked, &rec.Retrans, &rec.RTOs, &rec.SRTTUS, &pid, &rec.Comm, &rec.DNSName, &rec.TLSSNI,
 		); err != nil {
 			continue
 		}
