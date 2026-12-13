@@ -5,9 +5,13 @@ import { captureScopeForFinding } from '../lib/investigation';
 import ExplainFinding from '../components/ExplainFinding';
 import PagePulse from '../components/kit/PagePulse';
 import { count } from '../components/kit/format';
+import { monoAgeLabels } from '../lib/monoAge';
 import { countTone } from '../components/kit/tone';
 import { useSeries } from '../components/kit/useSeries';
 import ErrorNote from '../components/ui/ErrorNote';
+
+// Pairs each kfree_skb row with its age against the newest row of the same node (the stamp is the kernel monotonic clock).
+const withAges = (rows: any[]) => { const ages = monoAgeLabels(rows.map((r) => r.lastSeenNs)); return rows.map((d, i) => ({ d, age: ages[i] })); };
 
 export default function Drops() {
   const [data, setData] = useState<any>();
@@ -315,14 +319,14 @@ export default function Drops() {
                 <span>REASON</span>
                 <span>PROTOCOL</span>
                 <span>COUNT</span>
-                <span>LAST NS</span>
+                <span>LAST SEEN</span>
               </div>
-              {(n.kernelDrops || []).map((d: any, i: number) => (
+              {withAges(n.kernelDrops || []).map(({ d, age }, i) => (
                 <div className="datarow" key={i}>
                   <span>{d.reasonName || `reason #${d.reason}`}</span>
                   <span>{d.protocol || 'unknown'}</span>
                   <span>{count(d.count)}</span>
-                  <span>{d.lastSeenNs || 0}</span>
+                  <span title={`kernel clock ${d.lastSeenNs || 0} ns`}>{age}</span>
                 </div>
               ))}
             </div>
