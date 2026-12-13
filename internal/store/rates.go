@@ -148,7 +148,11 @@ func (s *Store) RateWindow(window time.Duration, now time.Time) models.RateWindo
 			keys[k] = true
 		}
 		for source := range keys {
-			a, b := start.totals[source], end.totals[source]
+			a, inStart := start.totals[source]
+			b, inEnd := end.totals[source]
+			if !inStart || !inEnd {
+				continue // no counter to measure growth from, or it vanished
+			}
 			dp, ok1 := deltaU64(a.packets, b.packets)
 			db, ok2 := deltaU64(a.bytes, b.bytes)
 			dbl, ok3 := deltaU64(a.blocked, b.blocked)

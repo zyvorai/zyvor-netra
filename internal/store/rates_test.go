@@ -67,3 +67,26 @@ func TestRateBaselinePersistsButWindowWarmsAfterRestart(t *testing.T) {
 		t.Fatal("rate history must warm after restart")
 	}
 }
+
+// A workload that first shows up in the window has no starting counter. Its
+// whole lifetime total used to be read as growth within the window, which
+// reported a huge rate for a source that may have been quiet.
+func TestRateWindowIgnoresASourceFirstSeenMidWindow(t *testing.T) {
+	s := New()
+	t0 := time.Now().UTC().Add(-time.Minute)
+	api := func(p uint64) models.DestinationStat {
+		return models.DestinationStat{Namespace: "prod", WorkloadKind: "Deployment", WorkloadName: "api", Packets: p}
+	}
+	old := models.DestinationStat{Namespace: "prod", WorkloadKind: "Deployment", WorkloadName: "batch", Packets: 5_000_000}
+	s.Report(models.AgentReport{Node: "n1", ObservedAt: t0, Stats: []models.DestinationStat{api(100)}})
+	s.Report(models.AgentReport{Node: "n1", ObservedAt: t0.Add(10 * time.Second), Stats: []models.DestinationStat{api(200), old}})
+	w := s.RateWindow(time.Minute, time.Now())
+	for _, m := range w.Metrics {
+		if m.PacketsPerSecond > 100 {
+			t.Fatalf("%s reported %v pps from a counter it had no earlier sample of", m.Source, m.PacketsPerSecond)
+		}
+	}
+	if len(w.Metrics) != 1 {
+		t.Fatalf("want only the source with a baseline, got %#v", w.Metrics)
+	}
+}
