@@ -3,6 +3,7 @@ package store
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -1127,5 +1128,31 @@ func TestCaptureExpiry(t *testing.T) {
 	}
 	if all := s.Captures(); len(all) != 0 {
 		t.Fatalf("expected Captures() to have expired the entry, got %#v", all)
+	}
+}
+
+// appendAuditLocked drops the oldest event once the log holds 1000, so undoing
+// an append by cutting the slice back to its old length kept the new event and
+// lost the oldest one for good.
+func TestRolledBackMutationLeavesAFullAuditLogUntouched(t *testing.T) {
+	s := New()
+	s.mu.Lock()
+	for i := 0; i < 1000; i++ {
+		s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: "seed", Action: "seed", Target: fmt.Sprint(i)})
+	}
+	s.mu.Unlock()
+	s.backend = &fileBackend{path: t.TempDir()} // every write fails
+	if _, err := s.AddBlocked("203.0.113.31", "test"); !errors.Is(err, ErrPersistence) {
+		t.Fatalf("expected persistence error, got %v", err)
+	}
+	log := s.Audit(0) // newest first
+	if len(log) != 1000 {
+		t.Fatalf("audit log has %d events, want 1000", len(log))
+	}
+	if oldest := log[len(log)-1]; oldest.Target != "0" {
+		t.Fatalf("the oldest event was lost: oldest target %q", oldest.Target)
+	}
+	if newest := log[0]; newest.Target != "999" || newest.Action != "seed" {
+		t.Fatalf("the rolled-back mutation left an audit event behind: %+v", newest)
 	}
 }

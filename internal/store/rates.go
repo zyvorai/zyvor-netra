@@ -213,12 +213,12 @@ func (s *Store) CaptureRateBaseline(window time.Duration, actor string) (models.
 	})
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneRateBaseline(s.rateBaseline), len(s.audit)
+	before, auditLen := cloneRateBaseline(s.rateBaseline), s.auditMark()
 	s.rateBaseline = cloneRateBaseline(b)
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "insights.rate-baseline.capture", Target: "traffic-rate", Details: map[string]any{"entries": len(b.Entries), "windowSeconds": b.WindowSeconds}})
 	if err := s.persistLocked(); err != nil {
 		s.rateBaseline = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return models.RateBaseline{}, fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneRateBaseline(b), nil
@@ -227,12 +227,12 @@ func (s *Store) CaptureRateBaseline(window time.Duration, actor string) (models.
 func (s *Store) ClearRateBaseline(actor string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneRateBaseline(s.rateBaseline), len(s.audit)
+	before, auditLen := cloneRateBaseline(s.rateBaseline), s.auditMark()
 	s.rateBaseline = models.RateBaseline{}
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "insights.rate-baseline.clear", Target: "traffic-rate"})
 	if err := s.persistLocked(); err != nil {
 		s.rateBaseline = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return nil

@@ -19,13 +19,13 @@ func (s *Store) SetBaseline(b models.BehaviorBaseline, actor string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := cloneBaseline(s.baseline)
-	auditLen := len(s.audit)
+	auditLen := s.auditMark()
 	b.CapturedAt = b.CapturedAt.UTC()
 	s.baseline = cloneBaseline(b)
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "insights.baseline.capture", Target: "behavior", Details: map[string]any{"entries": len(b.Entries)}})
 	if err := s.persistLocked(); err != nil {
 		s.baseline = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return nil
@@ -35,12 +35,12 @@ func (s *Store) ClearBaseline(actor string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := cloneBaseline(s.baseline)
-	auditLen := len(s.audit)
+	auditLen := s.auditMark()
 	s.baseline = models.BehaviorBaseline{}
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "insights.baseline.clear", Target: "behavior"})
 	if err := s.persistLocked(); err != nil {
 		s.baseline = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return nil

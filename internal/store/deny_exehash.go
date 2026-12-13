@@ -22,14 +22,14 @@ func (s *Store) AddBlockedExeHash(hash, actor string) (models.EBPFFastPathConfig
 			return cloneConfig(s.config), nil
 		}
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedExeHashes = append(s.config.BlockedExeHashes, hash)
 	sort.Strings(s.config.BlockedExeHashes)
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.exehash.add", Target: hash})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -39,7 +39,7 @@ func (s *Store) DelBlockedExeHash(hash, actor string) (models.EBPFFastPathConfig
 	hash = strings.ToLower(strings.TrimSpace(hash))
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]string, 0, len(s.config.BlockedExeHashes))
 	for _, x := range s.config.BlockedExeHashes {
 		if x != hash {
@@ -54,7 +54,7 @@ func (s *Store) DelBlockedExeHash(hash, actor string) (models.EBPFFastPathConfig
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.exehash.delete", Target: hash})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil

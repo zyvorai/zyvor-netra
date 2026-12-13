@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **A mutation that fails to save no longer eats the oldest audit event.** The audit log keeps the newest 1000 events, so once it was full every append also dropped the oldest. When a change could not be persisted, the rollback cut the log back to its old length, which kept the failed change's event and permanently lost the oldest real one. The rollback now restores the log as it was.
+
 - **The menu no longer collides with the brand and buttons on mid-width windows.** With eight top-level entries the menu needs about 1030px; between roughly 900 and 1030px it overlapped the logo and the right-hand buttons (measured at 1000px and 920px). Below 1020px it now becomes the scrolling strip it already was on phones. The wide Security panel no longer forces a 760px minimum on a phone.
 
 - **Search still finds a page by its old name.** The menu search and the command palette (Ctrl or Cmd+K) match the previous names of renamed pages, so typing "surfaces", "talkers", "netlink", "l7", "scorecard", "handoff" or "flow observe" still lands on Threat boards, Top destinations, Route & link changes, HTTP & SNI, Health score, Shift handoff and Flows, and "hubble" finds Hubble stream.
