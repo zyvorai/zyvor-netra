@@ -51,14 +51,22 @@ type secretRule struct {
 
 // secretRules are shared by the scrubber (replace) and verify (fail closed).
 var secretRules = []secretRule{
-	{"private-key-block", regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----`)},
-	{"bearer-token", regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}`)},
+	// The whole block, body included; an unterminated block (clipped input)
+	// runs to the end of the string. Matching the header alone still fails verify.
+	{"private-key-block", regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\z)`)},
+	{"bearer-token", regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{3,}`)},
+	{"api-key", regexp.MustCompile(`\bsk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{16,}`)},
+	{"github-pat", regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{20,}`)},
 	{"jwt", regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*`)},
 	{"aws-access-key", regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`)},
 	{"github-token", regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{20,}\b`)},
 	{"slack-token", regexp.MustCompile(`\bxox[abprs]-[A-Za-z0-9-]{10,}`)},
 	{"basic-auth-header", regexp.MustCompile(`(?i)\bbasic\s+[A-Za-z0-9+/=]{12,}`)},
-	{"credential-assignment", regexp.MustCompile(`(?i)\b(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|authorization|auth|credential|cookie|session[_-]?id)\b["']?\s*[=:]\s*["']?[^\s"',;&]{3,}`)},
+	// A name made of a keyword plus optional prefix and suffix words
+	// (client_secret, AWS_SECRET_ACCESS_KEY, x-api-key), then = or :, then a
+	// quoted value (spaces allowed) or a bare one. \b cannot be used before the
+	// keyword because _ is a word character.
+	{"credential-assignment", regexp.MustCompile(`(?i)\b(?:[A-Za-z0-9]*[_.-])*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|authorization|auth|credential|cookie|session[_-]?id)(?:[_.-](?:access[_-]?key|key|id|secret|token|value))*["']?\s*[=:]\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|["']?[^\s"',;&]{3,})`)},
 	{"url-credentials", regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:[^/\s@]*@`)},
 	{"url-query", regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s"'<>?#]*\?[^\s"'<>]*`)},
 }
