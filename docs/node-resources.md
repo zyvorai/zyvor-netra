@@ -159,7 +159,7 @@ netractl node-resources
 
 MCP tool: `netra_node_resources` (read-only).
 
-The dashboard exposes this under **Diagnostics → Node Resources**
+The dashboard exposes this under **Datapath → Node Resources**
 (cluster-pulse card, per-node table, top-workloads-by-CPU table). A
 compact CPU%/memory%/load summary is also appended to each node's row on
 the **Fleet** page.

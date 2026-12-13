@@ -17,7 +17,7 @@ This is not the multi-hop dependency walk in [`docs/blast-radius.md`](https://gi
 
 ## Console
 
-**Diagnostics → Deny Preview** posts to the same live and history endpoints, always shows the API caveat, and never applies a rule. Prefer live for DNS/SNI/process when historical name fields are empty.
+**Security → Deny Preview** posts to the same live and history endpoints, always shows the API caveat, and never applies a rule. Prefer live for DNS/SNI/process when historical name fields are empty.
 
 ## Live preview
 

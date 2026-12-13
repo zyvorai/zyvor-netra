@@ -222,5 +222,5 @@ Use a free local port if 30870 is already the installed controller.
 | `policyDropProcesses` empty | The drop was not an attributable egress TCP deny |
 
 Live CPU and memory for the whole cluster, outside an incident, stay on
-**Diagnostics → Node Resources**. That page does not list host processes.
+**Datapath → Node Resources**. That page does not list host processes.
 The process list exists only inside a drop context file.
