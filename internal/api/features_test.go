@@ -81,3 +81,23 @@ func TestSetFeatureUnknown(t *testing.T) {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+// A body without "enabled" decoded as false and switched the feature off.
+func TestSetFeatureNeedsAnExplicitEnabled(t *testing.T) {
+	for _, body := range []string{`{}`, `{"enable":true}`, `{"enabled":null}`, `{"enabled":"yes"}`} {
+		s := &Server{
+			log:         slog.New(slog.NewTextHandler(io.Discard, nil)),
+			apiKey:      "ci-test-token",
+			metricsData: &telemetry{},
+		}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("POST", "/api/v1/features/dns-detect", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer ci-test-token")
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Netra-Confirm-Risk", "high")
+		s.Handler().ServeHTTP(rec, req)
+		if rec.Code != 400 {
+			t.Errorf("body %s: got %d %s, want 400", body, rec.Code, rec.Body.String())
+		}
+	}
+}

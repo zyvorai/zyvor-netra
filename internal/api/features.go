@@ -61,13 +61,16 @@ func (s *Server) setFeature(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, err.Error())
 		return
 	}
-	var req struct {
-		Enabled bool `json:"enabled"`
+	var in struct {
+		Enabled *bool `json:"enabled"`
 	}
-	if err := json.Unmarshal(body, &req); err != nil {
+	// Without the field the value would be false and the call would switch the
+	// feature off.
+	if err := json.Unmarshal(body, &in); err != nil || in.Enabled == nil {
 		errorJSON(w, 400, "body must be {\"enabled\": true|false}")
 		return
 	}
+	req := struct{ Enabled bool }{Enabled: *in.Enabled}
 	if f.ID == "agent" {
 		errorJSON(w, 501, "agent toggle requires Helm: netractl features enable agent --yes")
 		return
