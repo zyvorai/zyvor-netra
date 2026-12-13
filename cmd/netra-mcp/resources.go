@@ -15,7 +15,7 @@ func registerResources(srv *mcpserver.Server, c *client) error {
 	}
 	items := []spec{
 		{"netra://ai/brief", "Cluster brief", "Live heuristic brief from /api/v1/ai/brief.", "/api/v1/ai/brief"},
-		{"netra://ai/digest", "On-call digest", "Pager/Slack card plus incident fingerprint from /api/v1/ai/digest.", "/api/v1/ai/digest"},
+		{"netra://ai/digest", "On-call digest", "Pager/Slack card plus incident fingerprint from /api/v1/ai/digest (read with peek=1, so looking does not move the shared fingerprint).", "/api/v1/ai/digest?peek=1"},
 		{"netra://ai/congestion", "Congestion brief", "Kernel-network congestion brief from /api/v1/ai/congestion-brief.", "/api/v1/ai/congestion-brief"},
 		{"netra://ai/suggestions", "Live questions", "Snapshot-derived follow-up questions.", "/api/v1/ai/suggestions"},
 		{"netra://status", "Controller status", "GET /api/v1/status.", "/api/v1/status"},
