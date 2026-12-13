@@ -14,6 +14,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 - **A flow filter on namespace and pod could return another namespace's pod.** The Hubble flow endpoints (`/api/v1/flows/stream`, `/flows/summary`, drop explain) re-check each decoded flow, but matched the namespace on one endpoint and the pod name on the other, so `namespace=team-a&pod=web` accepted a flow from `team-a/db-0` to `team-b/web-1`. Both fields must now hold for the same source or destination endpoint.
 
+- **An application scrape target that redirected could receive the configured bearer token or basic-auth password.** Go drops credentials when the host name changes, but a redirect to another port on the same host (a different service) or from https to http still carried them, and a discovered target could send the agent to any URL. App scrapes now follow redirects only within the same scheme and host:port (at most five); anything else fails the scrape with a clear error.
+
 - **Big counters read the same on the Drops, Drop reasons and Health pages.** The detail grids printed raw digits (`n=1248034`, `554761` retransmits) next to the compact figures in the page hero, which made large values hard to scan. They now show grouped digits (`1,248,034`) through one `count()` helper that also treats a missing value as 0 instead of printing `NaN`. The values themselves are unchanged.
 
 - **The console shows which version it is talking to.** Nothing in the UI said what build was running. Hovering the Netra logo in the top bar now shows the controller version from `/api/v1/status`, for example `Netra v0.33.0`.

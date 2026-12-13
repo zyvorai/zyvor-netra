@@ -174,9 +174,25 @@ func (c AppConfig) httpGet(ctx context.Context, url string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 }
 
+// sameOriginRedirect lets a scrape follow redirects within one origin only.
+// Go already drops Authorization when the host name changes, but it still
+// forwards the bearer token or basic auth to another port on the same host
+// (a different service) and across an https to http downgrade, and a
+// discovered target could bounce the agent to any URL. Other redirects fail
+// the scrape.
+func sameOriginRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return errors.New("stopped after 5 redirects")
+	}
+	if req.URL.Scheme != via[0].URL.Scheme || req.URL.Host != via[0].URL.Host {
+		return fmt.Errorf("refusing redirect to a different origin (%s)", req.URL.Host)
+	}
+	return nil
+}
+
 var (
-	plainClient    = &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute}}
-	insecureClient = &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}} //nolint:gosec // operator opt-in per app
+	plainClient    = &http.Client{CheckRedirect: sameOriginRedirect, Transport: &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute}}
+	insecureClient = &http.Client{CheckRedirect: sameOriginRedirect, Transport: &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}} //nolint:gosec // operator opt-in per app
 )
 
 // AppStatus reports one configured or discovered application.

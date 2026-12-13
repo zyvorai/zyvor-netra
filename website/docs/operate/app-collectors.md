@@ -93,6 +93,8 @@ apps:
 | `insecure_skip_verify` | Skip TLS verification for this instance only. |
 | `timeout` | Per-scrape timeout, default `2s`. |
 
+HTTP scrapes follow redirects only within the same scheme and host:port, so a redirect never carries `bearer_env` or basic-auth credentials to another origin; the scrape fails instead.
+
 | Variable (agent) | Default | Meaning |
 |---|---|---|
 | `NETRA_APPS_CONFIG` | `/etc/netra/apps.yaml` | Config file. |
