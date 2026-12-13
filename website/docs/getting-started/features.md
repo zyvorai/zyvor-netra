@@ -30,7 +30,7 @@ netractl uninstall --yes
   Use `--api` to patch live Deployment/DaemonSet env via the controller instead.
 - **API** — `GET /api/v1/features`, `POST /api/v1/features/{id}` with body
   `{"enabled":true|false}` and header `X-Netra-Confirm-Risk: high`.
-- **UX** — Dashboard **Diagnostics → Features**. Overview shows a compact
+- **UX** — Dashboard **Datapath → Features**. Overview shows a compact
   “features on” count.
 
 Helm remains the durable source of truth for GitOps. API/UX patches are for
