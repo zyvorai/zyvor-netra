@@ -66,7 +66,7 @@ import { isSearchShortcut, pageLabel } from './lib/palette';
 
 const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: string }>> = {
   connections: {
-    eyebrow: 'Investigation',
+    eyebrow: 'Connections',
     title: 'Follow every clue.',
     lede: 'Native eBPF events, workload context, and honest explanations of observed outcomes.',
   },
@@ -116,7 +116,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Audit, netlink, BPF attachment, drop, anomaly and alert signals in one order, with suspects and gaps. Read-only.',
   },
   'incident-bundle': {
-    eyebrow: 'Flight recorder',
+    eyebrow: 'Incident Bundle',
     title: 'The last N minutes, as one safe-to-share file.',
     lede: 'A redacted, hash-chained bundle built from stores Netra already keeps: metrics, flows, netlink changes, metadata, BPF state, leases, audit and a what-changed timeline. Read-only.',
   },
@@ -141,7 +141,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Observe-only findings on datapath-tracked processes. Comm and pid only — never argv.',
   },
   'tls-fingerprints': {
-    eyebrow: 'TLS',
+    eyebrow: 'TLS fingerprints',
     title: 'JA3 risk without decrypt.',
     lede: 'Client fingerprints, rare JA3 ranking and ECH sightings from the datapath. Observe only — never decrypts or applies policy.',
   },
@@ -151,27 +151,27 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Desired map inventory under /sys/fs/bpf/netra — filled vs empty, entry samples. Never touches Cilium-owned maps.',
   },
   workloads: {
-    eyebrow: 'Investigation',
+    eyebrow: 'Workloads',
     title: 'Know the workload.',
     lede: 'Explore identities and network evidence reported by Netra agents.',
   },
   explain: {
-    eyebrow: 'Investigation',
+    eyebrow: 'Explain connection',
     title: 'Explain a connection.',
     lede: 'Passive, read-only evidence from agent reports — the same diagnostics as netractl explain, one selector away.',
   },
   pods: {
-    eyebrow: 'Workloads',
+    eyebrow: 'Pods',
     title: 'Pods.',
     lede: 'Kubernetes workloads resolved from Netra’s cgroup map — identity for observe and leased enforce.',
   },
   vms: {
-    eyebrow: 'Workloads',
+    eyebrow: 'VMs',
     title: 'Virtual machines.',
     lede: 'KubeVirt and host VMM processes Netra can attribute through cgroup and process metadata.',
   },
   health: {
-    eyebrow: 'Network Health',
+    eyebrow: 'Health',
     title: 'TCP and DNS from the kernel.',
     lede: 'Sockops and packet hooks measure RTT, retransmits, RTOs, resets, and cleartext DNS latency.',
   },
@@ -186,7 +186,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Kernel skb reasons, softnet pressure, interface counters, windowed kernel-network diagnostics, and Netra policy-drop detective findings — see also Congestion Map for where in the stack.',
   },
   congestion: {
-    eyebrow: 'Congestion',
+    eyebrow: 'Congestion Map',
     title: 'Where the stack is under pressure.',
     lede: 'A pictorial view of the Linux network stack — NIC, softirq, IP, sockets, qdisc, conntrack — colored by where the cluster is congested right now, cluster-wide with per-node drill-down.',
   },
@@ -246,7 +246,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Baselines, drift, and review-only remediation proposals derived from exact eBPF counters.',
   },
   topology: {
-    eyebrow: 'Insights',
+    eyebrow: 'Topology',
     title: 'See the graph move.',
     lede: 'The same observed-traffic dependency graph, live and force-directed — drift, rate-drift, and exposure findings overlaid as node color.',
   },
@@ -312,12 +312,12 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     lede: 'Host, network, workload, application and eBPF datapath metrics, collected per second on each node and streamed live. Dashboards build themselves from what the agents report.',
   },
   'metric-anomalies': {
-    eyebrow: 'Metrics',
+    eyebrow: 'Anomalies',
     title: 'What looks unusual, and what changed.',
     lede: 'Every dimension has its own unsupervised model on the node. Drag across the timeline to rank the metrics that shifted most in that window.',
   },
   'metric-alerts': {
-    eyebrow: 'Metrics',
+    eyebrow: 'Metric Alerts',
     title: 'Alerts that wait before they shout.',
     lede: 'Threshold and anomaly-rate rules with delays and hysteresis, delivered through the configured alert channels. Alerts never change the datapath.',
   },
