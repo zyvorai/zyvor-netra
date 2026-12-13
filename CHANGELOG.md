@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Auto-mitigate no longer writes rules that do nothing, or blocks addresses that cannot be attacked.** A scan finding with no namespace, pod or workload (traffic of a host process) produced a conn-rate rule with an empty selector, which matches no workload and which the API refuses to create. It was still logged as an applied control and used one of the per-tick action slots. Such a finding is now skipped, and the preview no longer counts it. A SYN-flood finding with no workload still tightens the shield and drops its example destinations; only the empty rule is gone. The high-UDP rule no longer blocks loopback, unspecified, multicast, broadcast or link-local destinations (mDNS, SSDP, the metadata address), where a deny rule protects nothing; the preview skips them too.
+
 - **Overview: the drop chapter ranks the kernel's drop reasons.** Under the four drop counters there is now a bar chart of the top five reasons the kernel gave for dropping packets (for example NO_SOCKET), summed over nodes. Each bar is a share of all drops, with the exact count beside it and the reason name in full on hover. The chart is hidden when no reason has a count. To feed it the Overview now asks for the top eight reasons per node instead of one.
 
 - **Docs: the architecture page has a real diagram.** The ASCII sketch of how the browser, `netrad`, the node agent and the optional Cilium and Hubble integrations fit together is replaced by an SVG, on both the docs site and the repo's `docs/architecture.md`. The boxes are solid-filled, so it reads on the light and dark themes, and the alt text describes the whole picture.

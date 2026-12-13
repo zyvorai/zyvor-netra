@@ -69,6 +69,9 @@ func (e *Engine) Preview(agents []models.AgentStatus) PreviewResult {
 				f.Type != scandetect.FindingLateral && f.Type != scandetect.FindingPortScan {
 				continue
 			}
+			if f.Type != scandetect.FindingSYNFlood && !hasWorkload(f) {
+				continue
+			}
 			if e.already(f.ID) {
 				out.SkippedRecent++
 				out.Candidates = append(out.Candidates, Candidate{
@@ -77,16 +80,18 @@ func (e *Engine) Preview(agents []models.AgentStatus) PreviewResult {
 				})
 				continue
 			}
-			c := Candidate{
-				Kind: "conn_rate", Target: f.Namespace + "/" + f.Pod, FindingID: f.ID,
-				Detail: string(f.Type) + " → conn-rate lease control",
-			}
-			if !leaseActive {
-				c.Skipped = "no active enforce lease"
-			}
-			out.Candidates = append(out.Candidates, c)
-			if leaseActive {
-				out.WouldActCount++
+			if hasWorkload(f) {
+				c := Candidate{
+					Kind: "conn_rate", Target: f.Namespace + "/" + f.Pod, FindingID: f.ID,
+					Detail: string(f.Type) + " → conn-rate lease control",
+				}
+				if !leaseActive {
+					c.Skipped = "no active enforce lease"
+				}
+				out.Candidates = append(out.Candidates, c)
+				if leaseActive {
+					out.WouldActCount++
+				}
 			}
 			acted++
 			if f.Type == scandetect.FindingSYNFlood && e.cfg.ShieldSynPPS > 0 {
@@ -105,7 +110,7 @@ func (e *Engine) Preview(agents []models.AgentStatus) PreviewResult {
 		if acted >= e.cfg.MaxActionsPerTick {
 			break
 		}
-		if d.delta < e.cfg.UDPPacketDelta {
+		if d.delta < e.cfg.UDPPacketDelta || !blockableDst(d.dst) {
 			continue
 		}
 		if e.already("udp|" + d.dst) {
