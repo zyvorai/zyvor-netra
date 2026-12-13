@@ -34,6 +34,8 @@ kubectl -n netra-system get secret netra-auth \
   -o jsonpath='{.data.api-key}' | base64 -d; echo
 ```
 
+The generated API key is 16 letters and digits, short enough to type or paste into
+the password field (the agent key stays 64 characters; no one types it).
 `scripts/deploy-remote.sh` **mints a new random key** on each deploy unless you
 export `NETRA_API_KEY` yourself. It writes the key to `~/.netra/api-key` (mode
 600) and `~/.netra/env` so `netractl status` works without hand-exporting —
