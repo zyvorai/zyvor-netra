@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The Helm chart keeps one self-signed certificate across restarts.** The init container made a new certificate every time the controller pod started, so after every restart or upgrade the browser showed a certificate warning again and API clients that pinned the certificate broke. The chart now keeps one in the `netra-tls` Secret (`tls.persistCert`, default true) and reuses it on upgrade; delete the Secret to mint a new one. `tls.existingSecret` still serves your own certificate, and `tls.persistCert=false` restores the per-start certificate. The first upgrade to this version changes the certificate once.
+
 - **Menu descriptions and page headers say what the page is.** The hover text in the console menu no longer repeats "Observe-only", "Read-only" or "No payloads" on most entries (the page itself still says it where it matters, and the controls that do change something are labelled as such), and the small label above each page title now matches the page's menu name instead of a group name such as "Investigation" or "Insights".
 
 - **The console menu is regrouped.** Diagnostics held 21 pages, so it is split into **Network** (Health, Connect latency, Drops, Drops by reason, Congestion Map, Accept queues, HTTP & SNI, Topology, Insights) and **Datapath** (BPF Attachments, eBPF Maps, Route & link changes, Sysctl Audit, Process Integrity, Node Resources, Features). Detect, TLS fingerprints, Deny Preview and Deny Leases move to **Security**, next to Threat boards and Firewall. Top destinations and Ask Netra move to **Investigate**; **Reports** keeps Briefing, Shift handoff and Health score. No page id or URL changed.

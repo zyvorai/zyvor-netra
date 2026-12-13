@@ -1,7 +1,7 @@
 {{- $scheme := ternary "https" "http" .Values.tls.enabled -}}
 Netra {{ .Chart.AppVersion | default .Chart.Version }}
 
-  TLS: {{ if .Values.tls.enabled }}ENABLED (default) — self-signed in-pod cert via gen-cert init{{ else }}DISABLED — set tls.enabled=true for HTTPS{{ end }}
+  TLS: {{ if .Values.tls.enabled }}ENABLED (default) — self-signed cert kept in the netra-tls Secret (stable across restarts){{ else }}DISABLED — set tls.enabled=true for HTTPS{{ end }}
   Listen: {{ $scheme }}://netra.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}
 
 {{- if eq .Values.service.type "NodePort" }}

@@ -235,9 +235,13 @@ tls:
   # Set enabled=false only when TLS is terminated by a trusted proxy/ingress.
   enabled: true
   opensslImage: alpine/openssl:3.5.9
-  # kubernetes.io/tls Secret to serve instead of a cert minted per pod start. A
+  # kubernetes.io/tls Secret to serve instead of the chart's own certificate. A
   # stable cert lets API clients (netractl, Duvora) pin it across restarts.
   existingSecret: ""
+  # With no existingSecret, keep one self-signed certificate in the Secret
+  # netra-tls across restarts and upgrades, so a browser that accepted it once
+  # keeps accepting it. Set false to mint a fresh cert on every pod start.
+  persistCert: true
   # Bypass verify for the chart-generated self-signed cert (agent → controller).
   # Prefer a trusted cert/CA in hardened environments and set this false.
   agentInsecureSkipVerify: true
