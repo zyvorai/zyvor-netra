@@ -98,7 +98,7 @@ Frames for auto-capture sessions are written to classic PCAP files under
 `GET /api/v1/capture/history` with `artifactId` / `artifactFrames` /
 `artifactBytes`. Download: `GET /api/v1/capture/artifacts/{id}` (UI **Download**
 badge). Empty (header-only) PCAPs are discarded on finalize, and the sibling
-context file is discarded with them.
+context file is discarded with them. Files are created `0600` in a `0700` directory (an existing directory keeps its mode), and every record is clamped to the file's 9000-byte snaplen and to its own original length.
 
 The same moment also freezes a drop-incident JSON beside the PCAP
 (`{id}.context.json`). It records which node (name, hostname, kernel),
