@@ -67,11 +67,11 @@ func (s *captureSession) observeMeta(data []byte) {
 	defer s.mu.Unlock()
 	s.frames++
 	s.bytes += uint64(len(data))
-	// Wire frame: capture package prefixes a small header; protocol byte is
-	// best-effort. Unknown buckets as "other".
+	// Wire frame: the protocol byte is at offset 18 of the capture.Frame
+	// header (not in the packet data). Unknown buckets as "other".
 	proto := "other"
-	if len(data) > 22 {
-		switch data[22] {
+	if len(data) >= 20 {
+		switch data[18] {
 		case 6:
 			proto = "tcp"
 		case 17:

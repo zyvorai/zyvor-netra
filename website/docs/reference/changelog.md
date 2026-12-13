@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Capture session summaries counted every packet as "other".** The controller bucketed frames by `data[22]`, a byte of the Ethernet header, instead of the protocol byte at offset 18 of the capture frame header, so `protocolCounts` in `GET /api/v1/capture/summaries` and in capture history never showed tcp, udp or icmp. It now reads the frame's protocol byte.
+
 - **The Health page's detail tables group big counters too.** The cards for sockops state, matched DNS transactions, UDP and QUIC flows, TCP reset signals, program run counts and the "What Netra sees" tiles printed raw digits (`1459725`, `837774`) next to grouped ones elsewhere. Their counters now use the same `count()` helper (`1,459,725`). Process ids and cgroup ids stay as written, since grouping them would misread them.
 
 - **The Drops page shows when a kernel drop site was last seen in a readable form.** The drop-sites table printed the kernel monotonic clock as a raw 15-digit nanosecond number (`248596761527115`) under "LAST NS", which says nothing without the node's uptime. The column is now "LAST SEEN" and shows each row against the newest row of the same node (`latest`, `12s earlier`, `2m earlier`); the raw value stays in the tooltip.

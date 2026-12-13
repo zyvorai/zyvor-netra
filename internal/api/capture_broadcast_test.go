@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/zyvorai/netra/internal/capture"
 )
 
 // Two agent connections for one node both call broadcast. gorilla/websocket
@@ -59,5 +60,18 @@ func TestCaptureBroadcastIsSafeFromConcurrentSenders(t *testing.T) {
 	sess.mu.Unlock()
 	if n != 1 {
 		t.Fatalf("the browser was dropped after %d concurrent senders", 8)
+	}
+}
+
+// The wire frame's protocol byte is at offset 18 of the header; the summary
+// counts must bucket by it, not by a byte of the packet data.
+func TestCaptureObserveMetaBucketsByFrameProtocol(t *testing.T) {
+	sess := &captureSession{browsers: map[*websocket.Conn]struct{}{}, protoCounts: map[string]uint64{}, startedAt: time.Now()}
+	sess.observeMeta(capture.EncodeFrame(capture.Frame{OrigLen: 60, Family: 4, Protocol: 6, Data: make([]byte, 60)}))
+	sess.observeMeta(capture.EncodeFrame(capture.Frame{OrigLen: 60, Family: 4, Protocol: 17, Data: make([]byte, 60)}))
+	sess.observeMeta(capture.EncodeFrame(capture.Frame{OrigLen: 0, Family: 4, Protocol: 1}))
+	got := sess.summary().ProtocolCounts
+	if got["tcp"] != 1 || got["udp"] != 1 || got["icmp"] != 1 || got["other"] != 0 {
+		t.Fatalf("protocol counts wrong: %v", got)
 	}
 }
