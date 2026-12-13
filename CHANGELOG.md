@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Big counters read the same on the Drops, Drop reasons and Health pages.** The detail grids printed raw digits (`n=1248034`, `554761` retransmits) next to the compact figures in the page hero, which made large values hard to scan. They now show grouped digits (`1,248,034`) through one `count()` helper that also treats a missing value as 0 instead of printing `NaN`. The values themselves are unchanged.
+
 - **The console shows which version it is talking to.** Nothing in the UI said what build was running. Hovering the Netra logo in the top bar now shows the controller version from `/api/v1/status`, for example `Netra v0.33.0`.
 
 - **A namespace-scoped viewer can no longer read other namespaces through two compute-only POSTs.** `POST /api/v1/policies/simulate` evaluated the observed edges of every workload whose labels matched the candidate selector, in any namespace, and returned source and target names. `POST /api/v1/ebpf/netpol/default-deny/plan` matched its selector against every pod in the cluster and reported how many workloads matched and whether allow rules covered them, so a `team-a` credential could count `team-b`'s workloads. Both now need an unscoped credential, like `deny/preview` and `watchlist/match`; unscoped viewers are unaffected.

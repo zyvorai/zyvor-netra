@@ -7,6 +7,7 @@ import NamespaceDrift from '../components/NamespaceDrift';
 import ExeHashDrift from '../components/ExeHashDrift';
 import { classifyMissingMaps, missingMapMessage } from '../lib/missingMaps';
 import PagePulse from '../components/kit/PagePulse';
+import { count } from '../components/kit/format';
 import RankedList from '../components/kit/RankedList';
 import Section from '../components/kit/Section';
 import { countTone, scoreTone } from '../components/kit/tone';
@@ -62,11 +63,11 @@ export default function Health() {
 
     <Section eyebrow="TCP pulse" title="Sockops connection health" span={2}>
       <div className="metrics">
-        <div><b>{s.tcpConnections || 0}</b><span>connections</span></div>
+        <div><b>{count(s.tcpConnections)}</b><span>connections</span></div>
         <div><b>{ms(s.averageSrttUs)} ms</b><span>avg SRTT</span></div>
-        <div><b>{s.tcpRetransmissions || 0}</b><span>retransmits</span></div>
-        <div><b>{s.tcpRtos || 0}</b><span>RTOs</span></div>
-        <div><b>{s.tcpResets || 0}</b><span>RST packets</span></div><div><b>{s.healthScore ?? 100}</b><span>health score /100</span></div><div><b>{s.connectionAttempts || 0}</b><span>socket attempts</span></div><div><b>{s.estimatedConnectFailures || 0}</b><span>est. TCP failures</span></div>
+        <div><b>{count(s.tcpRetransmissions)}</b><span>retransmits</span></div>
+        <div><b>{count(s.tcpRtos)}</b><span>RTOs</span></div>
+        <div><b>{count(s.tcpResets)}</b><span>RST packets</span></div><div><b>{s.healthScore ?? 100}</b><span>health score /100</span></div><div><b>{count(s.connectionAttempts)}</b><span>socket attempts</span></div><div><b>{count(s.estimatedConnectFailures)}</b><span>est. TCP failures</span></div>
       </div>
     </Section>
 
@@ -85,9 +86,9 @@ export default function Health() {
     <Section eyebrow="DNS pulse" title={`${pct(s.dnsFailures || 0, s.dnsResponses || 0)} of matched answers failed`} tone={data ? (dnsFailRate > 0.05 ? 'warn' : 'ok') : undefined}
       about={<p>DNS timing covers matched plain UDP/53 transactions only; DoH, DoT and TCP DNS are intentionally not inferred.</p>}>
       <div className="metrics">
-        <div><b>{s.dnsQueries || 0}</b><span>queries</span></div>
-        <div><b>{s.dnsResponses || 0}</b><span>matched responses</span></div>
-        <div><b>{s.dnsFailures || 0}</b><span>rcode failures</span></div>
+        <div><b>{count(s.dnsQueries)}</b><span>queries</span></div>
+        <div><b>{count(s.dnsResponses)}</b><span>matched responses</span></div>
+        <div><b>{count(s.dnsFailures)}</b><span>rcode failures</span></div>
         <div><b>{ms(s.averageDnsLatencyUs)} ms</b><span>avg latency</span></div>
         <div><b>{ms(s.maxDnsLatencyUs)} ms</b><span>max latency</span></div>
       </div>

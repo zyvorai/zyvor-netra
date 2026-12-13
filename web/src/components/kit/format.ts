@@ -11,6 +11,12 @@ export function compact(n: number): string {
   return n.toFixed(abs < 10 && n !== 0 && !Number.isInteger(n) ? 1 : 0);
 }
 
+/** A whole counter with its digits grouped (1,248,034), for detail grids that show the exact value. Missing or non-numeric input is 0, never NaN. */
+export function count(n: unknown): string {
+  const v = Number(n);
+  return Number.isFinite(v) ? Math.round(v).toLocaleString() : '0';
+}
+
 export function bytes(n: number): string {
   if (!Number.isFinite(n)) return '—';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];

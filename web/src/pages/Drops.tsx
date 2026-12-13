@@ -4,6 +4,7 @@ import { navigate } from '../hooks/useInvestigation';
 import { captureScopeForFinding } from '../lib/investigation';
 import ExplainFinding from '../components/ExplainFinding';
 import PagePulse from '../components/kit/PagePulse';
+import { count } from '../components/kit/format';
 import { countTone } from '../components/kit/tone';
 import { useSeries } from '../components/kit/useSeries';
 import ErrorNote from '../components/ui/ErrorNote';
@@ -72,7 +73,7 @@ export default function Drops() {
       <section className="card span3">
         <p className="eyebrow">DROP INFO · KERNEL SITES</p>
         <h2 className="card-title">
-          {dropInfo?.totals?.drops ?? 0} attributed drops
+          {count(dropInfo?.totals?.drops)} attributed drops
           {dropInfo?.nodesNotReporting ? ` · ${dropInfo.nodesNotReporting} nodes not reporting` : ''}
         </h2>
         <p>bpf drop-info attribution (reason + kernel function). Sensor may be off on some nodes.</p>
@@ -86,7 +87,7 @@ export default function Drops() {
           {(dropInfo?.reasons || []).slice(0, 12).map((r: any, i: number) => (
             <div className="agent wide" key={i}>
               <b>{r.reason || 'reason'}</b>
-              <small>n={r.count ?? 0}</small>
+              <small>n={count(r.count)}</small>
             </div>
           ))}
           {(dropInfo?.flows || []).slice(0, 8).map((f: any, i: number) => (
@@ -96,7 +97,7 @@ export default function Drops() {
               </b>
               <span className="severity-badge warning">{f.reason || 'drop'}</span>
               <small>
-                {[f.node, f.location, f.count != null ? `n=${f.count}` : ''].filter(Boolean).join(' · ')}
+                {[f.node, f.location, f.count != null ? `n=${count(f.count)}` : ''].filter(Boolean).join(' · ')}
               </small>
             </div>
           ))}
@@ -112,7 +113,7 @@ export default function Drops() {
             <div className="agent wide" key={i}>
               <b>{e.type || e.kind || e.state || 'tcp'}</b>
               <small>
-                {[e.node, e.comm, e.dst || e.peer, e.count != null ? `n=${e.count}` : ''].filter(Boolean).join(' · ')}
+                {[e.node, e.comm, e.dst || e.peer, e.count != null ? `n=${count(e.count)}` : ''].filter(Boolean).join(' · ')}
               </small>
             </div>
           ))}
@@ -320,7 +321,7 @@ export default function Drops() {
                 <div className="datarow" key={i}>
                   <span>{d.reasonName || `reason #${d.reason}`}</span>
                   <span>{d.protocol || 'unknown'}</span>
-                  <span>{d.count}</span>
+                  <span>{count(d.count)}</span>
                   <span>{d.lastSeenNs || 0}</span>
                 </div>
               ))}
@@ -344,8 +345,8 @@ export default function Drops() {
                 <div className="datarow" key={i}>
                   <span>{q.interface}</span>
                   <span>{q.kind}</span>
-                  <span>{q.drops}</span>
-                  <span>{q.overlimits || 0}</span>
+                  <span>{count(q.drops)}</span>
+                  <span>{count(q.overlimits)}</span>
                 </div>
               ))}
             </div>
