@@ -52,3 +52,5 @@ See also: [competitive-quantum.md](competitive-quantum.md), [firewall.md](firewa
 ## Feed history, expiry and refresh
 
 Feed imports now support canonical indicators, optional TTL and revision guards, retained history and rollback, optional persistent journaling and leader-owned HTTPS refresh. See [Security intelligence and review](security-review.md) for environment variables, API routes and failure/expiry behavior. Feed updates never apply deny entries.
+
+A scheduled refresh whose source returns the same entries as the current revision extends that revision's expiry in place and does not publish a new revision, so a healthy source that rarely changes does not push your own revisions out of the 16 kept for rollback. A refresh that returns different entries publishes a new revision as usual.

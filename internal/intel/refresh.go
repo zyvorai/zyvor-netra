@@ -70,7 +70,11 @@ func (f *Feed) Refresh(ctx context.Context, c RefreshConfig, transport http.Roun
 	u, _ := url.Parse(c.URL)
 	u.RawQuery = ""
 	u.ForceQuery = false
-	_, err = f.Put(p, u.String(), "scheduled refresh", c.TTL, &revision)
+	const note = "scheduled refresh"
+	if _, renewed, rerr := f.RenewUnchanged(p, u.String(), note, c.TTL, revision); rerr != nil || renewed {
+		return rerr
+	}
+	_, err = f.Put(p, u.String(), note, c.TTL, &revision)
 	return err
 }
 func (f *Feed) RunRefresh(ctx context.Context, c RefreshConfig) {
