@@ -12,6 +12,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -183,6 +184,7 @@ func TestTeamsVerifyRefetchesOnKeyRotation(t *testing.T) {
 	if err := v.Verify(tok); err != nil {
 		t.Fatalf("expected the first token to verify, got %v", err)
 	}
+	v.now = func() time.Time { return time.Now().Add(2 * time.Minute) } // past the refetch floor
 	// Rotate to a brand new key/kid the verifier has never seen — its
 	// cached JWKS won't have it, so Verify must refetch rather than fail
 	// closed on a stale cache.
@@ -195,5 +197,51 @@ func TestTeamsVerifyRefetchesOnKeyRotation(t *testing.T) {
 	tok2 := signTestJWT(t, newPriv, f.kid, validTeamsClaims("app-123"))
 	if err := v.Verify(tok2); err != nil {
 		t.Fatalf("expected verification to refetch and succeed for a rotated key, got %v", err)
+	}
+}
+
+// "exp" is the only replay bound the Teams path has, so a token without one
+// must not pass.
+func TestTeamsVerifyRequiresExpiry(t *testing.T) {
+	f := newTeamsTestFixture(t)
+	v := f.verifier("app-123")
+	claims := validTeamsClaims("app-123")
+	delete(claims, "exp")
+	if err := v.Verify(signTestJWT(t, f.priv, f.kid, claims)); err == nil {
+		t.Fatal("a token with no exp was accepted")
+	}
+	claims["exp"] = 0
+	if err := v.Verify(signTestJWT(t, f.priv, f.kid, claims)); err == nil {
+		t.Fatal("a token with exp 0 was accepted")
+	}
+}
+
+// The kid in the header is read before the signature is checked, so anyone can
+// send a token naming a kid the cache lacks. That must not make the controller
+// fetch Microsoft's key list on every request.
+func TestTeamsUnknownKidDoesNotRefetchEveryRequest(t *testing.T) {
+	f := newTeamsTestFixture(t)
+	var hits int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]any{jwkFor(f.kid, &f.priv.PublicKey)}})
+	}))
+	defer srv.Close()
+	meta := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"jwks_uri": srv.URL})
+	}))
+	defer meta.Close()
+	clock := time.Now()
+	v := &TeamsVerifier{appID: "app-123", openIDConfigURL: meta.URL, httpClient: http.DefaultClient, now: func() time.Time { return clock }}
+	for i := 0; i < 20; i++ {
+		_ = v.Verify(signTestJWT(t, f.priv, "forged-kid", validTeamsClaims("app-123")))
+	}
+	if n := atomic.LoadInt32(&hits); n > 1 {
+		t.Fatalf("20 tokens with an unknown kid fetched the key list %d times", n)
+	}
+	clock = clock.Add(2 * time.Minute) // a real rotation is still picked up later
+	f.kid = "rotated"
+	if err := v.Verify(signTestJWT(t, f.priv, "rotated", validTeamsClaims("app-123"))); err != nil {
+		t.Fatalf("rotation after the cooldown: %v", err)
 	}
 }

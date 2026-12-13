@@ -32,6 +32,12 @@ const botFrameworkIssuer = "https://api.botframework.com"
 // handles Microsoft rotating keys between scheduled refreshes.
 const jwksCacheTTL = 24 * time.Hour
 
+// jwksMinRefresh is the shortest gap between two fetches of the key list. The
+// kid is read from the token header before the signature is checked, so anyone
+// can name a kid the cache lacks; without a floor each such request would make
+// the controller call Microsoft.
+const jwksMinRefresh = time.Minute
+
 // TeamsVerifier verifies inbound Bot Framework "Authorization: Bearer <jwt>"
 // tokens: RS256 signature against Microsoft's own published JWKS, plus the
 // fixed issuer and the configured Microsoft App ID as audience — the JWT
@@ -45,10 +51,11 @@ type TeamsVerifier struct {
 	httpClient      *http.Client
 	now             func() time.Time
 
-	mu        sync.Mutex
-	jwksURI   string
-	keys      map[string]*rsa.PublicKey
-	fetchedAt time.Time
+	mu          sync.Mutex
+	jwksURI     string
+	keys        map[string]*rsa.PublicKey
+	fetchedAt   time.Time
+	lastAttempt time.Time
 }
 
 // NewTeamsVerifier builds a verifier that only ever accepts tokens whose
@@ -119,7 +126,9 @@ func (v *TeamsVerifier) Verify(tokenString string) error {
 	if claims.Aud != v.appID {
 		return fmt.Errorf("chatops: unexpected JWT audience %q", claims.Aud)
 	}
-	if claims.Exp != 0 && v.now().Unix() > claims.Exp {
+	// exp is the only replay bound, so a token without one is refused rather
+	// than treated as valid forever.
+	if claims.Exp <= 0 || v.now().Unix() > claims.Exp {
 		return fmt.Errorf("chatops: JWT expired")
 	}
 	return nil
@@ -132,11 +141,22 @@ func (v *TeamsVerifier) Verify(tokenString string) error {
 func (v *TeamsVerifier) key(kid string) (*rsa.PublicKey, error) {
 	v.mu.Lock()
 	k, ok := v.keys[kid]
-	fresh := v.now().Sub(v.fetchedAt) < jwksCacheTTL
-	v.mu.Unlock()
+	now := v.now()
+	fresh := now.Sub(v.fetchedAt) < jwksCacheTTL
+	tooSoon := !v.lastAttempt.IsZero() && now.Sub(v.lastAttempt) < jwksMinRefresh
 	if ok && fresh {
+		v.mu.Unlock()
 		return k, nil
 	}
+	if tooSoon {
+		v.mu.Unlock()
+		if ok {
+			return k, nil // stale but known; the next scheduled refresh replaces it
+		}
+		return nil, fmt.Errorf("chatops: unknown JWT key id %q", kid)
+	}
+	v.lastAttempt = now
+	v.mu.Unlock()
 	if err := v.refresh(); err != nil {
 		return nil, err
 	}
