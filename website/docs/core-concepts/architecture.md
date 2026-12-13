@@ -6,32 +6,7 @@ sidebar_position: 1
 
 Netra has two workloads: a controller (`netrad`) that serves the API/UI and holds desired configuration, and a node agent (`netra-agent`) that owns the eBPF programs and maps on each Linux node.
 
-```text
-                  Browser / netractl / netra-mcp
-                               |
-                               v
-                    +---------------------+
-                    |       netrad        |
-                    |  API + UI + state   |
-                    +----------+----------+
-                               |
-                 desired config | node reports
-                               v
-       +------------------------------------------------+
-       |          netra-agent on every Linux node        |
-       |                                                  |
-       |  cgroup skb + socket hooks       optional TCX    |
-       |          |                         optional XDP  |
-       |          +------ Netra maps/ring buffer -------+ |
-       |                 /sys/fs/bpf/netra                |
-       +------------------------------------------------+
-
-         optional                         optional
-  +-------------------+             +-------------------+
-  | Kubernetes Cilium |             |    Hubble Relay    |
-  | NetworkPolicy API |             | Observer.GetFlows  |
-  +-------------------+             +-------------------+
-```
+![Netra architecture: Browser, netractl and netra-mcp talk to the netrad controller; netrad sends desired config to the netra-agent on every Linux node and gets node reports back; the agent's cgroup skb and socket hooks, and optional TCX and XDP programs, write to Netra maps and a ring buffer under /sys/fs/bpf/netra; the Kubernetes Cilium NetworkPolicy API and Hubble Relay are optional integrations beside netrad.](/img/architecture.svg)
 
 The agent owns its own programs and maps below `/sys/fs/bpf/netra` and attaches to Linux cgroup v2 for CNI-independent workload coverage — it does not touch `cilium_host`, Cilium's own maps, or assume any particular CNI is present. Cilium and Hubble are read as optional data sources, never a dependency.
 

@@ -51,29 +51,4 @@ When Cilium is enabled, the dashboard also exposes **Pods** and **VMs** (KubeVir
 
 ## Architecture
 
-```text
-                        Browser / netractl
-                               |
-                               v
-                    +---------------------+
-                    |      netrad        |
-                    | API + UI + state    |
-                    +----------+----------+
-                               |
-                 desired config| node reports
-                               v
-       +------------------------------------------------+
-       |          netra-agent on every Linux node      |
-       |                                                |
-       | cgroup skb + socket hooks       optional TCX   |
-       |          |                         optional XDP |
-       |          +------ Netra maps/ring buffer ------+
-       |                 /sys/fs/bpf/netra             |
-       +------------------------------------------------+
-
-         optional                         optional
-  +-------------------+             +-------------------+
-  | Kubernetes Cilium |             |   Hubble Relay    |
-  | NetworkPolicy API |             | Observer.GetFlows |
-  +-------------------+             +-------------------+
-```
+![Netra architecture: Browser, netractl and netra-mcp talk to the netrad controller; netrad sends desired config to the netra-agent on every Linux node and gets node reports back; the agent's cgroup skb and socket hooks, and optional TCX and XDP programs, write to Netra maps and a ring buffer under /sys/fs/bpf/netra; the Kubernetes Cilium NetworkPolicy API and Hubble Relay are optional integrations beside netrad.](ux/architecture.svg)

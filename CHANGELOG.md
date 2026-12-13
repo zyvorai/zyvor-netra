@@ -4,6 +4,8 @@
 
 - **Overview: the drop chapter ranks the kernel's drop reasons.** Under the four drop counters there is now a bar chart of the top five reasons the kernel gave for dropping packets (for example NO_SOCKET), summed over nodes. Each bar is a share of all drops, with the exact count beside it and the reason name in full on hover. The chart is hidden when no reason has a count. To feed it the Overview now asks for the top eight reasons per node instead of one.
 
+- **Docs: the architecture page has a real diagram.** The ASCII sketch of how the browser, `netrad`, the node agent and the optional Cilium and Hubble integrations fit together is replaced by an SVG, on both the docs site and the repo's `docs/architecture.md`. The boxes are solid-filled, so it reads on the light and dark themes, and the alt text describes the whole picture.
+
 - **`netractl policy gitops resync` and `policy archive import` stop on a flag they do not know.** Like `policy apply` and `rollback` before them, they ignored an unknown flag, so `policy archive import FILE --mod replace` ran with the default mode and `--confirm-risks high` sent no risk confirmation. Both now refuse an unknown flag, a value flag with no value and extra arguments before any request is sent.
 
 - **Overview: big numbers stay on one line, and the health score is a ring.** Counts in the Overview figure tiles that reached seven digits broke across two lines ("1,807,7" over "20"). From a million up they now read 1.8M, with the full number as the tile's hover title. In the Network health chapter the health score is drawn as a ring coloured by the page's usual good, warning and bad bands, with the number written inside it and read out to screen readers.
