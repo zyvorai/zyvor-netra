@@ -147,7 +147,7 @@ func fetchPeerFlows(ctx context.Context, client *http.Client, p Peer, q flowlog.
 		return flowlog.Result{}, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return flowlog.Result{}, fmt.Errorf("status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return flowlog.Result{}, fmt.Errorf("status %d: %s", resp.StatusCode, truncate(strings.TrimSpace(string(body)), 200))
 	}
 	var res flowlog.Result
 	if err := json.Unmarshal(body, &res); err != nil {

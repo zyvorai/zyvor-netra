@@ -107,6 +107,9 @@ var viewerPOSTUnscoped = map[string]bool{
 	// Matches the selector against every pod in the cluster and reports how
 	// many matched and whether allow rules cover them.
 	"POST /api/v1/ebpf/netpol/default-deny/plan": true,
+	// Previews every rule against every agent's counters in every namespace
+	// (hit count, packets, bytes) and diffs against all current leases.
+	"POST /api/v1/ebpf/denysets/plan": true,
 }
 
 // scopeFilteredGET lists reads whose handler itself keeps a scoped caller
