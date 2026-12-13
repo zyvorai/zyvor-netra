@@ -160,3 +160,52 @@ func TestSQLiteQueryPortFiltersBeforeTheLimit(t *testing.T) {
 		t.Fatalf("port 443 with limit 3: %+v", res)
 	}
 }
+
+func TestSQLiteKeepsDNSNameAndTLSSNI(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "flows.db")
+	s, err := Open(path, flowlog.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if err := s.Append([]flowlog.Record{{ObservedAt: now, Peer: "10.0.0.9", Port: 443, Packets: 1, DNSName: "api.example.com", TLSSNI: "api.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(s *Store) {
+		t.Helper()
+		res := s.Query(flowlog.Query{Limit: 10})
+		if len(res.Records) != 1 || res.Records[0].DNSName != "api.example.com" || res.Records[0].TLSSNI != "api.example.com" {
+			t.Fatalf("dns/sni lost: %+v", res.Records)
+		}
+	}
+	check(s)
+	_ = s.Close()
+	s2, err := Open(path, flowlog.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	check(s2)
+}
+
+func TestSQLiteMigratesOldDBWithoutDNSColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "flows.db")
+	s, err := Open(path, flowlog.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{`ALTER TABLE flows DROP COLUMN dns_name`, `ALTER TABLE flows DROP COLUMN tls_sni`} {
+		if _, err := s.db.Exec(q); err != nil {
+			t.Skip("drop column unsupported: ", err)
+		}
+	}
+	_ = s.Close()
+	s2, err := Open(path, flowlog.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	if err := s2.Append([]flowlog.Record{{ObservedAt: time.Now(), Peer: "1.1.1.1", Port: 1, Packets: 1, DNSName: "x"}}); err != nil {
+		t.Fatal(err)
+	}
+}
