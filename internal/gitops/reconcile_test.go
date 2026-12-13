@@ -198,3 +198,53 @@ func TestResyncRequiresConfirmedRiskForHighRisk(t *testing.T) {
 		t.Fatalf("expected success with a matching confirmed risk: %v", err)
 	}
 }
+
+// Two manifests for the same policy (a copy left in another file, or two
+// documents in one) used to be applied one after the other on every pass. Each
+// looked like a normal change over the other's result, so the live policy
+// flipped between them every interval and every flip wrote revisions and audit.
+func TestReconcileRefusesTwoManifestsForOnePolicy(t *testing.T) {
+	k, fk := newFakeKube(t)
+	st := store.New()
+	a := Manifest{Path: "a.yaml", JSON: manifestJSON(t, "prod", "web", `{"toCIDR":["10.0.0.0/24"]}`)}
+	b := Manifest{Path: "copy-of-a.yaml", JSON: manifestJSON(t, "prod", "web", `{"toCIDR":["10.9.0.0/24"]}`)}
+	other := Manifest{Path: "c.yaml", JSON: manifestJSON(t, "prod", "api", `{"toCIDR":["10.1.0.0/24"]}`)}
+
+	for pass := 0; pass < 2; pass++ {
+		out := Reconcile(context.Background(), k, st, []Manifest{a, b, other}, true)
+		if len(out) != 3 {
+			t.Fatalf("out=%#v", out)
+		}
+		for _, s := range out[:2] {
+			if s.Applied {
+				t.Fatalf("pass %d: %s was applied although another file defines the same policy", pass, s.Path)
+			}
+			if !strings.Contains(s.Error, "defined more than once") || !strings.Contains(s.Error, "a.yaml") || !strings.Contains(s.Error, "copy-of-a.yaml") {
+				t.Fatalf("pass %d: %s error = %q, want it to name both files", pass, s.Path, s.Error)
+			}
+		}
+		// A manifest nobody else claims is reconciled as usual.
+		if pass == 0 && (!out[2].Applied || out[2].Error != "") {
+			t.Fatalf("unrelated manifest was held back: %#v", out[2])
+		}
+	}
+	fk.mu.Lock()
+	_, wrote := fk.policies["prod/web"]
+	fk.mu.Unlock()
+	if wrote {
+		t.Fatal("the contested policy was written to the cluster")
+	}
+	if n := len(st.PolicyHistory("prod", "web", 10)); n != 0 {
+		t.Fatalf("%d revisions recorded for the contested policy", n)
+	}
+}
+
+// A policy defined once is reconciled normally.
+func TestReconcileSingleManifestIsNotMistakenForADuplicate(t *testing.T) {
+	k, _ := newFakeKube(t)
+	st := store.New()
+	out := Reconcile(context.Background(), k, st, []Manifest{{Path: "a.yaml", JSON: manifestJSON(t, "prod", "web", `{"toCIDR":["10.0.0.0/24"]}`)}}, true)
+	if !out[0].Applied {
+		t.Fatalf("%#v", out[0])
+	}
+}
