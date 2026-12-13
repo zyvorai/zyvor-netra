@@ -231,6 +231,58 @@ func (f *Feed) Put(p Preview, source, note string, ttl time.Duration, expected *
 	defer f.mu.Unlock()
 	return f.publishLocked(r, expected, ttl)
 }
+
+// RenewUnchanged extends the current revision's lifetime in place, without
+// publishing a new revision, when it was published by the same source and note
+// and carries exactly these entries. A scheduled refresh calls it so that a feed
+// that has not changed does not use up the 16-revision history, which would push
+// every operator-made revision out of rollback reach. It reports false, changing
+// nothing, when the current revision differs, was made by someone else, or has
+// moved since expected.
+func (f *Feed) RenewUnchanged(p Preview, source, note string, ttl time.Duration, expected uint64) (Status, bool, error) {
+	if f == nil || ttl <= 0 || ttl > 30*24*time.Hour {
+		return Status{}, false, nil
+	}
+	normalized := normalize(p.Entries)
+	if normalized.Dropped != 0 {
+		return Status{}, false, nil
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cur := f.currentLocked()
+	if f.unavailable || len(f.history) == 0 || cur.Revision != expected || cur.Source != source || cur.Note != note || !sameEntries(cur.Entries, normalized.Entries) {
+		return f.statusLocked(), false, nil
+	}
+	renewed := cloneRevision(cur)
+	renewed.UpdatedAt = time.Now().UTC()
+	t := renewed.UpdatedAt.Add(ttl)
+	renewed.ExpiresAt = &t
+	h := append(append([]Revision(nil), f.history[:len(f.history)-1]...), renewed)
+	if f.path != "" {
+		b, err := json.Marshal(h)
+		if err != nil {
+			return f.statusLocked(), false, err
+		}
+		if err = writeJournal(f.path, b); err != nil {
+			return f.statusLocked(), false, err
+		}
+	}
+	f.history = h
+	return f.statusLocked(), true, nil
+}
+
+func sameEntries(a, b []Entry) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 func (f *Feed) Rollback(revision uint64, expected *uint64) (Status, error) {
 	if f == nil {
 		return Status{Empty: true}, errors.New("intel unavailable")

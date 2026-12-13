@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A scheduled intel refresh no longer erases the rollback history.** Every refresh published a new revision even when the source had not changed, and the journal keeps only 16, so a feed refreshed every 15 minutes pushed every revision an operator had made out of reach in four hours (every minute at the shortest interval, in a quarter of an hour). A refresh that returns the same entries as the current scheduled revision now extends its expiry in place, written to the journal, and keeps the revision number. A refresh that returns different entries still publishes a new revision.
+
 - **A redirecting alert URL no longer looks like a delivered alert.** Webhook, Slack, Teams, Twilio, HTTP-bridge and metric-export clients followed redirects. A `301`, `302` or `303` on the POST is re-sent as a GET with no body, and the page it lands on answers `200`, so the alert was lost yet counted as delivered and never retried (a `http://` URL that redirects to `https://` does this). Custom headers such as API keys also went to the redirect target. A `3xx` reply is now a failed attempt: it is retried, logged and visible as a failure, and nothing is sent to the redirect target. Point the URL at its final address.
 
 - **Slack ChatOps confirmation buttons now expire.** The button carried the whole pending action but no issue time, so a `/netra mode enforce` confirmation clicked an hour later still applied, and it still applied after `NETRA_CHATOPS_ALLOW_MUTATIONS` had been turned off. The button now carries the time it was issued and is refused after five minutes, the same lifetime Teams confirmations already had, and a click while mutations are disabled is refused. Buttons issued before this change are refused and the command has to be re-run.

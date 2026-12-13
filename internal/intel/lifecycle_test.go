@@ -205,3 +205,95 @@ func TestRefreshCASAndCancellation(t *testing.T) {
 		t.Fatal("userinfo accepted")
 	}
 }
+
+func tlsFeed(t *testing.T, body *string) (*httptest.Server, RefreshConfig) {
+	t.Helper()
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, *body) }))
+	t.Cleanup(srv.Close)
+	return srv, RefreshConfig{URL: srv.URL, Interval: time.Minute, TTL: time.Hour}
+}
+
+// The history keeps 16 revisions and a refresh used to publish a new one every
+// interval even when the feed had not changed, so a minute-interval refresh
+// pushed every hand-made revision out in a quarter of an hour and an operator
+// could no longer roll back to one.
+func TestRefreshOfAnUnchangedFeedDoesNotUseUpHistory(t *testing.T) {
+	f := &Feed{}
+	f.Set(preview(t, "192.0.2.1"), "operator", "first")
+	f.Set(preview(t, "192.0.2.2"), "operator", "second")
+	body := "198.51.100.7"
+	srv, c := tlsFeed(t, &body)
+
+	if e := f.Refresh(context.Background(), c, srv.Client().Transport); e != nil {
+		t.Fatal(e)
+	}
+	if f.Status().Revision != 3 {
+		t.Fatalf("revision = %d after the first refresh, want 3", f.Status().Revision)
+	}
+	firstExpiry := *f.Status().ExpiresAt
+	time.Sleep(5 * time.Millisecond)
+	for i := 0; i < 30; i++ {
+		if e := f.Refresh(context.Background(), c, srv.Client().Transport); e != nil {
+			t.Fatal(e)
+		}
+	}
+	st := f.Status()
+	if st.Revision != 3 {
+		t.Fatalf("revision = %d after 30 unchanged refreshes, want it to stay 3", st.Revision)
+	}
+	if !st.ExpiresAt.After(firstExpiry) {
+		t.Fatal("an unchanged refresh did not extend the expiry; the feed would lapse while the source is healthy")
+	}
+	if len(f.History()) != 3 {
+		t.Fatalf("history holds %d revisions, want the 2 operator ones plus 1 refresh", len(f.History()))
+	}
+	if _, err := f.Rollback(1, nil); err != nil {
+		t.Fatalf("the operator's first revision can no longer be restored: %v", err)
+	}
+}
+
+func TestRefreshOfAChangedFeedStillPublishesARevision(t *testing.T) {
+	f := &Feed{}
+	body := "198.51.100.7"
+	srv, c := tlsFeed(t, &body)
+	for _, want := range []uint64{1, 1, 2, 2} {
+		if want == 2 && f.Status().Revision == 1 {
+			body = "198.51.100.8"
+		}
+		if e := f.Refresh(context.Background(), c, srv.Client().Transport); e != nil {
+			t.Fatal(e)
+		}
+		if got := f.Status().Revision; got != want {
+			t.Fatalf("revision = %d, want %d", got, want)
+		}
+	}
+	if f.Entries()[0].Value != "198.51.100.8" {
+		t.Fatalf("entries = %v", f.Entries())
+	}
+}
+
+// An extended expiry is written to the journal like any other change, so a
+// restart does not bring back the earlier, shorter one.
+func TestRenewedExpirySurvivesARestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "intel.json")
+	f, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := "198.51.100.7"
+	srv, c := tlsFeed(t, &body)
+	for i := 0; i < 2; i++ {
+		time.Sleep(5 * time.Millisecond)
+		if e := f.Refresh(context.Background(), c, srv.Client().Transport); e != nil {
+			t.Fatal(e)
+		}
+	}
+	want := *f.Status().ExpiresAt
+	g, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Status().Revision != 1 || !g.Status().ExpiresAt.Equal(want) {
+		t.Fatalf("reopened: revision %d expiry %v, want revision 1 expiry %v", g.Status().Revision, g.Status().ExpiresAt, want)
+	}
+}
