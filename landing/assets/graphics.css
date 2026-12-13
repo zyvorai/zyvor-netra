@@ -1,0 +1,27 @@
+/* Landing graphics: inline SVG drawn with the page's own tokens, so they follow
+   light/dark and the manual theme switch and add no image downloads. */
+:root{--g-ok:#1f9d55;--g-hold:#b7791f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--g-ok:#30d158;--g-hold:#ffb340}}
+:root[data-theme="dark"]{--g-ok:#30d158;--g-hold:#ffb340}
+
+.ico{display:block;width:30px;height:30px;margin:0 0 14px;fill:none;stroke:var(--accent-ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.diagram{max-width:var(--maxw);margin:44px auto 0;padding:0 20px}
+.diagram svg{display:block;width:100%;height:auto}
+.diagram figcaption{margin:14px auto 0;max-width:62ch;text-align:center;color:var(--dim);font-size:15px;line-height:1.45}
+.diagram text{font-family:var(--font);fill:var(--text)}
+.diagram .d-dim{fill:var(--dim)}
+.diagram .d-box{fill:var(--bg-alt);stroke:var(--line);stroke-width:1.2}
+.diagram .d-obs{fill:color-mix(in srgb,var(--accent-ink) 18%,transparent);stroke:var(--accent-ink);stroke-width:1.5}
+.diagram .d-enf{fill:color-mix(in srgb,var(--g-hold) 22%,transparent);stroke:var(--g-hold);stroke-width:1.5}
+.diagram .d-line{stroke:var(--dim);stroke-width:1.4;fill:none}
+.diagram .d-flow{stroke:var(--accent-ink);stroke-width:2;fill:none}
+.diagram .d-back{stroke:var(--g-ok);stroke-width:2;fill:none}
+.diagram .d-dash{stroke-dasharray:5 5}
+.diagram .d-arrow{fill:var(--dim)}
+.diagram .d-arrow-b{fill:var(--accent-ink)}
+.diagram .d-arrow-g{fill:var(--g-ok)}
+.diagram .t-strong{font-weight:650}
+.diagram .t-ok{fill:var(--g-ok);font-weight:650}
+.diagram .t-hold{fill:var(--g-hold);font-weight:650}
+@media (max-width:640px){.diagram text{font-size:inherit}}
