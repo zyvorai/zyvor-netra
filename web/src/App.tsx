@@ -67,7 +67,7 @@ import { isSearchShortcut, pageLabel } from './lib/palette';
 const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: string }>> = {
   connections: {
     eyebrow: 'Connections',
-    title: 'Follow every clue.',
+    title: 'Every observed connection.',
     lede: 'Native eBPF events, workload context, and honest explanations of observed outcomes.',
   },
   investigate: {
@@ -87,7 +87,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
   },
   handoff: {
     eyebrow: 'Shift handoff',
-    title: 'Pass the pager cleanly.',
+    title: 'Notes for the next on-call.',
     lede: 'On-call pack: report, playbook, coverage, fleet, audit and drop reasons. Observe-only — never extends a lease.',
   },
   slo: {
@@ -97,12 +97,12 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
   },
   'drop-reasons': {
     eyebrow: 'Drops by reason',
-    title: 'Why the datapath said no.',
+    title: 'Why packets were dropped.',
     lede: 'FastPath action/reason histogram across agents. Metadata only — no payloads.',
   },
   'listen-queues': {
     eyebrow: 'Accept queues',
-    title: 'Accept queues under pressure.',
+    title: 'TCP accept-queue depth.',
     lede: 'TCP listen depth and softirq/softnet histogram buckets from agents. Observe-only — never tunes the stack.',
   },
   'incident-timeline': {
@@ -117,7 +117,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
   },
   'incident-bundle': {
     eyebrow: 'Incident Bundle',
-    title: 'The last N minutes, as one safe-to-share file.',
+    title: 'A shareable incident snapshot.',
     lede: 'A redacted, hash-chained bundle built from stores Netra already keeps: metrics, flows, netlink changes, metadata, BPF state, leases, audit and a what-changed timeline. Read-only.',
   },
   'network-risk': {
@@ -147,12 +147,12 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
   },
   'ebpf-maps': {
     eyebrow: 'eBPF Maps',
-    title: 'What Netra pinned.',
+    title: 'Maps Netra has pinned.',
     lede: 'Desired map inventory under /sys/fs/bpf/netra — filled vs empty, entry samples. Never touches Cilium-owned maps.',
   },
   workloads: {
     eyebrow: 'Workloads',
-    title: 'Know the workload.',
+    title: 'Workloads and their network evidence.',
     lede: 'Explore identities and network evidence reported by Netra agents.',
   },
   explain: {
@@ -162,12 +162,12 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
   },
   pods: {
     eyebrow: 'Pods',
-    title: 'Pods.',
+    title: 'Pods and their network identity.',
     lede: 'Kubernetes workloads resolved from Netra’s cgroup map — identity for observe and leased enforce.',
   },
   vms: {
     eyebrow: 'VMs',
-    title: 'Virtual machines.',
+    title: 'Virtual machines and their traffic.',
     lede: 'KubeVirt and host VMM processes Netra can attribute through cgroup and process metadata.',
   },
   health: {
@@ -207,12 +207,12 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
   },
   'deny-preview': {
     eyebrow: 'Deny Preview',
-    title: 'Blast radius before you lease.',
+    title: 'What a deny would match.',
     lede: 'Review-only match of a proposed emergency deny against live agent counters or retained flow history. Applies nothing.',
   },
   'deny-leases': {
     eyebrow: 'Deny Leases',
-    title: 'What expires, and who changed it.',
+    title: 'Deny rules that expire.',
     lede: 'Read-only view of leased deny rules created by declarative denysets: expiring soon, the create/extend/expire/revoke timeline and the safety rails.',
   },
   netlink: {
@@ -222,7 +222,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
   },
   'bpf-attachments': {
     eyebrow: 'BPF Attachments',
-    title: 'What is attached — and what drifted.',
+    title: 'Attached programs and hook drift.',
     lede: 'Inventory of BPF programs the kernel reports. Missing Netra hooks mean restart the agent; Cilium programs are listed and left alone.',
   },
   detect: {
@@ -232,33 +232,33 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
   },
   surfaces: {
     eyebrow: 'Threat boards',
-    title: 'Observe-only fit boards.',
+    title: 'Encrypted, threat and fleet boards.',
     lede: 'P1–P5 metadata: JA3/JA4, encrypted DNS, shadow SaaS, destination risk, exfil/lateral drafts, compliance, fleet tenants — no decrypt, no payload export.',
   },
   features: {
     eyebrow: 'Features',
-    title: 'Turn capabilities on.',
+    title: 'Capabilities you can turn on.',
     lede: 'Install-time and controller/agent flags — DNS detect, scan detect, auto-mitigate, AI rewrite, GitOps, TLS fingerprints. Does not flip enforce or apply denies.',
   },
   insights: {
     eyebrow: 'Insights',
-    title: 'Behavior, rates, and exposure.',
+    title: 'Baselines, drift and exposure.',
     lede: 'Baselines, drift, and review-only remediation proposals derived from exact eBPF counters.',
   },
   topology: {
     eyebrow: 'Topology',
-    title: 'See the graph move.',
+    title: 'Observed traffic as a graph.',
     lede: 'The same observed-traffic dependency graph, live and force-directed — drift, rate-drift, and exposure findings overlaid as node color.',
   },
   'security-review': { eyebrow: 'Security', title: 'Review the evidence.', lede: 'Threat feed history, deny-rule suggestions and recent security signals on the same workload. Observe only.' },
   incidents: {
     eyebrow: 'Incidents',
-    title: 'When signals agree.',
+    title: 'Related signals, grouped.',
     lede: 'Health, drift, exposure, drops, and audit events joined by shared source — surfaced only when two or more independent signals point at the same place.',
   },
   ebpf: {
     eyebrow: 'Firewall',
-    title: 'Observe everywhere. Enforce when leased.',
+    title: 'Deny rules and emergency controls.',
     lede: 'Every configured rule in one place — deny lists, DDoS shield, and NetPol — plus emergency controls. Netra owns only /sys/fs/bpf/netra.',
   },
   flows: {
@@ -268,32 +268,32 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
   },
   policies: {
     eyebrow: 'Policies',
-    title: 'Cilium workbench.',
+    title: 'Cilium network policies.',
     lede: 'Plan and apply CiliumNetworkPolicy when CRDs are present. Standalone eBPF controls work without Cilium.',
   },
   audit: {
     eyebrow: 'Audit',
-    title: 'What changed.',
+    title: 'Who changed what.',
     lede: 'Controller audit trail for policy and datapath actions.',
   },
   report: {
     eyebrow: 'Briefing',
-    title: 'Brief the next operator.',
+    title: 'A health and drift briefing.',
     lede: 'A point-in-time health, drift, and incident briefing plus review-only playbook steps. Nothing on this page applies policy.',
   },
   scorecard: {
     eyebrow: 'Health score',
-    title: 'One number for the shift.',
+    title: 'Health score for the shift.',
     lede: 'Health, stale agents, detached programs, and blocked events folded into a 0–100 board. Observe-only.',
   },
   talkers: {
     eyebrow: 'Top destinations',
-    title: 'Who is talking the most.',
+    title: 'Where traffic is going.',
     lede: 'Top destination IPs by packet count from current agent reports. No payloads.',
   },
   fleet: {
     eyebrow: 'Fleet',
-    title: 'Every node, one glance.',
+    title: 'All nodes at a glance.',
     lede: 'Compact per-node agent inventory plus the eBPF hook/program coverage matrix — attached vs detached, missing maps.',
   },
   traffic: {
@@ -303,12 +303,12 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
   },
   capture: {
     eyebrow: 'Capture',
-    title: 'Watch the wire, live.',
+    title: 'Live packet capture.',
     lede: 'Filtered, time-bounded packet capture per node — full packet bytes by default. A standalone, fail-open eBPF observer; never affects the datapath verdict.',
   },
   metrics: {
     eyebrow: 'Metrics',
-    title: 'Every metric, every second.',
+    title: 'Per-second metrics.',
     lede: 'Host, network, workload, application and eBPF datapath metrics, collected per second on each node and streamed live. Dashboards build themselves from what the agents report.',
   },
   'metric-anomalies': {
@@ -318,7 +318,7 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
   },
   'metric-alerts': {
     eyebrow: 'Metric Alerts',
-    title: 'Alerts that wait before they shout.',
+    title: 'Alert rules and silences.',
     lede: 'Threshold and anomaly-rate rules with delays and hysteresis, delivered through the configured alert channels. Alerts never change the datapath.',
   },
 };

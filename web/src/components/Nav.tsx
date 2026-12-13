@@ -3,7 +3,8 @@ import DigestChip from './DigestChip';
 import ThemeMenu from './ThemeMenu';
 import { OPEN_PALETTE_EVENT } from './ui/CommandPalette';
 
-import { navGroups, type Page } from '../lib/navGroups';
+import { api } from '../api';
+import { hubbleIsOff, visibleNavGroups, type Page } from '../lib/navGroups';
 
 export type { Page };
 
@@ -20,6 +21,7 @@ export default function Nav({
   onLogout: () => void;
 }) {
   const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [hubbleOff, setHubbleOff] = useState(false);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
@@ -50,6 +52,16 @@ export default function Nav({
   useEffect(() => () => clearTimers(), []);
 
   useEffect(() => {
+    let live = true;
+    api<{ hubbleError?: string }>('/api/v1/status')
+      .then((st) => live && setHubbleOff(hubbleIsOff(st)))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!openGroup) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -76,7 +88,7 @@ export default function Nav({
           Netra
         </button>
         <div className="navlinks">
-          {navGroups.map((g) =>
+          {visibleNavGroups(hubbleOff).map((g) =>
             g.children ? (
               <div
                 key={g.label}
