@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,7 +32,7 @@ const maxResponseBytes = 4 << 20
 
 func newClient() *client {
 	base := strings.TrimRight(env("NETRA_URL", "https://127.0.0.1:30870"), "/")
-	hc := &http.Client{Timeout: 20 * time.Second}
+	hc := &http.Client{Timeout: 20 * time.Second, CheckRedirect: sameOriginRedirect}
 	if strings.EqualFold(strings.TrimSpace(os.Getenv("NETRA_TLS_INSECURE")), "true") {
 		hc.Transport = &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true}} // explicit local/self-signed opt-in
 	}
@@ -41,6 +42,19 @@ func newClient() *client {
 		actor:      env("NETRA_MCP_ACTOR", "mcp:hermes"),
 		httpClient: hc,
 	}
+}
+
+// sameOriginRedirect keeps the bearer key on the controller's own origin. Go
+// strips Authorization only when the host name changes, so a redirect to
+// another port or from https to http would still carry it.
+func sameOriginRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	if req.URL.Scheme != via[0].URL.Scheme || req.URL.Host != via[0].URL.Host {
+		return http.ErrUseLastResponse
+	}
+	return nil
 }
 
 func env(k, d string) string {

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -105,11 +106,26 @@ func tlsInsecure() bool {
 
 func httpClient(timeout time.Duration) *http.Client {
 	ensureConfig()
-	c := &http.Client{Timeout: timeout}
+	c := &http.Client{Timeout: timeout, CheckRedirect: sameOriginRedirect}
 	if tlsInsecure() {
 		c.Transport = &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true}} // self-signed / local opt-in
 	}
 	return c
+}
+
+// sameOriginRedirect lets a redirect stay on the controller's own origin
+// (scheme, host and port) and hands any other redirect back to the caller as
+// a plain 3xx. Go strips Authorization only when the host NAME changes, so it
+// would still send the API key to another port on the same host or from
+// https down to http.
+func sameOriginRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	if req.URL.Scheme != via[0].URL.Scheme || req.URL.Host != via[0].URL.Host {
+		return http.ErrUseLastResponse
+	}
+	return nil
 }
 
 func annotateTLSErr(err error) error {
