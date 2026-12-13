@@ -604,6 +604,23 @@ button.overview-link:hover { background: none; text-decoration: underline; }
 @media (min-width: 1200px) {
   .overview-chapter__figures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+.score-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  justify-self: start;
+}
+.score-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.score-ring__track { fill: none; stroke: var(--hairline-1); stroke-width: 9; }
+.score-ring__fill { fill: none; stroke: var(--text-secondary); stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray 0.6s ease; }
+.score-ring.tone-ok .score-ring__fill { stroke: #30d158; }
+.score-ring.tone-warn .score-ring__fill { stroke: #ffb340; }
+.score-ring.tone-bad .score-ring__fill { stroke: #ff453a; }
+.score-ring span { position: relative; font-size: 12px; color: var(--text-secondary); }
+.score-ring b { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; color: var(--text-primary); margin-right: 1px; }
+@media (prefers-reduced-motion: reduce) { .score-ring__fill { transition: none; } }
 .overview-signals {
   display: grid;
   gap: 6px;
