@@ -1080,6 +1080,11 @@ type ShieldConfig struct {
 	ICMPPPS       uint32   `json:"icmpPps,omitempty"`
 	OtherPPS      uint32   `json:"otherPps,omitempty"`
 	BurstSeconds  uint32   `json:"burstSeconds,omitempty"`
+	// AutoPrev is set only by the controller, when auto-mitigate changed the
+	// shield under an enforce lease. It holds the shield as it was before, and
+	// the controller puts it back when the lease ends. A shield written through
+	// the API never keeps this field, and an operator's own change clears it.
+	AutoPrev *ShieldConfig `json:"autoPrev,omitempty"`
 }
 
 type ShieldStats struct {

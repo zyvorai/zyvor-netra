@@ -461,7 +461,7 @@ func (e *Engine) tightenShield(kind string, pps uint32, ref string) bool {
 	if next.BurstSeconds == 0 {
 		next.BurstSeconds = 1
 	}
-	if _, err := e.store.SetShield(next, "automitigate"); err != nil {
+	if _, err := e.store.SetShieldAuto(next, "automitigate"); err != nil {
 		e.log.Warn("automitigate shield tighten failed", "err", err)
 		return false
 	}

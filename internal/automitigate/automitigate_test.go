@@ -500,3 +500,25 @@ func TestPreviewDoesNotCountAFindingWithoutAWorkload(t *testing.T) {
 		}
 	}
 }
+
+// The documented contract is that auto-mitigate fails open when the lease ends.
+// The shield has its own mode, so what the engine did to it must be undone too.
+func TestShieldTightenedByTheEngineIsUndoneWhenTheLeaseEnds(t *testing.T) {
+	eng, st := newEngine(t, testConfig(), nil, true)
+	eng.tick(agents("n1", udpRow("203.0.113.7", 1, 1_000)))
+	eng.tick(agents("n1", udpRow("203.0.113.7", 1, 1_000+500_000)))
+	sh := st.Config().Shield
+	if sh == nil || sh.Mode != "enforce" || sh.UDPPPS != 20000 {
+		t.Fatalf("engine did not tighten the shield: %+v", sh)
+	}
+	cfg, err := st.SetMode("observe", 0, "op")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Shield == nil || cfg.Shield.Mode != "off" || cfg.Shield.UDPPPS != 0 {
+		t.Fatalf("shield still enforcing after the lease ended: %+v", cfg.Shield)
+	}
+	if got := cfg.BlockedIPv4; len(got) != 1 {
+		t.Fatalf("blocked = %v: the deny rule is left for the datapath to ignore in observe mode", got)
+	}
+}
