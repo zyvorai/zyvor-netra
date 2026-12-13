@@ -69,7 +69,7 @@ func handleSlashCommand(w http.ResponseWriter, ctx context.Context, cfg Config, 
 		writeMessage(w, reply, nil)
 		return
 	}
-	writeMessage(w, reply, confirmBlocks(*pending))
+	writeMessage(w, reply, confirmBlocks(*pending, cfg.Now()))
 }
 
 // slackConversationKey identifies "this conversation" for Ask Netra's
@@ -107,7 +107,11 @@ func handleInteraction(w http.ResponseWriter, ctx context.Context, cfg Config, p
 		writeMessage(w, "Unrecognized interaction.", nil)
 		return
 	}
-	p, err := decodePending(payload.Actions[0].Value)
+	if !cfg.AllowMutations {
+		writeMessage(w, "Mutating commands are disabled on this integration; nothing was applied.", nil)
+		return
+	}
+	p, err := decodePendingAt(payload.Actions[0].Value, cfg.Now())
 	if err != nil {
 		writeMessage(w, "This confirmation has expired or is malformed; re-run the slash command.", nil)
 		return
@@ -134,7 +138,7 @@ func handleInteraction(w http.ResponseWriter, ctx context.Context, cfg Config, p
 // prompt for a pending mutation. "enforce" gets Slack's "danger" button
 // style as a visual cue; every other mutating command gets the plain
 // "primary" style.
-func confirmBlocks(p pendingAction) []map[string]any {
+func confirmBlocks(p pendingAction, at time.Time) []map[string]any {
 	style := "primary"
 	if containsEnforce(p.Body) {
 		style = "danger"
@@ -146,7 +150,7 @@ func confirmBlocks(p pendingAction) []map[string]any {
 				"type":      "button",
 				"text":      map[string]any{"type": "plain_text", "text": "Confirm"},
 				"action_id": pendingActionID,
-				"value":     encodePending(p),
+				"value":     encodePendingAt(p, at),
 				"style":     style,
 			},
 		}},

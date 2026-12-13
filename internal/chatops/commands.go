@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -24,20 +25,39 @@ type pendingAction struct {
 // so the block_actions handler always knows how to interpret the value.
 const pendingActionID = "netra_chatops_confirm"
 
-func encodePending(p pendingAction) string {
-	return p.Method + "|" + p.Path + "|" + base64.StdEncoding.EncodeToString([]byte(p.Body)) + "|" + p.Summary
+// pendingTTL is how long a Slack confirmation button stays usable. It matches
+// the Teams confirmation lifetime.
+const pendingTTL = teamsConfirmTTL
+
+var errPendingExpired = errors.New("this confirmation has expired")
+
+// encodePending stamps the action with the time it was issued:
+// <unix>|method|path|base64 body|summary.
+func encodePending(p pendingAction) string { return encodePendingAt(p, time.Now()) }
+
+func encodePendingAt(p pendingAction, at time.Time) string {
+	return strconv.FormatInt(at.Unix(), 10) + "|" + p.Method + "|" + p.Path + "|" + base64.StdEncoding.EncodeToString([]byte(p.Body)) + "|" + p.Summary
 }
 
-func decodePending(v string) (pendingAction, error) {
-	parts := strings.SplitN(v, "|", 4)
-	if len(parts) != 4 {
+func decodePending(v string) (pendingAction, error) { return decodePendingAt(v, time.Now()) }
+
+func decodePendingAt(v string, now time.Time) (pendingAction, error) {
+	parts := strings.SplitN(v, "|", 5)
+	if len(parts) != 5 {
 		return pendingAction{}, fmt.Errorf("malformed pending action")
 	}
-	body, err := base64.StdEncoding.DecodeString(parts[2])
+	issued, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil {
+		return pendingAction{}, fmt.Errorf("malformed pending action time")
+	}
+	if age := now.Sub(time.Unix(issued, 0)); age > pendingTTL || age < -time.Minute {
+		return pendingAction{}, errPendingExpired
+	}
+	body, err := base64.StdEncoding.DecodeString(parts[3])
 	if err != nil {
 		return pendingAction{}, fmt.Errorf("malformed pending action body")
 	}
-	return pendingAction{Method: parts[0], Path: parts[1], Body: string(body), Summary: parts[3]}, nil
+	return pendingAction{Method: parts[1], Path: parts[2], Body: string(body), Summary: parts[4]}, nil
 }
 
 func helpText(allowMutations bool) string {

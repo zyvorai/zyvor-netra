@@ -171,3 +171,54 @@ func TestNewHandlerPanicsWithoutSigningSecret(t *testing.T) {
 	}()
 	NewHandler(Config{Client: NewClient("http://example", "k")})
 }
+
+func interactionFor(p pendingAction, issued time.Time) url.Values {
+	payload := `{"type":"block_actions","user":{"id":"U123"},"actions":[{"action_id":"` + pendingActionID + `","value":"` + encodePendingAt(p, issued) + `"}]}`
+	return url.Values{"payload": {payload}}
+}
+
+var enforcePending = pendingAction{Method: "PUT", Path: "/api/v1/ebpf/mode?lease=15m", Body: `{"mode":"enforce"}`, Summary: "switch to enforce"}
+
+// A confirmation button carries no server-side state, so without an issue time it
+// stayed valid for as long as the message did: "enforce" confirmed an hour later,
+// from a prompt nobody remembered, still applied. Teams confirmations already end
+// after five minutes; Slack's now do too.
+func TestSlackConfirmationExpires(t *testing.T) {
+	called := false
+	c := fakeControllerClient(t, func(w http.ResponseWriter, r *http.Request) { called = true; w.Write([]byte(`{}`)) })
+	h := NewHandler(Config{SigningSecret: "shh", AllowMutations: true, Client: c})
+
+	rec := postSigned(t, h, "shh", interactionFor(enforcePending, time.Now().Add(-pendingTTL-time.Minute)))
+	if called {
+		t.Fatal("an expired confirmation reached the controller")
+	}
+	if !strings.Contains(rec.Body.String(), "expired") {
+		t.Fatalf("reply = %s, want it to say the confirmation expired", rec.Body.String())
+	}
+
+	called = false
+	postSigned(t, h, "shh", interactionFor(enforcePending, time.Now().Add(-pendingTTL+time.Minute)))
+	if !called {
+		t.Fatal("a confirmation inside the window was refused")
+	}
+}
+
+// Turning mutations off must also stop buttons that were issued while they were on.
+func TestSlackConfirmationRefusedWhenMutationsAreOff(t *testing.T) {
+	c := fakeControllerClient(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Fatal("mutations are disabled; the controller must not be called")
+	})
+	h := NewHandler(Config{SigningSecret: "shh", AllowMutations: false, Client: c})
+	rec := postSigned(t, h, "shh", interactionFor(enforcePending, time.Now()))
+	if !strings.Contains(rec.Body.String(), "disabled") {
+		t.Fatalf("reply = %s, want it to say mutating commands are disabled", rec.Body.String())
+	}
+}
+
+func TestPendingValueWithoutAnIssueTimeIsRefused(t *testing.T) {
+	// The format before issue times: method|path|base64 body|summary.
+	old := "PUT|/api/v1/ebpf/mode|e30=|switch"
+	if _, err := decodePending(old); err == nil {
+		t.Fatal("a value with no issue time was accepted")
+	}
+}
