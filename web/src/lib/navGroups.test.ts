@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 import { describe, expect, it } from 'vitest';
 import { pages } from './investigation';
-import { hubbleIsOff, navGroups, visibleNavGroups } from './navGroups';
+import { hubbleIsOff, navGroups, versionLabel, visibleNavGroups } from './navGroups';
 
 const navPages = navGroups.flatMap((g) => (g.page ? [g.page] : (g.children || []).map((c) => c.page)));
 
@@ -40,5 +40,20 @@ describe('Hubble stream in the menu', () => {
     expect(hubbleIsOff({ hubble: {} })).toBe(false);
     expect(hubbleIsOff({})).toBe(false);
     expect(hubbleIsOff(undefined)).toBe(false);
+  });
+});
+
+describe('versionLabel', () => {
+  it('shows the controller version with a leading v', () => {
+    expect(versionLabel({ version: '0.33.0' })).toBe('v0.33.0');
+  });
+  it('does not double a v the server already sent', () => {
+    expect(versionLabel({ version: 'v1.2.3' })).toBe('v1.2.3');
+  });
+  it('is empty when the status has no usable version', () => {
+    expect(versionLabel(undefined)).toBe('');
+    expect(versionLabel({})).toBe('');
+    expect(versionLabel({ version: '   ' })).toBe('');
+    expect(versionLabel({ version: 42 as unknown as string })).toBe('');
   });
 });
