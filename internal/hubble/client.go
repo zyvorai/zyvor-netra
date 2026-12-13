@@ -250,11 +250,13 @@ func MatchFlowJSON(raw []byte, filter Filter) bool {
 	if filter.Direction != "" && !strings.EqualFold(fmt.Sprint(m["trafficDirection"]), filter.Direction) {
 		return false
 	}
-	if filter.Namespace != "" && !endpointContains(m, "source", filter.Namespace, "") && !endpointContains(m, "destination", filter.Namespace, "") {
-		return false
-	}
-	if filter.Pod != "" && !endpointContains(m, "source", "", filter.Pod) && !endpointContains(m, "destination", "", filter.Pod) {
-		return false
+	if filter.Namespace != "" || filter.Pod != "" {
+		// Both fields must hold for the same endpoint, as the relay-side
+		// filter pairs them; matching them on different sides would admit
+		// another namespace's pod.
+		if !endpointContains(m, "source", filter.Namespace, filter.Pod) && !endpointContains(m, "destination", filter.Namespace, filter.Pod) {
+			return false
+		}
 	}
 	return true
 }
