@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **`netractl` and `netra-mcp` could forward the API key to another origin on a redirect.** Go strips the `Authorization` header only when the host name changes, so a redirect to another port on the same host, or from https down to http, still carried the bearer key (and replayed a 307 body). Both clients now follow redirects only within the controller's own scheme, host and port and return any other redirect as a plain 3xx response.
+
 - **The Health page stops re-downloading every agent's full status every 5 seconds.** It read `/api/v1/agents` (3 MB on the demo) on each refresh, only for the slowly changing rate-drop and ICMP rows. The four light calls still refresh every 5 s; the agent list refreshes every 30 s, and each call now fails on its own instead of one failure blanking the whole page.
 
 - **A flow filter on namespace and pod could return another namespace's pod.** The Hubble flow endpoints (`/api/v1/flows/stream`, `/flows/summary`, drop explain) re-check each decoded flow, but matched the namespace on one endpoint and the pod name on the other, so `namespace=team-a&pod=web` accepted a flow from `team-a/db-0` to `team-b/web-1`. Both fields must now hold for the same source or destination endpoint.
