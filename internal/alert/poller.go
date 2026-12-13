@@ -14,6 +14,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sort"
 	"time"
 
 	"github.com/zyvorai/netra/internal/ai"
@@ -239,7 +240,7 @@ func (p *Poller) dropSpikeEvents(now time.Time, agents []models.AgentStatus) []n
 			continue
 		}
 		for _, d := range a.KernelDrops {
-			key := fmt.Sprintf("%s/kernel/%d", a.Node, d.Reason)
+			key := fmt.Sprintf("%s/kernel/%d/%s", a.Node, d.Reason, d.Protocol)
 			delta, isSpike := p.dropBaseline.spike(key, now, d.Count, p.cfg.DropSpikeWindow, p.cfg.DropSpikeMultiplier, p.cfg.DropSpikeMinAbsolute)
 			if !isSpike {
 				continue
@@ -258,15 +259,29 @@ func (p *Poller) dropSpikeEvents(now time.Time, agents []models.AgentStatus) []n
 				out = append(out, ev)
 			}
 		}
+		// The agent reports one policy-drop row per flow, and many flows share a
+		// reason, so each row is its own counter with its own baseline: a key by
+		// reason alone would compare one flow's total with another's. A row seen
+		// for the first time only seeds its baseline. The rows of one reason
+		// that spiked this tick are reported together, with their deltas added.
+		spiked := map[uint8]uint64{}
 		for _, d := range a.PolicyDrops {
-			key := fmt.Sprintf("%s/policy/%d", a.Node, d.Reason)
+			key := fmt.Sprintf("%s/policy/%d/%d/%d/%d/%s:%d>%s:%d", a.Node, d.Family, d.Protocol, d.Direction, d.Reason, d.SrcAddr, d.SrcPort, d.DstAddr, d.DstPort)
 			delta, isSpike := p.dropBaseline.spike(key, now, d.Packets, p.cfg.DropSpikeWindow, p.cfg.DropSpikeMultiplier, p.cfg.DropSpikeMinAbsolute)
-			if !isSpike {
-				continue
+			if isSpike {
+				spiked[d.Reason] += delta
 			}
-			name := detective.ReasonName(d.Reason)
+		}
+		reasons := make([]int, 0, len(spiked))
+		for r := range spiked {
+			reasons = append(reasons, int(r))
+		}
+		sort.Ints(reasons)
+		for _, r := range reasons {
+			delta := spiked[uint8(r)]
+			name := detective.ReasonName(uint8(r))
 			if name == "" {
-				name = fmt.Sprintf("reason-%d", d.Reason)
+				name = fmt.Sprintf("reason-%d", r)
 			}
 			ev := notify.Event{
 				Source: "dropdiag-baseline", Kind: "policy-drop-spike", Severity: spikeSeverity(delta, p.cfg.DropSpikeMinAbsolute),

@@ -350,3 +350,61 @@ func TestEndToEndDispatch(t *testing.T) {
 	}
 	t.Fatal("event was not delivered end-to-end in time")
 }
+
+func policyRow(reason uint8, src string, sport uint16, packets uint64) models.PolicyDropStat {
+	return models.PolicyDropStat{Family: 4, Protocol: 6, Direction: 1, Reason: reason, SrcAddr: src, DstAddr: "10.0.0.9", SrcPort: sport, DstPort: 443, Packets: packets}
+}
+
+func policyAgent(rows ...models.PolicyDropStat) []models.AgentStatus {
+	return []models.AgentStatus{{Node: "n1", PolicyDrops: rows}}
+}
+
+// The agent reports one policy-drop row per flow, and many flows share a
+// reason. Counters of different flows must never be compared with each other.
+func TestPolicyDropSpikeDoesNotMixCountersOfDifferentFlows(t *testing.T) {
+	var published []notify.Event
+	p := newTestPoller(Config{}, &published)
+	now := time.Unix(1_700_000_000, 0)
+	for i := 0; i < 6; i++ {
+		// Two steady flows with the same reason: nothing is growing.
+		agents := policyAgent(policyRow(3, "10.0.0.1", 1111, 1_000_000), policyRow(3, "10.0.0.2", 2222, 100))
+		if evs := p.dropSpikeEvents(now.Add(time.Duration(i)*30*time.Second), agents); len(evs) != 0 {
+			t.Fatalf("tick %d: %d spike events for counters that did not move: %+v", i, len(evs), evs)
+		}
+	}
+}
+
+func TestPolicyDropSpikeReportsTheRealJumpOnceAndIgnoresNewRows(t *testing.T) {
+	var published []notify.Event
+	p := newTestPoller(Config{}, &published)
+	now := time.Unix(1_700_000_000, 0)
+	at := func(i int) time.Time { return now.Add(time.Duration(i) * 30 * time.Second) }
+	for i := 0; i < 4; i++ {
+		p.dropSpikeEvents(at(i), policyAgent(policyRow(3, "10.0.0.1", 1111, 1_000_000), policyRow(3, "10.0.0.2", 2222, 100)))
+	}
+	// Two flows jump together (6000 + 4000) and a third row appears with a large
+	// lifetime counter. Only the two jumps are news.
+	evs := p.dropSpikeEvents(at(4), policyAgent(
+		policyRow(3, "10.0.0.1", 1111, 1_006_000), policyRow(3, "10.0.0.2", 2222, 4_100), policyRow(3, "10.0.0.3", 3333, 5_000_000)))
+	if len(evs) != 1 {
+		t.Fatalf("want one event for the reason, got %d: %+v", len(evs), evs)
+	}
+	if evs[0].Kind != "policy-drop-spike" || evs[0].Value != 10000 || evs[0].Node != "n1" {
+		t.Fatalf("event = %+v, want policy-drop-spike with value 10000 on n1", evs[0])
+	}
+}
+
+// Rows for the same reason but another protocol are separate counters too.
+func TestKernelDropSpikeKeepsProtocolsApart(t *testing.T) {
+	var published []notify.Event
+	p := newTestPoller(Config{}, &published)
+	now := time.Unix(1_700_000_000, 0)
+	for i := 0; i < 6; i++ {
+		agents := []models.AgentStatus{{Node: "n1", KernelDrops: []models.KernelDropStat{
+			{Reason: 5, Protocol: "tcp", Count: 1_000_000}, {Reason: 5, Protocol: "udp", Count: 100},
+		}}}
+		if evs := p.dropSpikeEvents(now.Add(time.Duration(i)*30*time.Second), agents); len(evs) != 0 {
+			t.Fatalf("tick %d: %d spike events for counters that did not move: %+v", i, len(evs), evs)
+		}
+	}
+}
