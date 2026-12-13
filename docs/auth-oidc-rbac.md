@@ -116,6 +116,16 @@ Denials are logged (actor, role, needed role, route) and counted in
 
 ### Workload console sessions
 
+The console's websockets (pod shell, VM display, capture viewer) only accept a
+browser handshake whose `Origin` is the console's own address. The session cookie
+is `SameSite=Strict`, which keeps other sites out but not a page on a sibling
+host or another port of the same site, so a foreign origin is refused with 403.
+Requests with no `Origin` header (netractl, scripts) are unaffected. If the
+console is served from a different address than the API, list its origin in
+`NETRA_WS_ALLOWED_ORIGINS` (comma-separated, for example
+`https://console.example.com`). Behind a proxy that rewrites `Host`, the
+`X-Forwarded-Host` it sends is honoured.
+
 With the workload console on (`NETRA_WORKLOAD_CONSOLE=true`), opening a pod log
 stream, a pod shell or a VM display is an admin-only action and is recorded in
 the audit trail before the session opens:
