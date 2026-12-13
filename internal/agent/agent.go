@@ -1610,32 +1610,53 @@ func (a *Agent) replaceCIDRMaps(m4, m6 *ebpf.Map, rules []models.EBPFCIDRRule) e
 		return err
 	}
 	for _, r := range rules {
-		ip, n, err := net.ParseCIDR(r.CIDR)
-		if err != nil {
-			continue
-		}
-		ones, _ := n.Mask.Size()
 		for _, d := range dirs(r.Direction) {
-			if v4 := ip.To4(); v4 != nil {
-				var k [9]byte
-				native.PutUint32(k[0:4], uint32(8+ones))
-				k[4] = d
-				copy(k[5:9], v4)
-				if err := m4.Put(k, uint8(1)); err != nil {
+			k4, k6, is4, ok := cidrTrieKey(r.CIDR, d)
+			if !ok {
+				break
+			}
+			if is4 {
+				if err := m4.Put(k4, uint8(1)); err != nil {
 					return err
 				}
-			} else {
-				var k [21]byte
-				native.PutUint32(k[0:4], uint32(8+ones))
-				k[4] = d
-				copy(k[5:21], ip.To16())
-				if err := m6.Put(k, uint8(1)); err != nil {
-					return err
-				}
+			} else if err := m6.Put(k6, uint8(1)); err != nil {
+				return err
 			}
 		}
 	}
 	return nil
+}
+
+// cidrTrieKey builds the LPM-trie key (prefix length, direction, address) for
+// one CIDR. An IPv4-mapped IPv6 CIDR such as ::ffff:10.0.0.0/104 reads as IPv4
+// to net.ParseCIDR but keeps its 128-bit mask length; used as-is it makes an
+// IPv4 prefix longer than 32 bits, which the kernel rejects, and that one entry
+// would fail the whole config apply on every tick. A mapped CIDR of /96 or
+// longer is converted to the IPv4 CIDR it names; a shorter one stays IPv6.
+func cidrTrieKey(cidr string, dir byte) (k4 [9]byte, k6 [21]byte, is4, ok bool) {
+	ip, n, err := net.ParseCIDR(cidr)
+	if err != nil {
+		return k4, k6, false, false
+	}
+	ones, bits := n.Mask.Size()
+	v4 := ip.To4()
+	if v4 != nil && bits == 128 {
+		if ones < 96 {
+			v4 = nil
+		} else {
+			ones -= 96
+		}
+	}
+	if v4 != nil {
+		native.PutUint32(k4[0:4], uint32(8+ones))
+		k4[4] = dir
+		copy(k4[5:9], v4)
+		return k4, k6, true, true
+	}
+	native.PutUint32(k6[0:4], uint32(8+ones))
+	k6[4] = dir
+	copy(k6[5:21], ip.To16())
+	return k4, k6, false, true
 }
 
 func (a *Agent) replaceAllowedCIDRs(rules []models.EBPFCIDRRule) error {

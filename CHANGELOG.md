@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **One IPv4-mapped IPv6 CIDR rule could stop the agent applying any new config.** A rule such as `::ffff:10.0.0.0/104` is accepted by the controller, but the agent read it as IPv4 while keeping the 128-bit mask length, wrote an IPv4 trie key with a prefix beyond 32 bits, and the kernel rejected it, failing the whole config apply on every tick. The agent now converts a mapped CIDR of /96 or longer to the IPv4 CIDR it names and keeps a shorter one as IPv6.
 - **A failed attempt to force observe mode could leave the agent stuck in enforce after the lease expired.** `forceObserve` cleared the in-memory enforcement deadline before writing `config_map`, and the Run loop retries the local lease expiry only while that deadline is set, so one failed write left a stale deny state that nothing retried. The deadline is now cleared only after observe mode is written.
 - **`netractl` and `netra-mcp` could forward the API key to another origin on a redirect.** Go strips the `Authorization` header only when the host name changes, so a redirect to another port on the same host, or from https down to http, still carried the bearer key (and replayed a 307 body). Both clients now follow redirects only within the controller's own scheme, host and port and return any other redirect as a plain 3xx response.
 
