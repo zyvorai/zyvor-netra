@@ -504,7 +504,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/v1/metrics/alerts/silences/{id}", s.auth(http.HandlerFunc(s.metricsAlertUnsilence)))
 	mux.Handle("POST /api/v1/metrics/alerts/{id}/ack", s.auth(http.HandlerFunc(s.metricsAlertAck)))
 	mux.HandleFunc("/", s.serveWeb)
-	return requestLog(s.log, s.metricsData, securityHeaders(mux))
+	return requestLog(s.log, s.metricsData, securityHeaders(gzipJSON(mux)))
 }
 
 func (s *Server) cilium(next http.Handler) http.Handler {
