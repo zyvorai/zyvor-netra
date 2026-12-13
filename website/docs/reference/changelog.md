@@ -14,6 +14,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 - **A flow filter on namespace and pod could return another namespace's pod.** The Hubble flow endpoints (`/api/v1/flows/stream`, `/flows/summary`, drop explain) re-check each decoded flow, but matched the namespace on one endpoint and the pod name on the other, so `namespace=team-a&pod=web` accepted a flow from `team-a/db-0` to `team-b/web-1`. Both fields must now hold for the same source or destination endpoint.
 
+- **Disk space charts could show astronomically large usage on filesystems that report free blocks above total blocks.** Some network and FUSE filesystems do this, and the unsigned subtraction wrapped to about 2^64 for used space, reserved-for-root and inode usage. The differences are now floored at zero.
+
 - **A hostile or broken Redis or memcached endpoint could make the agent buffer an unbounded reply.** The TCP status reader capped the number of lines but not their length, so a peer streaming bytes without a newline was read into memory until the scrape timeout. The reply is now capped at 8 MiB and the scrape fails when it is exceeded.
 
 - **An application scrape target that redirected could receive the configured bearer token or basic-auth password.** Go drops credentials when the host name changes, but a redirect to another port on the same host (a different service) or from https to http still carried them, and a discovered target could send the agent to any URL. App scrapes now follow redirects only within the same scheme and host:port (at most five); anything else fails the scrape with a clear error.

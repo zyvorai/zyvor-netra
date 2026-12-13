@@ -67,6 +67,15 @@ func unescapeMount(s string) string {
 	return strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(s)
 }
 
+// sub is a-b floored at zero: some network and FUSE filesystems report
+// free counts above the totals, and unsigned underflow would chart ~2^64.
+func sub(a, b uint64) uint64 {
+	if b > a {
+		return 0
+	}
+	return a - b
+}
+
 func (f *Filesystems) Collect(_ time.Time, e *Emitter) error {
 	lines, err := readLines(f.fs.procPath("1", "mountinfo"))
 	if err != nil {
@@ -93,17 +102,17 @@ func (f *Filesystems) Collect(_ time.Time, e *Emitter) error {
 		lbl := map[string]string{"mount_point": m.point, "filesystem": m.fstype, "device": m.device}
 		sp := Chart{Context: "disk.space", ID: "disk_space_" + m.point, Family: "disk", Units: "GiB", Title: "Disk space usage", Type: "stacked", Labels: lbl}
 		e.Gauge(sp, "avail", float64(u.Avail)*bs/gib)
-		e.Gauge(sp, "used", float64(u.Blocks-u.Free)*bs/gib)
-		e.Gauge(sp, "reserved_for_root", float64(u.Free-u.Avail)*bs/gib)
-		usable := float64(u.Blocks - u.Free + u.Avail)
+		e.Gauge(sp, "used", float64(sub(u.Blocks, u.Free))*bs/gib)
+		e.Gauge(sp, "reserved_for_root", float64(sub(u.Free, u.Avail))*bs/gib)
+		usable := float64(sub(u.Blocks, u.Free) + u.Avail)
 		if usable > 0 {
-			e.Gauge(Chart{Context: "disk.space_utilization", ID: "disk_space_utilization_" + m.point, Family: "disk", Units: "%", Title: "Disk space utilization", Labels: lbl}, "used", float64(u.Blocks-u.Free)/usable*100)
+			e.Gauge(Chart{Context: "disk.space_utilization", ID: "disk_space_utilization_" + m.point, Family: "disk", Units: "%", Title: "Disk space utilization", Labels: lbl}, "used", float64(sub(u.Blocks, u.Free))/usable*100)
 		}
 		if u.Inodes > 0 {
 			in := Chart{Context: "disk.inodes", ID: "disk_inodes_" + m.point, Family: "disk", Units: "inodes", Title: "Disk inode usage", Type: "stacked", Labels: lbl}
 			e.Gauge(in, "avail", float64(u.InodesFree))
-			e.Gauge(in, "used", float64(u.Inodes-u.InodesFree))
-			e.Gauge(Chart{Context: "disk.inodes_utilization", ID: "disk_inodes_utilization_" + m.point, Family: "disk", Units: "%", Title: "Disk inode utilization", Labels: lbl}, "used", float64(u.Inodes-u.InodesFree)/float64(u.Inodes)*100)
+			e.Gauge(in, "used", float64(sub(u.Inodes, u.InodesFree)))
+			e.Gauge(Chart{Context: "disk.inodes_utilization", ID: "disk_inodes_utilization_" + m.point, Family: "disk", Units: "%", Title: "Disk inode utilization", Labels: lbl}, "used", float64(sub(u.Inodes, u.InodesFree))/float64(u.Inodes)*100)
 		}
 	}
 	if len(e.Samples()) == 0 && len(errs) > 0 {
