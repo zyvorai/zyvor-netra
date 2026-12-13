@@ -9,7 +9,7 @@ GET    /api/v1/intel/feed          # status + entries
 DELETE /api/v1/intel/feed          # clear (appends an empty revision)
 GET    /api/v1/intel/history       # last 16 revisions with entry snapshots
 POST   /api/v1/intel/rollback/{revision}  # restore a retained revision; applies nothing
-GET    /api/v1/intel/hits          # observe-only match against agents
+GET    /api/v1/intel/hits          # observe-only match against agents (?limit=, default 200, max 500)
 POST   /api/v1/intel/apply         # leased deny import (confirm required)
 POST   /api/v1/intel/preview       # parse only; still applies nothing
 ```
@@ -21,6 +21,17 @@ netractl intel rollback REVISION
 netractl intel hits
 netractl intel apply [--matched-only]
 ```
+
+## Match results
+
+`GET /api/v1/intel/hits` returns the feed status and a `match` object:
+`hits`, `count`, `checked` (feed entries read) and `capped`. Each hit has
+`type`, `value`, `kind` (`flow`, `event`, `dns` or `sni`), `node`, `namespace`,
+`pod`, `subject`, `packets` and `blocked`. `capped` is true only when a match
+was found and left out because of `limit`; a list that is exactly full is not
+capped. An IPv4 address that an agent reports as `::ffff:a.b.c.d` matches the
+feed's IPv4 entry. DNS and SNI entries match the name and its subdomains, not
+look-alike names.
 
 ## Apply gates
 

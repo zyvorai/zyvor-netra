@@ -37,7 +37,7 @@ enforce mode or apply deny rules.
 |----|----------|-----|-------|---------------|
 | `agent` | `agent.enabled` | DaemonSet present | cluster (Helm only) | on |
 | `cilium` | `cilium.enabled` | `NETRA_CILIUM_ENABLED` | controller | off (opt-in) |
-| `hubble` | `hubble.enabled` | `NETRA_HUBBLE_ENABLED` | controller | off (opt-in) |
+| `hubble` | `hubble.enabled` | `NETRA_HUBBLE_ENABLED` | controller | off (opt-in; the controller itself treats an unset variable as on, only `false` turns it off) |
 | `dns-detect` | `dnsdetect.enabled` | `NETRA_DNSDETECT_ENABLED` | controller | on (GA) |
 | `scan-detect` | `scandetect.enabled` | `NETRA_SCANDETECT_ENABLED` | controller | on (GA) |
 | `automitigate` | `automitigate.enabled` | `NETRA_AUTOMITIGATE_ENABLED` | controller | on (GA; lease-gated) |

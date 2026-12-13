@@ -29,7 +29,7 @@ Only cgroup IDs matching one or more configured workload scopes are inserted int
 - one or more exact labels;
 - exact cgroup ID for non-Kubernetes/systemd targeting.
 
-All supplied fields within one scope are ANDed. Multiple scopes are ORed.
+All supplied fields within one scope are ANDed, including an exact cgroup ID combined with a namespace, pod, owner or label: such a scope selects that cgroup only when the cgroup's pod matches every field. A scope with an exact cgroup ID alone also selects a cgroup the scan has no pod identity for, such as a systemd unit; a scope that adds a namespace, pod, owner or label selects nothing for a cgroup it cannot check. Multiple scopes are ORed. A pod reported with no UID is ignored when joining cgroups to pods.
 
 In selected mode, traffic that cannot be attributed to a selected cgroup is allowed by the custom Netra enforcement layer. TCX/XDP continue collecting visibility but do **not** block because those hooks do not provide a trustworthy workload cgroup identity for this implementation.
 
