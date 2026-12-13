@@ -103,7 +103,7 @@ export function visibleNavGroups(hubbleOff: boolean): NavGroup[] {
   return navGroups.map((g) => (g.children ? { ...g, children: g.children.filter((c) => c.page !== 'flows') } : g));
 }
 
-/** True when /api/v1/status says Hubble is off on purpose, not just unreachable. */
-export function hubbleIsOff(status: { hubbleError?: string } | undefined): boolean {
-  return /Hubble integration is disabled/i.test(status?.hubbleError || '');
+/** True when /api/v1/status says Hubble is off on purpose (`hubble: {enabled: false}`), not just unreachable (`hubbleError`). */
+export function hubbleIsOff(status: { hubble?: { enabled?: boolean } } | undefined): boolean {
+  return status?.hubble?.enabled === false;
 }

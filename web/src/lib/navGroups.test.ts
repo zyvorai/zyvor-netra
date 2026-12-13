@@ -35,10 +35,10 @@ describe('Hubble stream in the menu', () => {
   });
 
   it('only counts Hubble as off when the controller says it is disabled', () => {
-    expect(hubbleIsOff({ hubbleError: 'Hubble integration is disabled; Netra standalone eBPF remains available' })).toBe(true);
-    expect(hubbleIsOff({ hubbleError: 'rpc error: code = Unavailable desc = name resolver error' })).toBe(false);
+    expect(hubbleIsOff({ hubble: { enabled: false } })).toBe(true);
+    expect(hubbleIsOff({ hubble: { enabled: true } })).toBe(false);
+    expect(hubbleIsOff({ hubble: {} })).toBe(false);
     expect(hubbleIsOff({})).toBe(false);
     expect(hubbleIsOff(undefined)).toBe(false);
   });
 });
-
