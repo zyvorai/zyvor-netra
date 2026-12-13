@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, authHeaders } from '../api';
+import { api, authHeaders, HUBBLE_OFF_MESSAGE } from '../api';
 import FlowObserve from '../components/FlowObserve';
 import TerminalFrame from '../components/TerminalFrame';
 import PagePulse from '../components/kit/PagePulse';
@@ -113,6 +113,8 @@ export default function Flows() {
     }
   }
 
+  // Hubble switched off on purpose is a state, not a failure: no red chip, no retry hint.
+  const hubbleOff = summaryError.includes(HUBBLE_OFF_MESSAGE);
   const verdicts = summary?.verdicts || {};
   const protocols = summary?.protocols || {};
 
@@ -123,7 +125,7 @@ export default function Flows() {
         headline={summary ? (dropped ? `${dropped} of ${summary.total ?? 0} sampled flows dropped.` : `${summary.total ?? 0} flows sampled, none dropped.`) : undefined}
         tone={summary && dropped ? 'warn' : undefined}
         tick={summary}
-        error={summaryError || undefined}
+        error={summaryError && !hubbleOff ? summaryError : undefined}
         figures={[
           { label: 'flows sampled', value: summary ? (summary.total ?? 0) : undefined },
           { label: 'forwarded', value: summary ? (verdicts.FORWARDED ?? 0) : undefined },
@@ -166,7 +168,7 @@ export default function Flows() {
       <section className="card">
         <p className="eyebrow">FLOW SUMMARY</p>
         <h2 className="card-title">Why flows dropped</h2>
-        <ErrorNote error={summaryError} />
+        {hubbleOff ? <p className="kit-caption">{HUBBLE_OFF_MESSAGE}</p> : <ErrorNote error={summaryError} />}
         <RankedList
           limit={4}
           mono={false}
