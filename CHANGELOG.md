@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The console no longer adds a rule for root from an empty UID box.** Clicking "Add UID" with the box empty (on the UID socket deny and the allow-exception UID cards) sent `uid: 0`, because an empty string converts to the number 0, and the controller stored a deny rule for root. Found by clicking it on the demo. The boxes now accept only a whole number up to 4294967295 and show "Enter a whole-number UID" otherwise; editing a UID rule is checked the same way. An explicit `0` typed on purpose still works.
+
 - **Connection investigation filters by port before it applies the row limit.** The `port` filter ran after the flow history had already been cut to its newest rows, so a busy install could answer "no flows on that port" while older matching rows existed. The port is now part of the flow-history query (both the in-memory and the SQLite backends), so the limit applies to matching rows only.
 
 - **Reading the MCP digest resource no longer moves the on-call fingerprint.** `netra://ai/digest` fetched `/api/v1/ai/digest` without `peek=1`, and that endpoint advances a shared "last fingerprint" slot unless asked to peek, so a client that only listed or read resources changed what the next on-call poll reported as changed. The resource now peeks, like the `netra_ai_digest` tool does when polling.
