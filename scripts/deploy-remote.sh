@@ -92,7 +92,7 @@ ALLOW_UNAUTH_LOCAL="${NETRA_ALLOW_UNAUTHENTICATED:-false}"
 # No well-known default: a published admin key on a reachable NodePort is an open door.
 # Unless NETRA_API_KEY is set, mint a random one. It is written to ~/.netra/api-key on the host;
 # sign in to the dashboard as admin with that key as the password (the UI probes /api/v1/fleet).
-API_KEY_LOCAL="${NETRA_API_KEY:-$(openssl rand -hex 24)}"
+API_KEY_LOCAL="${NETRA_API_KEY:-$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | cut -c1-16)}"
 AGENT_KEY_LOCAL="${NETRA_AGENT_KEY:-$(openssl rand -hex 32)}"
 # Node agent is required for dashboard data. Default on for k3s/k8s deploys;
 # --quick and explicit NETRA_AGENT_ENABLED=false leave it off.
