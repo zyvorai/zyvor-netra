@@ -101,7 +101,7 @@ func New(cfg Config) (*Sink, error) {
 	if cfg.URL == "" {
 		return nil, errors.New("webhook: Config.URL is required")
 	}
-	return &Sink{cfg: cfg, client: &http.Client{Timeout: cfg.Timeout}}, nil
+	return &Sink{cfg: cfg, client: &http.Client{Timeout: cfg.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
 // Name returns the sink's configured name.

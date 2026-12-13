@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -105,5 +106,32 @@ func TestSeverityGE(t *testing.T) {
 		if got := severityGE(c.a, c.b); got != c.want {
 			t.Errorf("severityGE(%q,%q)=%v want %v", c.a, c.b, got, c.want)
 		}
+	}
+}
+
+// A redirect on a POST (a moved URL, http to https) is followed by Go as a GET
+// with no body for 301, 302 and 303, and the page it lands on answers 200. The
+// alert was never delivered, yet the send counted as a success and was never
+// retried. It must fail, naming the redirect, and never reach the target.
+func TestSendDoesNotFollowRedirects(t *testing.T) {
+	var reached atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached.Add(1) }))
+	defer target.Close()
+	for _, code := range []int{301, 302, 303, 307, 308} {
+		redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, target.URL, code)
+		}))
+		s, err := New(Config{Name: "n", URL: redirector.URL, Headers: map[string]string{"X-Api-Key": "k"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = s.Send(context.Background(), Event{Severity: "critical", Kind: "k"})
+		redirector.Close()
+		if err == nil || !strings.Contains(err.Error(), "status") {
+			t.Fatalf("redirect %d: err = %v, want a failure naming the status", code, err)
+		}
+	}
+	if n := reached.Load(); n != 0 {
+		t.Fatalf("the redirect target was contacted %d times; the payload and headers must stay with the configured URL", n)
 	}
 }

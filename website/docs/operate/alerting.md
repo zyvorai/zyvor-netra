@@ -62,6 +62,8 @@ export NETRA_ALERT_CHANNELS='[
 Shared optional fields on every channel: `minSeverity` (`info`/`warning`/`critical`,
 default `info`), `timeout` (Go duration, default `5s`), `maxAttempts` (default `3`).
 
+A channel's URL must answer the POST itself. Redirects are not followed: a `3xx` reply counts as a failed attempt (and is retried), so point the URL at the final address, for example `https://` rather than a `http://` that redirects. Following one would turn the POST into a GET with no alert body, which the target answers `200`, and the alert would look delivered.
+
 ### HTTP bridge envelope
 
 ```json

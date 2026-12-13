@@ -50,7 +50,7 @@ func NewHTTPBridgeChannel(cfg HTTPBridgeConfig) (Channel, error) {
 	}
 	return &httpBridgeChannel{
 		cfg:    cfg,
-		client: &http.Client{Timeout: cfg.timeout},
+		client: &http.Client{Timeout: cfg.timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
 

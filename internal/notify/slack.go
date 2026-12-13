@@ -56,7 +56,7 @@ func NewSlackChannel(cfg SlackConfig) (Channel, error) {
 	}
 	return &slackChannel{
 		cfg:    cfg,
-		client: &http.Client{Timeout: cfg.timeout},
+		client: &http.Client{Timeout: cfg.timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
 

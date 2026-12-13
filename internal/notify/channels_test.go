@@ -274,3 +274,28 @@ func TestSMSBodyKeepsValidUTF8(t *testing.T) {
 		t.Fatalf("invalid or too long: valid=%v len=%d", utf8.ValidString(got), len(got))
 	}
 }
+
+// A redirect would be followed as a GET without the alert body and read as a
+// success. Every notify channel reports it as a failure instead.
+func TestBridgeDoesNotFollowRedirects(t *testing.T) {
+	var reached atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached.Add(1) }))
+	defer target.Close()
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusMovedPermanently)
+	}))
+	defer redirector.Close()
+	ch, err := NewHTTPBridgeChannel(HTTPBridgeConfig{
+		base: base{name: "br", minSeverity: "info", timeout: time.Second, maxAttempts: 1},
+		URL:  redirector.URL,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ch.Send(context.Background(), Event{Severity: "warning", Kind: "k", Subject: "s", Message: "m"}); err == nil {
+		t.Fatal("a redirected send reported success")
+	}
+	if reached.Load() != 0 {
+		t.Fatal("the redirect target was contacted")
+	}
+}
