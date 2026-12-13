@@ -128,3 +128,31 @@ func TestResolveNode(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// A policy-drop spike is about one reason. The capture filter must come from a
+// flow dropped for that reason, not from the node's biggest row of any reason
+// (a cumulative counter, so usually an old, steady one).
+func TestAutoCaptureFilterFollowsTheReasonThatSpiked(t *testing.T) {
+	var got []models.CaptureSpec
+	auto := NewAutoCapture(discardLogger(), AutoConfig{Enabled: true, Duration: time.Minute, Cooldown: time.Hour, MaxPPS: 500, MaxConcurrent: 5},
+		func(spec models.CaptureSpec) models.CaptureSpec { got = append(got, spec); return spec },
+		func(string) *models.CaptureSpec { return nil }, func() int { return 0 }, func(notify.Event) bool { return true })
+	agents := []models.AgentStatus{{Node: "n1", PolicyDrops: []models.PolicyDropStat{
+		{Reason: 5, Protocol: 17, DstAddr: "10.9.9.9", DstPort: 53, Packets: 9_000_000}, // biggest, another reason
+		{Reason: 3, Protocol: 6, DstAddr: "10.0.0.5", DstPort: 443, Packets: 120},       // the reason that spiked
+		{Reason: 3, Protocol: 6, DstAddr: "10.0.0.6", DstPort: 8443, Packets: 40},
+	}}}
+	name := policyReasonName(3)
+	if name == policyReasonName(5) {
+		t.Fatalf("test needs two reasons with different names, both are %q", name)
+	}
+	auto.MaybeStart(time.Now(), notify.Event{
+		Source: "dropdiag-baseline", Kind: "policy-drop-spike", Severity: "critical", Subject: "n1/" + name, Node: "n1",
+	}, agents)
+	if len(got) != 1 {
+		t.Fatalf("started %d captures", len(got))
+	}
+	if got[0].Host != "10.0.0.5" || got[0].Port != 443 || got[0].Protocol != "tcp" {
+		t.Fatalf("filter = %s %s:%d, want tcp 10.0.0.5:443 (the largest flow of reason %q)", got[0].Protocol, got[0].Host, got[0].Port, name)
+	}
+}
