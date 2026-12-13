@@ -277,7 +277,7 @@ func (s *Store) SetMode(mode string, lease time.Duration, actor string) (models.
 	defer s.mu.Unlock()
 	s.normalizeLocked(time.Now())
 	before := cloneConfig(s.config)
-	auditLen := len(s.audit)
+	auditLen := s.auditMark()
 	s.config.Mode = mode
 	s.config.EnforceUntil = nil
 	s.config.LeaseSeconds = 0
@@ -290,7 +290,7 @@ func (s *Store) SetMode(mode string, lease time.Duration, actor string) (models.
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.mode", Target: mode, Details: map[string]any{"leaseSeconds": s.config.LeaseSeconds}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -443,7 +443,7 @@ func (s *Store) AddBlocked(ip, actor string) (models.EBPFFastPathConfig, error) 
 		}
 	}
 	before := cloneConfig(s.config)
-	auditLen := len(s.audit)
+	auditLen := s.auditMark()
 	s.config.BlockedIPv4 = append(s.config.BlockedIPv4, ip)
 	sort.Strings(s.config.BlockedIPv4)
 	s.config.Revision++
@@ -451,7 +451,7 @@ func (s *Store) AddBlocked(ip, actor string) (models.EBPFFastPathConfig, error) 
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -462,7 +462,7 @@ func (s *Store) DelBlocked(ip, actor string) (models.EBPFFastPathConfig, error) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := cloneConfig(s.config)
-	auditLen := len(s.audit)
+	auditLen := s.auditMark()
 	out := s.config.BlockedIPv4[:0]
 	for _, x := range s.config.BlockedIPv4 {
 		if x != ip {
@@ -476,7 +476,7 @@ func (s *Store) DelBlocked(ip, actor string) (models.EBPFFastPathConfig, error) 
 		s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 		if err := s.persistLocked(); err != nil {
 			s.config = before
-			s.audit = s.audit[:auditLen]
+			s.rollbackAuditLocked(auditLen)
 			s.reconcileRuleIndexLocked("system", time.Now().UTC())
 			return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 		}
@@ -492,7 +492,7 @@ func (s *Store) AddBlockedIPv6(ip, actor string) (models.EBPFFastPathConfig, err
 			return cloneConfig(s.config), nil
 		}
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedIPv6 = append(s.config.BlockedIPv6, ip)
 	sort.Strings(s.config.BlockedIPv6)
 	s.config.Revision++
@@ -500,7 +500,7 @@ func (s *Store) AddBlockedIPv6(ip, actor string) (models.EBPFFastPathConfig, err
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -510,7 +510,7 @@ func (s *Store) AddBlockedIPv6(ip, actor string) (models.EBPFFastPathConfig, err
 func (s *Store) DelBlockedIPv6(ip, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]string, 0, len(s.config.BlockedIPv6))
 	for _, x := range s.config.BlockedIPv6 {
 		if x != ip {
@@ -526,7 +526,7 @@ func (s *Store) DelBlockedIPv6(ip, actor string) (models.EBPFFastPathConfig, err
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -546,7 +546,7 @@ func (s *Store) AddSynDrop(entry models.EBPFSynDropEntry, actor string) (models.
 			return cloneConfig(s.config), nil
 		}
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.SynDrop = append(s.config.SynDrop, entry)
 	sort.Slice(s.config.SynDrop, func(i, j int) bool {
 		if s.config.SynDrop[i].Direction == s.config.SynDrop[j].Direction {
@@ -558,7 +558,7 @@ func (s *Store) AddSynDrop(entry models.EBPFSynDropEntry, actor string) (models.
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.syndrop.add", Target: entry.Address, Details: map[string]any{"direction": entry.Direction}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -567,7 +567,7 @@ func (s *Store) AddSynDrop(entry models.EBPFSynDropEntry, actor string) (models.
 func (s *Store) DelSynDrop(entry models.EBPFSynDropEntry, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]models.EBPFSynDropEntry, 0, len(s.config.SynDrop))
 	for _, x := range s.config.SynDrop {
 		if x != entry {
@@ -582,7 +582,7 @@ func (s *Store) DelSynDrop(entry models.EBPFSynDropEntry, actor string) (models.
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.syndrop.delete", Target: entry.Address, Details: map[string]any{"direction": entry.Direction}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -599,7 +599,7 @@ func (s *Store) AddSynDropCIDR(entry models.EBPFSynDropCIDR, actor string) (mode
 			return cloneConfig(s.config), nil
 		}
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.SynDropCIDR = append(s.config.SynDropCIDR, entry)
 	sort.Slice(s.config.SynDropCIDR, func(i, j int) bool {
 		if s.config.SynDropCIDR[i].Direction == s.config.SynDropCIDR[j].Direction {
@@ -611,7 +611,7 @@ func (s *Store) AddSynDropCIDR(entry models.EBPFSynDropCIDR, actor string) (mode
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.syndropcidr.add", Target: entry.CIDR, Details: map[string]any{"direction": entry.Direction}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -620,7 +620,7 @@ func (s *Store) AddSynDropCIDR(entry models.EBPFSynDropCIDR, actor string) (mode
 func (s *Store) DelSynDropCIDR(entry models.EBPFSynDropCIDR, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]models.EBPFSynDropCIDR, 0, len(s.config.SynDropCIDR))
 	for _, x := range s.config.SynDropCIDR {
 		if x != entry {
@@ -635,7 +635,7 @@ func (s *Store) DelSynDropCIDR(entry models.EBPFSynDropCIDR, actor string) (mode
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.syndropcidr.delete", Target: entry.CIDR, Details: map[string]any{"direction": entry.Direction}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -649,7 +649,7 @@ func (s *Store) AddCIDR(rule models.EBPFCIDRRule, actor string) (models.EBPFFast
 			return cloneConfig(s.config), nil
 		}
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedCIDRs = append(s.config.BlockedCIDRs, rule)
 	sort.Slice(s.config.BlockedCIDRs, func(i, j int) bool {
 		if s.config.BlockedCIDRs[i].Direction == s.config.BlockedCIDRs[j].Direction {
@@ -662,7 +662,7 @@ func (s *Store) AddCIDR(rule models.EBPFCIDRRule, actor string) (models.EBPFFast
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -672,7 +672,7 @@ func (s *Store) AddCIDR(rule models.EBPFCIDRRule, actor string) (models.EBPFFast
 func (s *Store) DelCIDR(rule models.EBPFCIDRRule, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	restoreIndex := s.snapshotRuleIndexLocked()
 	out := make([]models.EBPFCIDRRule, 0, len(s.config.BlockedCIDRs))
 	for _, x := range s.config.BlockedCIDRs {
@@ -689,7 +689,7 @@ func (s *Store) DelCIDR(rule models.EBPFCIDRRule, actor string) (models.EBPFFast
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		restoreIndex()
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -704,7 +704,7 @@ func (s *Store) AddPortRule(rule models.EBPFPortRule, actor string) (models.EBPF
 			return cloneConfig(s.config), nil
 		}
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedPorts = append(s.config.BlockedPorts, rule)
 	sort.Slice(s.config.BlockedPorts, func(i, j int) bool {
 		a, b := s.config.BlockedPorts[i], s.config.BlockedPorts[j]
@@ -721,7 +721,7 @@ func (s *Store) AddPortRule(rule models.EBPFPortRule, actor string) (models.EBPF
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -731,7 +731,7 @@ func (s *Store) AddPortRule(rule models.EBPFPortRule, actor string) (models.EBPF
 func (s *Store) DelPortRule(rule models.EBPFPortRule, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	restoreIndex := s.snapshotRuleIndexLocked()
 	out := make([]models.EBPFPortRule, 0, len(s.config.BlockedPorts))
 	for _, x := range s.config.BlockedPorts {
@@ -748,7 +748,7 @@ func (s *Store) DelPortRule(rule models.EBPFPortRule, actor string) (models.EBPF
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		restoreIndex()
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -763,7 +763,7 @@ func (s *Store) AddUID(uid uint32, actor string) (models.EBPFFastPathConfig, err
 			return cloneConfig(s.config), nil
 		}
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedUIDs = append(s.config.BlockedUIDs, uid)
 	sort.Slice(s.config.BlockedUIDs, func(i, j int) bool { return s.config.BlockedUIDs[i] < s.config.BlockedUIDs[j] })
 	s.config.Revision++
@@ -771,7 +771,7 @@ func (s *Store) AddUID(uid uint32, actor string) (models.EBPFFastPathConfig, err
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -781,7 +781,7 @@ func (s *Store) AddUID(uid uint32, actor string) (models.EBPFFastPathConfig, err
 func (s *Store) DelUID(uid uint32, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]uint32, 0, len(s.config.BlockedUIDs))
 	for _, x := range s.config.BlockedUIDs {
 		if x != uid {
@@ -797,7 +797,7 @@ func (s *Store) DelUID(uid uint32, actor string) (models.EBPFFastPathConfig, err
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -812,7 +812,7 @@ func (s *Store) AddDNS(name, actor string) (models.EBPFFastPathConfig, error) {
 			return cloneConfig(s.config), nil
 		}
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedDNS = append(s.config.BlockedDNS, name)
 	sort.Strings(s.config.BlockedDNS)
 	s.config.Revision++
@@ -820,7 +820,7 @@ func (s *Store) AddDNS(name, actor string) (models.EBPFFastPathConfig, error) {
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -829,7 +829,7 @@ func (s *Store) AddDNS(name, actor string) (models.EBPFFastPathConfig, error) {
 func (s *Store) DelDNS(name, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]string, 0, len(s.config.BlockedDNS))
 	for _, x := range s.config.BlockedDNS {
 		if x != name {
@@ -845,7 +845,7 @@ func (s *Store) DelDNS(name, actor string) (models.EBPFFastPathConfig, error) {
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -859,7 +859,7 @@ func (s *Store) AddSNI(name, actor string) (models.EBPFFastPathConfig, error) {
 			return cloneConfig(s.config), nil
 		}
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedSNI = append(s.config.BlockedSNI, name)
 	sort.Strings(s.config.BlockedSNI)
 	s.config.Revision++
@@ -867,7 +867,7 @@ func (s *Store) AddSNI(name, actor string) (models.EBPFFastPathConfig, error) {
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -877,7 +877,7 @@ func (s *Store) AddSNI(name, actor string) (models.EBPFFastPathConfig, error) {
 func (s *Store) DelSNI(name, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]string, 0, len(s.config.BlockedSNI))
 	for _, x := range s.config.BlockedSNI {
 		if x != name {
@@ -893,7 +893,7 @@ func (s *Store) DelSNI(name, actor string) (models.EBPFFastPathConfig, error) {
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -908,7 +908,7 @@ func (s *Store) AddProcess(name, actor string) (models.EBPFFastPathConfig, error
 			return cloneConfig(s.config), nil
 		}
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedProcesses = append(s.config.BlockedProcesses, name)
 	sort.Strings(s.config.BlockedProcesses)
 	s.config.Revision++
@@ -916,7 +916,7 @@ func (s *Store) AddProcess(name, actor string) (models.EBPFFastPathConfig, error
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -925,7 +925,7 @@ func (s *Store) AddProcess(name, actor string) (models.EBPFFastPathConfig, error
 func (s *Store) DelProcess(name, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]string, 0, len(s.config.BlockedProcesses))
 	for _, x := range s.config.BlockedProcesses {
 		if x != name {
@@ -941,7 +941,7 @@ func (s *Store) DelProcess(name, actor string) (models.EBPFFastPathConfig, error
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -952,7 +952,7 @@ func (s *Store) SetWorkloadScopes(mode string, scopes []models.EBPFWorkloadScope
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := cloneConfig(s.config)
-	auditLen := len(s.audit)
+	auditLen := s.auditMark()
 	if mode == "" {
 		mode = "all"
 	}
@@ -962,7 +962,7 @@ func (s *Store) SetWorkloadScopes(mode string, scopes []models.EBPFWorkloadScope
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.scope.set", Target: mode, Details: map[string]any{"scopes": len(scopes)}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -971,7 +971,7 @@ func (s *Store) SetWorkloadScopes(mode string, scopes []models.EBPFWorkloadScope
 func (s *Store) SetRateLimit(rule models.EBPFRateLimit, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]models.EBPFRateLimit, 0, len(s.config.RateLimits)+1)
 	for _, x := range s.config.RateLimits {
 		if x.Destination != rule.Destination {
@@ -992,7 +992,7 @@ func (s *Store) SetRateLimit(rule models.EBPFRateLimit, actor string) (models.EB
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -1200,7 +1200,7 @@ func (s *Store) PatchRule(id string, edit RuleEdit, actor string) (models.EBPFFa
 	if !ok {
 		return cloneConfig(s.config), fmt.Errorf("rule %s not found", id)
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	beforeEntry := idx
 	oldCompound := idx.Type + "|" + idx.Key
 	beforeEdit, err := currentRuleEditLocked(s.config, idx)
@@ -1295,7 +1295,7 @@ func (s *Store) PatchRule(id string, edit RuleEdit, actor string) (models.EBPFFa
 	s.recordFirewallRuleRevisionLocked(id, "update", actor, beforeJSON, afterJSON)
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		delete(s.ruleIndexByKey, newCompound)
 		s.ruleIndex[id] = beforeEntry
 		s.ruleIndexByKey[oldCompound] = id
@@ -1456,7 +1456,7 @@ func replaceRate(in []models.EBPFRateLimit, oldKey string, new models.EBPFRateLi
 func (s *Store) SetShield(cfg models.ShieldConfig, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	prevGen := uint32(0)
 	if s.config.Shield != nil {
 		prevGen = s.config.Shield.Generation
@@ -1471,7 +1471,7 @@ func (s *Store) SetShield(cfg models.ShieldConfig, actor string) (models.EBPFFas
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.shield.set", Target: cfg.Mode, Details: map[string]any{"protectedCount": len(protected), "generation": next.Generation}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -1480,7 +1480,7 @@ func (s *Store) SetShield(cfg models.ShieldConfig, actor string) (models.EBPFFas
 func (s *Store) SetNetPolEnabled(enabled bool, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.NetPolEnabled = enabled
 	s.config.Revision++
 	action := "ebpf.netpol.disable"
@@ -1490,7 +1490,7 @@ func (s *Store) SetNetPolEnabled(enabled bool, actor string) (models.EBPFFastPat
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: action, Target: "netpol"})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -1499,7 +1499,7 @@ func (s *Store) SetNetPolEnabled(enabled bool, actor string) (models.EBPFFastPat
 func (s *Store) SetNetPolV2Enabled(enabled bool, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.NetPolV2Enabled = enabled
 	s.config.Revision++
 	action := "ebpf.netpol.v2.disable"
@@ -1509,7 +1509,7 @@ func (s *Store) SetNetPolV2Enabled(enabled bool, actor string) (models.EBPFFastP
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: action, Target: "netpol-v2"})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -1523,7 +1523,7 @@ func (s *Store) SetNetPolV2Enabled(enabled bool, actor string) (models.EBPFFastP
 func (s *Store) AddNetPolRule(rule models.NetPolRule, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.nextNetPolRuleSeq++
 	rule.ID = "netpolrule-" + strconv.FormatUint(s.nextNetPolRuleSeq, 10)
 	rule.CreatedAt = time.Now().UTC()
@@ -1534,7 +1534,7 @@ func (s *Store) AddNetPolRule(rule models.NetPolRule, actor string) (models.EBPF
 	s.appendAuditLocked(models.AuditEvent{At: rule.CreatedAt, Actor: actor, Action: "ebpf.netpol.rule.add", Target: rule.ID, Details: map[string]any{"action": rule.Action, "peer": rule.PeerIPv4}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.nextNetPolRuleSeq--
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -1544,7 +1544,7 @@ func (s *Store) AddNetPolRule(rule models.NetPolRule, actor string) (models.EBPF
 func (s *Store) DelNetPolRule(id, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]models.NetPolRule, 0, len(s.config.NetPolRules))
 	found := false
 	for _, r := range s.config.NetPolRules {
@@ -1562,7 +1562,7 @@ func (s *Store) DelNetPolRule(id, actor string) (models.EBPFFastPathConfig, erro
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.netpol.rule.delete", Target: id})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -1578,7 +1578,7 @@ func (s *Store) AddConnRateLimit(rule models.EBPFConnRateLimit, actor string) (m
 	if rule.PerSecond == 0 {
 		return cloneConfig(s.config), fmt.Errorf("perSecond must be greater than zero")
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.nextConnRateLimitSeq++
 	rule.ID = "connratelimit-" + strconv.FormatUint(s.nextConnRateLimitSeq, 10)
 	rule.CreatedAt = time.Now().UTC()
@@ -1589,7 +1589,7 @@ func (s *Store) AddConnRateLimit(rule models.EBPFConnRateLimit, actor string) (m
 	s.appendAuditLocked(models.AuditEvent{At: rule.CreatedAt, Actor: actor, Action: "ebpf.connratelimit.add", Target: rule.ID, Details: map[string]any{"perSecond": rule.PerSecond}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.nextConnRateLimitSeq--
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -1599,7 +1599,7 @@ func (s *Store) AddConnRateLimit(rule models.EBPFConnRateLimit, actor string) (m
 func (s *Store) DelConnRateLimit(id, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]models.EBPFConnRateLimit, 0, len(s.config.ConnRateLimits))
 	found := false
 	for _, r := range s.config.ConnRateLimits {
@@ -1617,7 +1617,7 @@ func (s *Store) DelConnRateLimit(id, actor string) (models.EBPFFastPathConfig, e
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.connratelimit.delete", Target: id})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -1635,7 +1635,7 @@ func (s *Store) DelConnRateLimit(id, actor string) (models.EBPFFastPathConfig, e
 func (s *Store) SetNetPolDefaultDeny(selector models.EBPFWorkloadScope, enabled bool, lease time.Duration, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	key, err := json.Marshal(selector)
 	if err != nil {
 		return cloneConfig(s.config), fmt.Errorf("invalid selector: %w", err)
@@ -1662,7 +1662,7 @@ func (s *Store) SetNetPolDefaultDeny(selector models.EBPFWorkloadScope, enabled 
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: action, Target: string(key), Details: map[string]any{"leaseSeconds": leaseSeconds}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneConfig(s.config), nil
@@ -1815,6 +1815,18 @@ func (s *Store) AddAudit(e models.AuditEvent) error {
 	}
 	return nil
 }
+
+// auditMark is the audit log as it stood before a mutation, for undoing the
+// mutation's events if it cannot be persisted. It is the slice itself, not its
+// length: once the log is full an append also drops the oldest event, so a
+// length alone cannot say what to put back. This stays valid because
+// appendAuditLocked only writes past the end or builds a new slice.
+type auditMark []models.AuditEvent
+
+func (s *Store) auditMark() auditMark { return auditMark(s.audit) }
+
+// rollbackAuditLocked puts the audit log back as it was at m.
+func (s *Store) rollbackAuditLocked(m auditMark) { s.audit = []models.AuditEvent(m) }
 
 func (s *Store) appendAuditLocked(e models.AuditEvent) {
 	s.audit = append(s.audit, e)

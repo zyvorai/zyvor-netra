@@ -26,7 +26,7 @@ func (s *Store) AddDeniedCapability(name, actor string) (models.EBPFFastPathConf
 			return cloneConfig(s.config), nil
 		}
 	}
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.DeniedCapabilities = append(s.config.DeniedCapabilities, name)
 	sort.Strings(s.config.DeniedCapabilities)
 	s.config.Revision++
@@ -34,7 +34,7 @@ func (s *Store) AddDeniedCapability(name, actor string) (models.EBPFFastPathConf
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -44,7 +44,7 @@ func (s *Store) AddDeniedCapability(name, actor string) (models.EBPFFastPathConf
 func (s *Store) DelDeniedCapability(name, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	out := make([]string, 0, len(s.config.DeniedCapabilities))
 	for _, x := range s.config.DeniedCapabilities {
 		if x != name {
@@ -60,7 +60,7 @@ func (s *Store) DelDeniedCapability(name, actor string) (models.EBPFFastPathConf
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}

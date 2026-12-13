@@ -468,7 +468,7 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 		return res, &RailsError{Decision: dec}
 	}
 
-	before, auditLen := cloneConfig(s.config), len(s.audit)
+	before, auditLen := cloneConfig(s.config), s.auditMark()
 	leasesBefore := make(map[string]models.DenyLease, len(s.denyLeases))
 	for k, v := range s.denyLeases {
 		leasesBefore[k] = v
@@ -482,7 +482,7 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 	restoreIndex := s.snapshotRuleIndexLocked()
 	rollback := func() {
 		s.config = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		s.denyLeases = leasesBefore
 		s.leaseEvents = eventsBefore
 		s.leaseCounts = countsBefore

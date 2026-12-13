@@ -52,7 +52,7 @@ func (s *Store) SetNodeIsolation(spec models.NodeIsolationSpec, actor string) (m
 	defer s.mu.Unlock()
 	now := time.Now().UTC()
 	before, had := s.nodeIsolation[spec.Node]
-	auditLen := len(s.audit)
+	auditLen := s.auditMark()
 	s.nodeIsolationRev++
 	spec.Revision = s.nodeIsolationRev
 	spec.Requestor = actor
@@ -72,7 +72,7 @@ func (s *Store) SetNodeIsolation(spec models.NodeIsolationSpec, actor string) (m
 		} else {
 			delete(s.nodeIsolation, spec.Node)
 		}
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return models.NodeIsolationSpec{}, fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return cloneNodeIsolation(spec), nil
@@ -86,12 +86,12 @@ func (s *Store) ClearNodeIsolation(node, actor string) (bool, error) {
 	if !ok {
 		return false, nil
 	}
-	auditLen := len(s.audit)
+	auditLen := s.auditMark()
 	delete(s.nodeIsolation, node)
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.node-isolation.clear", Target: node, Details: map[string]any{"policyId": before.PolicyID}})
 	if err := s.persistLocked(); err != nil {
 		s.nodeIsolation[node] = before
-		s.audit = s.audit[:auditLen]
+		s.rollbackAuditLocked(auditLen)
 		return false, fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
 	return true, nil
