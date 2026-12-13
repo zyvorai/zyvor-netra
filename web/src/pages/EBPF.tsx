@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../api';
 import { ruleTypeClass } from '../lib/ebpfRules';
+import { parseUID } from '../lib/parseUID';
 import Reveal from '../components/Reveal';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
@@ -175,6 +176,13 @@ export default function EBPF() {
       await api(path, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
       await load();
     } catch (e) { setErr(String(e)); }
+  }
+
+  // An empty UID box must not become uid 0 (root): parseUID refuses it.
+  async function addUID(path: string, raw: string) {
+    const n = parseUID(raw);
+    if (n === null) { setErr('Enter a whole-number UID, for example 1000.'); return; }
+    await call(path, 'POST', { uid: n });
   }
 
   async function mode(m: string, breakGlass?: string) {
@@ -355,7 +363,13 @@ export default function EBPF() {
   async function saveEdit(type: string) {
     const body: any = {};
     for (const f of EDIT_FIELDS[type] || []) {
-      body[f] = (f === 'port' || f === 'pps' || f === 'bps' || f === 'uid') ? Number(editForm[f] || 0) : editForm[f];
+      if (f === 'uid') {
+        const n = parseUID(String(editForm[f] ?? ''));
+        if (n === null) { setErr('Enter a whole-number UID, for example 1000.'); return; }
+        body[f] = n;
+        continue;
+      }
+      body[f] = (f === 'port' || f === 'pps' || f === 'bps') ? Number(editForm[f] || 0) : editForm[f];
     }
     try {
       await api(`/api/v1/ebpf/rules/${encodeURIComponent(editingId)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -485,8 +499,8 @@ export default function EBPF() {
     <section className="card"><p className="eyebrow">L4</p><h3>Port controls</h3>{cap((cfg?.blockedPorts?.length||0), caps?.limits?.ports)}<div className="ruleform"><select aria-label="Protocol" value={proto} onChange={e => setProto(e.target.value)}><option>TCP</option><option>UDP</option><option>ANY</option></select><input aria-label="Port number" value={port} onChange={e => setPort(e.target.value)} inputMode="numeric"/><select aria-label="Port direction" value={portDir} onChange={e => setPortDir(e.target.value)}><option>egress</option><option>ingress</option><option>both</option></select><button className="primary" onClick={() => call('/api/v1/ebpf/port', 'POST', { protocol: proto, port: Number(port), direction: portDir })}>Add port</button></div><div className="chips">{(cfg?.blockedPorts || []).map((x: any) => <button key={x.protocol + x.port + x.direction} aria-label={`Remove ${x.direction} ${x.protocol}/${x.port}`} onClick={() => call('/api/v1/ebpf/port/delete', 'POST', x)}>{x.direction} · {x.protocol}/{x.port} ×</button>)}</div></section>
     <section className="card"><p className="eyebrow">L4</p><h3>Allow-exception ports</h3><p>Wins over deny IP/CIDR/port/rate for that L4 port. Does not enable enforce mode.</p><div className="ruleform"><select aria-label="Allow protocol" value={allowProto} onChange={e => setAllowProto(e.target.value)}><option>TCP</option><option>UDP</option><option>ANY</option></select><input aria-label="Allow port number" value={allowPort} onChange={e => setAllowPort(e.target.value)} inputMode="numeric"/><select aria-label="Allow port direction" value={allowPortDir} onChange={e => setAllowPortDir(e.target.value)}><option>egress</option><option>ingress</option><option>both</option></select><button className="primary" onClick={() => call('/api/v1/ebpf/allow-port', 'POST', { protocol: allowProto, port: Number(allowPort), direction: allowPortDir })}>Add port</button></div><div className="chips">{(cfg?.allowedPorts || []).map((x: any) => <button key={'ap'+x.protocol + x.port + x.direction} aria-label={`Remove allow ${x.direction} ${x.protocol}/${x.port}`} onClick={() => call('/api/v1/ebpf/allow-port/delete', 'POST', x)}>{x.direction} · {x.protocol}/{x.port} ×</button>)}</div></section>
 
-    <section className="card"><p className="eyebrow">IDENTITY</p><h3>UID socket deny</h3><p>Blocks new TCP connects and UDP sendmsg operations from a Linux UID while enforcement is leased.</p>{cap((cfg?.blockedUids?.length||0), caps?.limits?.uids)}<div className="toolbar"><input aria-label="UID" value={uid} onChange={e => setUID(e.target.value)} inputMode="numeric" placeholder="1000"/><button className="primary" onClick={() => call('/api/v1/ebpf/uid', 'POST', { uid: Number(uid) })}>Add UID</button></div><div className="chips">{(cfg?.blockedUids || []).map((x: number) => <button key={x} aria-label={`Remove uid ${x}`} onClick={() => call('/api/v1/ebpf/uid/' + x, 'DELETE')}>uid {x} ×</button>)}</div></section>
-    <section className="card"><p className="eyebrow">IDENTITY</p><h3>Allow-exception UIDs</h3><p>This UID skips UID/comm denies at the socket hook. Does not enable enforce mode.</p><div className="toolbar"><input aria-label="Allow UID" value={allowUID} onChange={e => setAllowUID(e.target.value)} inputMode="numeric" placeholder="1000"/><button className="primary" onClick={() => call('/api/v1/ebpf/allow-uid', 'POST', { uid: Number(allowUID) })}>Add UID</button></div><div className="chips">{(cfg?.allowedUids || []).map((x: number) => <button key={'au'+x} aria-label={`Remove allow uid ${x}`} onClick={() => call('/api/v1/ebpf/allow-uid/' + x, 'DELETE')}>allow uid {x} ×</button>)}</div></section>
+    <section className="card"><p className="eyebrow">IDENTITY</p><h3>UID socket deny</h3><p>Blocks new TCP connects and UDP sendmsg operations from a Linux UID while enforcement is leased.</p>{cap((cfg?.blockedUids?.length||0), caps?.limits?.uids)}<div className="toolbar"><input aria-label="UID" value={uid} onChange={e => setUID(e.target.value)} inputMode="numeric" placeholder="1000"/><button className="primary" onClick={() => addUID('/api/v1/ebpf/uid', uid)}>Add UID</button></div><div className="chips">{(cfg?.blockedUids || []).map((x: number) => <button key={x} aria-label={`Remove uid ${x}`} onClick={() => call('/api/v1/ebpf/uid/' + x, 'DELETE')}>uid {x} ×</button>)}</div></section>
+    <section className="card"><p className="eyebrow">IDENTITY</p><h3>Allow-exception UIDs</h3><p>This UID skips UID/comm denies at the socket hook. Does not enable enforce mode.</p><div className="toolbar"><input aria-label="Allow UID" value={allowUID} onChange={e => setAllowUID(e.target.value)} inputMode="numeric" placeholder="1000"/><button className="primary" onClick={() => addUID('/api/v1/ebpf/allow-uid', allowUID)}>Add UID</button></div><div className="chips">{(cfg?.allowedUids || []).map((x: number) => <button key={'au'+x} aria-label={`Remove allow uid ${x}`} onClick={() => call('/api/v1/ebpf/allow-uid/' + x, 'DELETE')}>allow uid {x} ×</button>)}</div></section>
     <section className="card"><p className="eyebrow">PROCESS</p><h3>Linux comm deny</h3><p>Blocks new connect/sendmsg operations by exact process <code>comm</code> (maximum 15 bytes). Existing sockets are not terminated.</p>{cap((cfg?.blockedProcesses?.length||0), caps?.limits?.processes)}<div className="toolbar"><input aria-label="Process name" value={processName} onChange={e => setProcessName(e.target.value)} placeholder="curl" maxLength={15}/><button className="primary" onClick={() => call('/api/v1/ebpf/process', 'POST', { name: processName })}>Add process</button></div><div className="chips">{(cfg?.blockedProcesses || []).map((x: string) => <button key={x} aria-label={`Remove ${x}`} onClick={() => call('/api/v1/ebpf/process/delete', 'POST', { name: x })}>{x} ×</button>)}</div></section>
     <section className="card"><p className="eyebrow">PROCESS</p><h3>Allow-exception comm</h3><p>Exact 15-byte <code>comm</code> exception at the socket hook.</p><div className="toolbar"><input aria-label="Allow process name" value={allowProc} onChange={e => setAllowProc(e.target.value)} placeholder="coredns" maxLength={15}/><button className="primary" onClick={() => call('/api/v1/ebpf/allow-process', 'POST', { name: allowProc })}>Add process</button></div><div className="chips">{(cfg?.allowedProcesses || []).map((x: string) => <button key={'aproc'+x} aria-label={`Remove allow ${x}`} onClick={() => call('/api/v1/ebpf/allow-process/delete', 'POST', { name: x })}>allow {x} ×</button>)}</div></section>
     <section className="card"><p className="eyebrow">CAPABILITY</p><h3>Capability-gated socket deny</h3><p>Denies new connect/sendmsg attempts for any process with this Linux capability currently effective. <b>Agent-sourced, not a live kernel read</b>: the agent periodically scans <code>/proc</code> (requires <code>NETRA_PROCMETA_ENABLED</code>), so a capability change can take up to one sync interval to be reflected.</p>{cap((cfg?.deniedCapabilities?.length||0), caps?.limits?.capability)}<div className="toolbar"><select aria-label="Capability to deny" value={capabilityName} onChange={e => setCapabilityName(e.target.value)}><option>CAP_NET_RAW</option><option>CAP_NET_ADMIN</option></select><button className="primary" onClick={() => call('/api/v1/ebpf/capability', 'POST', { name: capabilityName })}>Deny capability</button></div><div className="chips">{(cfg?.deniedCapabilities || []).length === 0 && <span>No capability-gated deny entries.</span>}{(cfg?.deniedCapabilities || []).map((x: string) => <button key={x} aria-label={`Remove ${x}`} onClick={() => call('/api/v1/ebpf/capability/delete', 'POST', { name: x })}>{x} ×</button>)}</div></section>
