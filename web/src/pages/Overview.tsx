@@ -11,7 +11,7 @@ import { ToneDot, type Tone } from '../components/kit/tone';
 import { bytesRate, compact } from '../components/kit/format';
 import { PULSE_INTERVAL_MS, useOverviewPulse } from '../hooks/useOverviewPulse';
 import { ctaLabel, rankOverviewActions } from '../lib/overviewActions';
-import { figureText, ringArc, scoreTone } from '../lib/figures';
+import { figureText, ringArc, scoreTone, topDropReasons } from '../lib/figures';
 import ErrorNote from '../components/ui/ErrorNote';
 
 type Navigate = (page: Page) => void;
@@ -78,12 +78,37 @@ function ScoreRing({ score }: { score: number | null | undefined }) {
   );
 }
 
+// DropReasons ranks the kernel's own reasons for dropping packets, summed over
+// nodes. Each bar is a share of ALL drops and the exact count is written next
+// to it, so the bars are a picture of the list, not a replacement for it.
+function DropReasons({ nodes }: { nodes: any[] | undefined }) {
+  const { rows, total } = topDropReasons(nodes, 5);
+  if (!rows.length) return null;
+  return (
+    <figure className="drop-reasons">
+      <figcaption>Top drop reasons · {figureText(total).text} in all</figcaption>
+      <ol>
+        {rows.map((r) => (
+          <li key={r.name} title={`${r.name}: ${figureText(r.count).full} (${(r.share * 100).toFixed(1)}%)`}>
+            <span className="drop-reasons__name">{r.name}</span>
+            <span className="drop-reasons__bar" aria-hidden="true">
+              <i style={{ width: `${Math.max(2, r.share * 100).toFixed(1)}%` }} />
+            </span>
+            <b>{figureText(r.count).text}</b>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  );
+}
+
 function Chapter({
   eyebrow,
   title,
   tone,
   children,
   figures,
+  extra,
   link,
   onOpen,
   flip,
@@ -93,6 +118,8 @@ function Chapter({
   tone: Tone;
   children: ReactNode;
   figures: ReactNode;
+  /** Drawn under the figures, in the same column. */
+  extra?: ReactNode;
   link: string;
   onOpen?: () => void;
   flip?: boolean;
@@ -113,7 +140,14 @@ function Chapter({
             </button>
           )}
         </div>
-        <div className="metrics overview-chapter__figures">{figures}</div>
+        {extra ? (
+          <div className="overview-chapter__side">
+            <div className="metrics overview-chapter__figures">{figures}</div>
+            {extra}
+          </div>
+        ) : (
+          <div className="metrics overview-chapter__figures">{figures}</div>
+        )}
       </section>
     </Reveal>
   );
@@ -437,6 +471,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
       </Chapter>
 
       <Chapter eyebrow="Drop diagnostics" title={dropTitle} tone={dropTone} link="Open Drop Diagnostics" onOpen={go('drops')} flip
+        extra={<DropReasons nodes={drops?.nodes} />}
         figures={
           <>
             <Metric value={kernelDrops} label="kernel drop events" />

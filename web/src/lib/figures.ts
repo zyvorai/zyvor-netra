@@ -27,3 +27,29 @@ export function scoreTone(score: number | null | undefined): Tone {
   if (score >= 50) return 'warn';
   return 'bad';
 }
+
+export type DropReason = { name: string; count: number; share: number };
+
+// topDropReasons sums kernel skb drop reasons across nodes and returns the
+// largest `n`, most first. share is each reason's part of ALL drops (not just
+// the shown ones), so the bars never overstate a reason. Zero counts, malformed
+// rows and non-finite counts are ignored; a reason without a name is shown by
+// its number.
+export function topDropReasons(nodes: any[] | null | undefined, n = 5): { rows: DropReason[]; total: number } {
+  const sums = new Map<string, number>();
+  let total = 0;
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    for (const d of Array.isArray(node?.kernelDrops) ? node.kernelDrops : []) {
+      const count = Number(d?.count);
+      if (!Number.isFinite(count) || count <= 0) continue;
+      const name = (typeof d?.reasonName === 'string' && d.reasonName) || `reason ${Number(d?.reason) || 0}`;
+      sums.set(name, (sums.get(name) ?? 0) + count);
+      total += count;
+    }
+  }
+  const rows = [...sums.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, Math.max(0, n))
+    .map(([name, count]) => ({ name, count, share: total ? count / total : 0 }));
+  return { rows, total };
+}
