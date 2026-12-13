@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Every stopped packet capture left a goroutine and an open WebSocket to the controller behind on the agent.** The capture stream loop waited only on the backend's frame channel, and the AF_PACKET session never closed that channel when it stopped, so after the capture was cleared or expired the loop stayed blocked, kept its connection to `/api/v1/agents/capture/stream` open, and the controller kept treating the node as streaming. The loop now also exits on cancellation, drains the backend while it shuts down, and the AF_PACKET session closes its frame channel once its readers have exited.
+
 - **Capture session summaries counted every packet as "other".** The controller bucketed frames by `data[22]`, a byte of the Ethernet header, instead of the protocol byte at offset 18 of the capture frame header, so `protocolCounts` in `GET /api/v1/capture/summaries` and in capture history never showed tcp, udp or icmp. It now reads the frame's protocol byte.
 
 - **The Health page's detail tables group big counters too.** The cards for sockops state, matched DNS transactions, UDP and QUIC flows, TCP reset signals, program run counts and the "What Netra sees" tiles printed raw digits (`1459725`, `837774`) next to grouped ones elsewhere. Their counters now use the same `count()` helper (`1,459,725`). Process ids and cgroup ids stay as written, since grouping them would misread them.
