@@ -254,3 +254,15 @@ func TestDenysetRoutesRBAC(t *testing.T) {
 		t.Fatalf("unauthenticated plan allowed: %d", rec.Code)
 	}
 }
+
+func TestRateKeyIgnoresActorHeader(t *testing.T) {
+	r1 := httptest.NewRequest("POST", "/x", nil)
+	r1.Header.Set("X-Netra-Actor", "a")
+	r1.RemoteAddr = "192.0.2.1:1000"
+	r2 := httptest.NewRequest("POST", "/x", nil)
+	r2.Header.Set("X-Netra-Actor", "b")
+	r2.RemoteAddr = "192.0.2.1:2000"
+	if rateKey(r1) != rateKey(r2) {
+		t.Fatalf("rate key follows the actor header: %q vs %q", rateKey(r1), rateKey(r2))
+	}
+}

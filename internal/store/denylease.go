@@ -178,7 +178,7 @@ func prefixOf(typ, key string) netip.Prefix {
 	return netip.Prefix{}
 }
 
-func (s *Store) railRequestLocked(owner, actor string, items []denyset.Item, protected map[string]bool, breakGlass string, now time.Time) leaserails.Request {
+func (s *Store) railRequestLocked(owner, actor, rateKey string, items []denyset.Item, protected map[string]bool, breakGlass string, now time.Time) leaserails.Request {
 	removed := map[string]bool{}
 	for _, it := range items {
 		if it.Action == denyset.ActionRemove {
@@ -207,7 +207,7 @@ func (s *Store) railRequestLocked(owner, actor string, items []denyset.Item, pro
 	}
 	if s.rails.RateCount > 0 {
 		cut := now.Add(-s.rails.RateWindow)
-		for _, t := range s.actorOps[actor] {
+		for _, t := range s.actorOps[rateKey] {
 			if t.After(cut) {
 				req.ActorRecent++
 			}
@@ -218,12 +218,12 @@ func (s *Store) railRequestLocked(owner, actor string, items []denyset.Item, pro
 
 // EvaluateRails is the dry run: it reports which rails would trip for the
 // items without changing anything or consuming rate budget.
-func (s *Store) EvaluateRails(owner, actor string, items []denyset.Item, protected map[string]bool, breakGlass string) leaserails.Decision {
+func (s *Store) EvaluateRails(owner, actor, rateKey string, items []denyset.Item, protected map[string]bool, breakGlass string) leaserails.Decision {
 	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.normalizeLocked(now)
-	return leaserails.Evaluate(s.rails, s.railRequestLocked(owner, actor, items, protected, breakGlass, now))
+	return leaserails.Evaluate(s.rails, s.railRequestLocked(owner, actor, rateKeyOr(rateKey, actor), items, protected, breakGlass, now))
 }
 
 // RailsUsage reports current consumption for the console.
@@ -248,6 +248,17 @@ type ApplyRequest struct {
 	Protected  map[string]bool
 	BreakGlass string
 	Token      StateToken
+	// RateKey is what the per-actor rate rail counts under. Actor is an audit
+	// label that a static-key caller chooses (X-Netra-Actor), so the API passes
+	// a key the caller cannot vary; empty falls back to Actor.
+	RateKey string
+}
+
+func rateKeyOr(k, actor string) string {
+	if k != "" {
+		return k
+	}
+	return actor
 }
 
 // ApplyResult counts what changed.
@@ -424,12 +435,13 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 	if len(s.denyLeases)+adds > maxDenyLeases {
 		return res, fmt.Errorf("more than %d denyset leases", maxDenyLeases)
 	}
-	lreq := s.railRequestLocked(req.Owner, req.Actor, req.Items, req.Protected, req.BreakGlass, now)
+	rk := rateKeyOr(req.RateKey, req.Actor)
+	lreq := s.railRequestLocked(req.Owner, req.Actor, rk, req.Items, req.Protected, req.BreakGlass, now)
 	dec := leaserails.Evaluate(s.rails, lreq)
 	if s.rails.RateCount > 0 && len(lreq.Ops) > 0 {
 		cut := now.Add(-s.rails.RateWindow)
-		kept := s.actorOps[req.Actor][:0:0]
-		for _, t := range s.actorOps[req.Actor] {
+		kept := s.actorOps[rk][:0:0]
+		for _, t := range s.actorOps[rk] {
 			if t.After(cut) {
 				kept = append(kept, t)
 			}
@@ -443,10 +455,10 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 		if s.actorOps == nil {
 			s.actorOps = map[string][]time.Time{}
 		}
-		s.actorOps[req.Actor] = kept
+		s.actorOps[rk] = kept
 		if len(s.actorOps) > 1000 {
 			for a, ts := range s.actorOps {
-				if a != req.Actor && (len(ts) == 0 || !ts[len(ts)-1].After(cut)) {
+				if a != rk && (len(ts) == 0 || !ts[len(ts)-1].After(cut)) {
 					delete(s.actorOps, a)
 				}
 			}

@@ -223,7 +223,7 @@ func TestDenysetRails(t *testing.T) {
 	f := parseSet(t, "name: q\nlease: 5m\ndeny ip 2.2.2.2 egress\n")
 	leases, present, _ := s2.DenysetPlanState()
 	for i := 0; i < 5; i++ {
-		_ = s2.EvaluateRails("q", "frank", denyset.Diff(f, leases, present), nil, "")
+		_ = s2.EvaluateRails("q", "frank", "", denyset.Diff(f, leases, present), nil, "")
 	}
 	if _, err = planApply(t, s2, f, "frank", "", nil); err != nil {
 		t.Fatalf("dry runs consumed rate budget: %v", err)
@@ -239,5 +239,26 @@ func TestDenysetDefaultsPreserveBehaviour(t *testing.T) {
 	big += "deny cidr 0.0.0.0/0 both\n"
 	if r, err := planApply(t, s, parseSet(t, big), "a", "", map[string]bool{"cidr|both|0.0.0.0/0": true}); err != nil || r.Added != 51 {
 		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+// The rate rail counts under RateKey, not the audit label, so a caller that
+// changes its label between requests does not get a fresh budget.
+func TestDenysetRateRailKeyedByRateKeyNotActorLabel(t *testing.T) {
+	s := New()
+	s.SetLeaseRails(leaserails.Config{RateCount: 2, RateWindow: time.Hour})
+	apply := func(body, actor string) error {
+		f := parseSet(t, body)
+		leases, present, tok := s.DenysetPlanState()
+		_, err := s.ApplyDenyset(ApplyRequest{Owner: f.Name, Actor: actor, RateKey: "principal:apikey", Items: denyset.Diff(f, leases, present), Token: tok})
+		return err
+	}
+	if err := apply("name: r\nlease: 5m\ndeny ip 1.1.1.1 egress\ndeny ip 1.1.1.2 egress\n", "label-a"); err != nil {
+		t.Fatal(err)
+	}
+	var re *RailsError
+	err := apply("name: r\nlease: 5m\ndeny ip 1.1.1.1 egress\ndeny ip 1.1.1.2 egress\ndeny ip 1.1.1.3 egress\n", "label-b")
+	if !errors.As(err, &re) || re.Decision.Trips[0].Code != leaserails.CodeActorRate {
+		t.Fatalf("a new actor label reset the rate budget: %v", err)
 	}
 }
