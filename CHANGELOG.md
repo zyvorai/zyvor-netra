@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A chat capture command with a filter it cannot read is refused.** `/netra capture start NODE ...` skipped a filter it could not parse, so `port=44x`, `port=0`, `duration=60` (no unit), a mistyped key such as `prot=tcp`, or a value left empty still produced a confirm button, for a capture broader than the one asked for (and captures hold packet bytes). Each of these now gets a reply naming the part it could not read, and no confirm button.
+
 - **A duplicate agent capture stream can no longer crash the controller.** Every agent connection for a node relays packet frames to the browsers watching it, and two connections for one node (a reconnect that overlaps the old one) wrote to the same browser socket at once; the websocket library panics on that. Writes are now serialised, and each write has a 2 s deadline so one stalled browser cannot hold up the others.
 
 - **Teams request checks are stricter.** A Teams bot token with no `exp` claim was accepted as valid forever, although `exp` is the only replay bound; it is now refused. Separately, the `kid` in a token header is read before its signature is checked, so anyone could send a token naming an unknown key and make the controller fetch Microsoft's key list on every request. Fetches are now at least a minute apart, and a real key rotation is still picked up on the next token after that.

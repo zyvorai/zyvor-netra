@@ -167,22 +167,34 @@ func captureCommand(args []string) (reply string, pending *pendingAction) {
 		return "Confirm: " + summary + "?", &p
 	case "start":
 		body := map[string]any{}
+		// A value that cannot be read is refused, not dropped: dropping it would
+		// leave a broader capture than the person asked for.
+		bad := func(kv string) (string, *pendingAction) {
+			return "Could not read `" + kv + "`. " + usage, nil
+		}
 		for _, kv := range args[2:] {
 			k, v, ok := strings.Cut(kv, "=")
-			if !ok {
-				continue
+			if !ok || v == "" {
+				return bad(kv)
 			}
 			switch k {
 			case "protocol", "host":
 				body[k] = v
 			case "port", "snapLen", "maxPps":
-				if n, err := strconv.Atoi(v); err == nil {
-					body[k] = n
+				max := map[string]int{"port": 65535, "snapLen": 65535, "maxPps": 1 << 31}[k]
+				n, err := strconv.Atoi(v)
+				if err != nil || n < 1 || n > max {
+					return bad(kv)
 				}
+				body[k] = n
 			case "duration":
-				if d, err := time.ParseDuration(v); err == nil {
-					body["durationSeconds"] = int(d.Seconds())
+				d, err := time.ParseDuration(v)
+				if err != nil || d < time.Second {
+					return bad(kv)
 				}
+				body["durationSeconds"] = int(d.Seconds())
+			default:
+				return bad(kv)
 			}
 		}
 		if body["protocol"] == nil && body["host"] == nil && body["port"] == nil {
