@@ -13,9 +13,9 @@ import (
 	"time"
 )
 
-// teamsConfirmTTL is how long a Teams confirmation stays valid. The Slack
-// button needs no such limit because Slack signs the click; a Teams user
-// types the token, so it has to prove it came from this bot.
+// teamsConfirmTTL is how long a Teams confirmation stays valid. Slack buttons
+// use the same lifetime (pendingTTL); a Teams user types the token, so it also
+// has to prove it came from this bot.
 const teamsConfirmTTL = 5 * time.Minute
 
 // teamsNow is overridable for tests.

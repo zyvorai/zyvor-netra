@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Slack ChatOps confirmation buttons now expire.** The button carried the whole pending action but no issue time, so a `/netra mode enforce` confirmation clicked an hour later still applied, and it still applied after `NETRA_CHATOPS_ALLOW_MUTATIONS` had been turned off. The button now carries the time it was issued and is refused after five minutes, the same lifetime Teams confirmations already had, and a click while mutations are disabled is refused. Buttons issued before this change are refused and the command has to be re-run.
+
 - **GitOps no longer flips a policy between two manifests that define it.** When two files, or two documents in one file, defined the same CiliumNetworkPolicy namespace and name, every reconcile pass applied one and then the other, so the live policy changed every interval and each flip wrote revisions and audit entries. Both now show an error naming the files in `gitops/status` and neither is applied until one is removed. Other manifests are reconciled as before.
 
 - **A long-lived session can no longer stall a failover.** Demoting a leader waited without limit for every in-flight request, so one open pod shell, log follow, VM display or agent capture stream kept the old leader's state lock and the new leader could not take over until it ended. Demote now cancels in-flight requests, gives them 5 seconds, closes any websocket connection still open, and gives up on a handler that ignores both, logging a warning, instead of waiting forever.

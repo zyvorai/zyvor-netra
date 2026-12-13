@@ -63,6 +63,8 @@ without waiting out the 30-minute idle timeout.
 
 `/netra mode ...` never calls the controller on the initial slash command. It replies with a Block Kit confirmation message containing one button; the entire pending mutation — HTTP method, path, base64-encoded body, and a human summary — is encoded directly into that button's own `value` field (`method|path|base64(body)|summary`). Slack round-trips that value back verbatim on the button click (a `block_actions` interaction, same request URL), and the handler decodes it and executes it right there. There is no server-side pending-action cache anywhere in `internal/chatops` or `internal/store` — the button *is* the state. This keeps ChatOps fully self-contained: it needs no coordination with the store beyond the one outbound API call it makes to execute a confirmed action.
 
+The button also carries the time it was issued. A click more than five minutes later is refused with a message to re-run the command, and so is a click while `NETRA_CHATOPS_ALLOW_MUTATIONS` is off, even on a button issued while it was on. The Teams confirmation has the same five-minute life.
+
 The `enforce` mode gets Slack's "danger" button style as a visual cue; every other mutating confirmation uses the plain "primary" style.
 
 ## Audit trail
