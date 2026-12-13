@@ -407,6 +407,9 @@ func policy() error {
 		case "status":
 			return request("GET", "/api/v1/policies/gitops/status", nil)
 		case "resync":
+			if err := checkFlags(os.Args[4:], 1, nil, []string{"--confirm-risk", "--file"}); err != nil {
+				return err
+			}
 			file, err := policyFile(os.Args[4:])
 			if err != nil {
 				return err
@@ -450,6 +453,9 @@ func policy() error {
 		case "import":
 			b, err := os.ReadFile(os.Args[4])
 			if err != nil {
+				return err
+			}
+			if err := checkFlags(os.Args[5:], 0, nil, []string{"--mode"}); err != nil {
 				return err
 			}
 			mode := flagValue(os.Args[5:], "--mode")
