@@ -11,6 +11,7 @@ import { ToneDot, type Tone } from '../components/kit/tone';
 import { bytesRate, compact } from '../components/kit/format';
 import { PULSE_INTERVAL_MS, useOverviewPulse } from '../hooks/useOverviewPulse';
 import { ctaLabel, rankOverviewActions } from '../lib/overviewActions';
+import { figureText, ringArc, scoreTone } from '../lib/figures';
 import ErrorNote from '../components/ui/ErrorNote';
 
 type Navigate = (page: Page) => void;
@@ -19,8 +20,8 @@ function Metric({ value, label }: { value: number | string; label: string }) {
   const numeric = typeof value === 'number' && Number.isFinite(value);
   const animated = useCountUp(numeric ? (value as number) : 0);
   return (
-    <div>
-      <b>{numeric ? Math.round(animated).toLocaleString() : value}</b>
+    <div title={numeric ? figureText(value as number).full : undefined}>
+      <b>{numeric ? figureText(animated).text : value}</b>
       <span>{label}</span>
     </div>
   );
@@ -56,6 +57,24 @@ function StatusPill({ agents, stale, leaseUntil, pending }: { agents: number; st
       <i aria-hidden="true" /> Observing · {agents} agent{agents === 1 ? '' : 's'}
       {stale > 0 ? ` · ${stale} stale` : ''}
     </span>
+  );
+}
+
+// ScoreRing draws the 0-100 health score as a ring, coloured by the same tone
+// scale as the rest of the page. The number is also written out beside it, so
+// the ring is a second reading of it, not the only one.
+function ScoreRing({ score }: { score: number | null | undefined }) {
+  const r = 42;
+  const tone = scoreTone(score);
+  const { dash, pct } = ringArc(score ?? 0, r);
+  return (
+    <div className={`score-ring tone-${tone}`} role="img" aria-label={score == null ? 'Health score not available yet' : `Health score ${Math.round(pct)} out of 100`}>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle className="score-ring__track" cx="50" cy="50" r={r} />
+        <circle className="score-ring__fill" cx="50" cy="50" r={r} strokeDasharray={dash} transform="rotate(-90 50 50)" />
+      </svg>
+      <span><b>{score == null ? '—' : Math.round(pct)}</b>/100</span>
+    </div>
   );
 }
 
@@ -346,7 +365,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
       <Chapter eyebrow="Network health" title={healthTitle} tone={healthTone} link="Open Network Health" onOpen={go('health')}
         figures={
           <>
-            <Metric value={score ?? '—'} label="health score /100" />
+            <ScoreRing score={typeof score === 'number' ? score : null} />
             <Metric value={hs.tcpConnections ?? 0} label="TCP connections" />
             <Metric value={hs.estimatedConnectFailures ?? 0} label="est. TCP failures" />
             <Metric value={hs.dnsFailures ?? 0} label="DNS failures" />

@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Overview: big numbers stay on one line, and the health score is a ring.** Counts in the Overview figure tiles that reached seven digits broke across two lines ("1,807,7" over "20"). From a million up they now read 1.8M, with the full number as the tile's hover title. In the Network health chapter the health score is drawn as a ring coloured by the page's usual good, warning and bad bands, with the number written inside it and read out to screen readers.
+
 - **The console no longer adds a rule for root from an empty UID box.** Clicking "Add UID" with the box empty (on the UID socket deny and the allow-exception UID cards) sent `uid: 0`, because an empty string converts to the number 0, and the controller stored a deny rule for root. Found by clicking it on the demo. The boxes now accept only a whole number up to 4294967295 and show "Enter a whole-number UID" otherwise; editing a UID rule is checked the same way. An explicit `0` typed on purpose still works.
 
 - **Connection investigation filters by port before it applies the row limit.** The `port` filter ran after the flow history had already been cut to its newest rows, so a busy install could answer "no flows on that port" while older matching rows existed. The port is now part of the flow-history query (both the in-memory and the SQLite backends), so the limit applies to matching rows only.
