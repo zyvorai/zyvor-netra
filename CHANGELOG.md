@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Menu descriptions and page headers say what the page is.** The hover text in the console menu no longer repeats "Observe-only", "Read-only" or "No payloads" on most entries (the page itself still says it where it matters, and the controls that do change something are labelled as such), and the small label above each page title now matches the page's menu name instead of a group name such as "Investigation" or "Insights".
+
 - **The console menu is regrouped.** Diagnostics held 21 pages, so it is split into **Network** (Health, Connect latency, Drops, Drops by reason, Congestion Map, Accept queues, HTTP & SNI, Topology, Insights) and **Datapath** (BPF Attachments, eBPF Maps, Route & link changes, Sysctl Audit, Process Integrity, Node Resources, Features). Detect, TLS fingerprints, Deny Preview and Deny Leases move to **Security**, next to Threat boards and Firewall. Top destinations and Ask Netra move to **Investigate**; **Reports** keeps Briefing, Shift handoff and Health score. No page id or URL changed.
 
 - **Plainer names for the technical pages.** In the console menu **Talkers** is **Top destinations**, **Path** is **Connect latency**, **Netlink** is **Route & link changes**, **L7** is **HTTP & SNI**, **TLS / JA3** is **TLS fingerprints**, **Listen Queues** is **Accept queues** and **Drop reasons** is **Drops by reason**, with a link to it from the Drops page. Page ids and URLs are unchanged.
