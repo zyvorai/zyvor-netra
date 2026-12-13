@@ -21,7 +21,9 @@ var (
 	podRe        = regexp.MustCompile(`(?:^|[-/])pod([0-9a-fA-F_\-]{16,})(?:[./-]|$)`)
 	containerRes = []*regexp.Regexp{
 		regexp.MustCompile(`(?:cri-containerd|crio|docker)-([0-9a-fA-F]{12,64})(?:\.scope)?$`),
-		regexp.MustCompile(`/([0-9a-fA-F]{32,64})$`),
+		// cgroupfs driver: the container's directory is its bare ID. It is
+		// matched against the last path element, which has no slash.
+		regexp.MustCompile(`^([0-9a-fA-F]{32,64})$`),
 	}
 )
 
