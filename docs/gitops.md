@@ -40,6 +40,7 @@ With `NETRA_GITOPS_AUTO_APPLY=true`, a manifest is auto-applied only when **all*
 - Its live policy differs from the candidate (or the policy doesn't exist yet).
 - Its live policy has **not drifted** from the last revision GitOps itself applied (see below).
 - Its computed risk is `low` or `medium`.
+- It is the only manifest for that policy. If two files (or two documents in one file) define the same namespace and name, both show an error naming the files and neither is applied, because applying them in turn would flip the live policy between them every pass. Remove one copy.
 
 A `high`/`critical`-risk change is **never** auto-applied, regardless of this setting — it surfaces in `gitops/status` as pending, same as a drifted policy, and resolving it requires the same explicit human step either way.
 

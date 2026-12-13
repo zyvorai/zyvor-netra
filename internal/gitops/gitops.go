@@ -227,6 +227,15 @@ func Resync(ctx context.Context, k *kube.Client, st *store.Store, candidate []by
 // way).
 func Reconcile(ctx context.Context, k *kube.Client, st *store.Store, manifests []Manifest, autoApply bool) []models.GitOpsManifestStatus {
 	out := make([]models.GitOpsManifestStatus, 0, len(manifests))
+	// Two manifests for one policy cannot both be right. Applying them in turn
+	// would flip the live policy between them every pass, so neither is applied.
+	owners := map[string][]string{}
+	for _, m := range manifests {
+		if ns, name, err := kube.ExtractIdentity(m.JSON); err == nil {
+			key := ns + "/" + name
+			owners[key] = append(owners[key], m.Path)
+		}
+	}
 	for _, m := range manifests {
 		status := models.GitOpsManifestStatus{Path: m.Path, Manifest: json.RawMessage(m.JSON)}
 		ns, name, err := kube.ExtractIdentity(m.JSON)
@@ -236,6 +245,11 @@ func Reconcile(ctx context.Context, k *kube.Client, st *store.Store, manifests [
 			continue
 		}
 		status.Namespace, status.Name = ns, name
+		if paths := owners[ns+"/"+name]; len(paths) > 1 {
+			status.Error = fmt.Sprintf("policy %s/%s is defined more than once (%s); neither is applied until only one remains", ns, name, strings.Join(paths, ", "))
+			out = append(out, status)
+			continue
+		}
 
 		current, _, err := k.GetPolicy(ctx, ns, name)
 		if err != nil {

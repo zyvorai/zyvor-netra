@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **GitOps no longer flips a policy between two manifests that define it.** When two files, or two documents in one file, defined the same CiliumNetworkPolicy namespace and name, every reconcile pass applied one and then the other, so the live policy changed every interval and each flip wrote revisions and audit entries. Both now show an error naming the files in `gitops/status` and neither is applied until one is removed. Other manifests are reconciled as before.
+
 - **A long-lived session can no longer stall a failover.** Demoting a leader waited without limit for every in-flight request, so one open pod shell, log follow, VM display or agent capture stream kept the old leader's state lock and the new leader could not take over until it ended. Demote now cancels in-flight requests, gives them 5 seconds, closes any websocket connection still open, and gives up on a handler that ignores both, logging a warning, instead of waiting forever.
 
 - **Sessions opened with an OIDC token end when the token expires.** A token is checked once, when a request arrives, so a pod shell, VM display, log follow or capture viewer opened with a short-lived token stayed open for as long as the connection did, past the token's expiry and past a revoked role. The controller now closes those four sessions at the last instant it would accept the token (`exp` plus the clock-skew leeway), with websocket close code 1008 and the reason "your sign-in token expired", or an SSE `error` event for log follows. Static API keys do not expire, so their sessions are unchanged. `GET /api/v1/whoami` reports `expiresAt` for OIDC callers. `oidcauth.Identity.Expires` now means that last accepted instant.
