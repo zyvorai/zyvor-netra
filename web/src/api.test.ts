@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 import { describe, expect, it } from 'vitest';
 import { afterEach, vi } from 'vitest';
-import { ApiError, api, errorBody, errorMessage, friendlyError } from './api';
+import { ApiError, api, errorBody, errorMessage, friendlyError, HUBBLE_OFF_MESSAGE } from './api';
 
 describe('errorMessage', () => {
   it('unwraps the controller {"error": …} envelope', () => {
@@ -24,6 +24,12 @@ describe('friendlyError', () => {
     expect(m).toMatch(/cannot reach a Kubernetes cluster/);
     expect(m).not.toMatch(/dial tcp|127\.0\.0\.53|https:/);
   });
+  it('says Hubble is off, not unreachable, when the controller reports it disabled', () => {
+    const m = friendlyError(502, 'Hubble integration is disabled; Netra standalone eBPF remains available');
+    expect(m).toBe(HUBBLE_OFF_MESSAGE);
+    expect(m).not.toMatch(/not reachable/);
+  });
+
   it('explains an unreachable Hubble Relay', () => {
     expect(friendlyError(502, 'rpc error: code = Unavailable desc = name resolver error: produced zero addresses')).toMatch(/Hubble Relay is not reachable/);
   });

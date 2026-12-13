@@ -99,12 +99,17 @@ export class ApiError extends Error {
 /** Go's connection errors name a host, a port and a resolver; none of that helps the person reading a page. */
 const NO_CLUSTER = /kubernetes\.default\.svc|kubeconfig|in-cluster|no such host|connection refused|dial tcp|i\/o timeout|KUBERNETES_SERVICE/i;
 const NO_HUBBLE = /rpc error|name resolver|hubble|produced zero addresses/i;
+const HUBBLE_DISABLED = /Hubble integration is disabled/i;
+
+/** What the Flows page shows when Hubble is switched off on purpose, which is not a failure. */
+export const HUBBLE_OFF_MESSAGE = 'Hubble flows are off on this install. Flow history, observe and the pages built from agent reports work without it.';
 
 /** What a status means to an operator, with what the controller said appended when it adds something. */
 export function friendlyError(status: number, detail: string): string {
   const said = detail.trim().replace(/^Error:\s*/i, '');
   const tail = said ? ` (${said})` : '';
   const gateway = status === 502 || status === 503 || status === 504;
+  if (gateway && HUBBLE_DISABLED.test(said)) return HUBBLE_OFF_MESSAGE;
   if (gateway && NO_HUBBLE.test(said)) {
     return 'Hubble Relay is not reachable from the controller. Flow observe and the other pages that use agent reports work without it.';
   }
