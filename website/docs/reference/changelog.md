@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **The Health page stops re-downloading every agent's full status every 5 seconds.** It read `/api/v1/agents` (3 MB on the demo) on each refresh, only for the slowly changing rate-drop and ICMP rows. The four light calls still refresh every 5 s; the agent list refreshes every 30 s, and each call now fails on its own instead of one failure blanking the whole page.
+
 - **Big counters read the same on the Drops, Drop reasons and Health pages.** The detail grids printed raw digits (`n=1248034`, `554761` retransmits) next to the compact figures in the page hero, which made large values hard to scan. They now show grouped digits (`1,248,034`) through one `count()` helper that also treats a missing value as 0 instead of printing `NaN`. The values themselves are unchanged.
 
 - **The console shows which version it is talking to.** Nothing in the UI said what build was running. Hovering the Netra logo in the top bar now shows the controller version from `/api/v1/status`, for example `Netra v0.33.0`.
