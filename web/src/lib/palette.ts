@@ -1,8 +1,8 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
-import { navGroups, type NavLink } from './navGroups';
+import { NAV_ALIASES, navGroups, type NavLink } from './navGroups';
 
-export type PaletteEntry = NavLink & { group: string };
+export type PaletteEntry = NavLink & { group: string; aliases?: string[] };
 
 /** Every page reachable from the menu, flattened, with the menu group it lives under. */
 export function paletteEntries(): PaletteEntry[] {
@@ -14,13 +14,13 @@ export function paletteEntries(): PaletteEntry[] {
       seen.add(e.page);
       out.push(e);
     };
-    if (g.children) for (const c of g.children) add({ ...c, group: g.label });
+    if (g.children) for (const c of g.children) add({ ...c, group: g.label, aliases: NAV_ALIASES[c.page] });
     else if (g.page) add({ page: g.page, label: g.label, blurb: '', group: g.label });
   }
   return out;
 }
 
-/** Pages whose label or id matches the query (label prefix first), then ones whose description does. Empty query lists all. */
+/** Pages whose label or id matches the query (label prefix first), then ones with a matching old name or alias, then ones whose description does. Empty query lists all. */
 export function filterPages(query: string, entries: PaletteEntry[] = paletteEntries()): PaletteEntry[] {
   const q = query.trim().toLowerCase();
   if (!q) return entries;
@@ -29,6 +29,9 @@ export function filterPages(query: string, entries: PaletteEntry[] = paletteEntr
     const id = String(e.page).toLowerCase();
     if (label.startsWith(q) || id.startsWith(q)) return 0;
     if (label.includes(q) || id.includes(q)) return 1;
+    const aliases = (e.aliases || []).map((a) => a.toLowerCase());
+    if (aliases.some((a) => a.startsWith(q))) return 1;
+    if (aliases.some((a) => a.includes(q))) return 2;
     if (e.group.toLowerCase().includes(q)) return 2;
     if (e.blurb.toLowerCase().includes(q)) return 3;
     return -1;

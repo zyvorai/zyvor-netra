@@ -23,6 +23,19 @@ describe('palette', () => {
     expect(filterPages('  ').length).toBe(paletteEntries().length);
   });
 
+  it('still finds a renamed page by its old name', () => {
+    const first = (q: string) => filterPages(q)[0]?.page;
+    expect(first('surfaces')).toBe('surfaces');
+    expect(first('talkers')).toBe('talkers');
+    expect(first('netlink')).toBe('netlink');
+    expect(first('l7')).toBe('l7');
+    expect(first('scorecard')).toBe('scorecard');
+    expect(first('flow observe')).toBe('flow-observe');
+    expect(first('ja3')).toBe('tls-fingerprints');
+    expect(first('handoff')).toBe('handoff');
+    expect(first('hubble')).toBe('flows');
+  });
+
   it('names pages for the tab title', () => {
     expect(pageLabel('deny-leases')).toBe('Deny Leases');
     expect(pageLabel('nope')).toBe('Netra');

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Search still finds a page by its old name.** The menu search and the command palette (Ctrl or Cmd+K) match the previous names of renamed pages, so typing "surfaces", "talkers", "netlink", "l7", "scorecard", "handoff" or "flow observe" still lands on Threat boards, Top destinations, Route & link changes, HTTP & SNI, Health score, Shift handoff and Flows, and "hubble" finds Hubble stream.
+
 - **The menu really hides Hubble stream when Hubble is off, and Overview no longer says Hubble is enabled when it is not.** With Hubble disabled `GET /api/v1/status` answers `hubble: {enabled: false}` with no error, so the previous check, which looked for an error message, never fired and the Hubble stream entry stayed in the menu. The menu now reads `hubble.enabled`, and the Overview "Hubble" row treats `enabled: false` as Disabled instead of calling any `hubble` object Enabled.
 
 - **The Helm chart keeps one self-signed certificate across restarts.** The init container made a new certificate every time the controller pod started, so after every restart or upgrade the browser showed a certificate warning again and API clients that pinned the certificate broke. The chart now keeps one in the `netra-tls` Secret (`tls.persistCert`, default true) and reuses it on upgrade; delete the Secret to mint a new one. `tls.existingSecret` still serves your own certificate, and `tls.persistCert=false` restores the per-start certificate. The first upgrade to this version changes the certificate once.

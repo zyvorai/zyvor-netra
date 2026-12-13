@@ -107,3 +107,22 @@ export function visibleNavGroups(hubbleOff: boolean): NavGroup[] {
 export function hubbleIsOff(status: { hubble?: { enabled?: boolean } } | undefined): boolean {
   return status?.hubble?.enabled === false;
 }
+
+/** Names these pages went by before they were renamed, and other words people search for them with. The menu shows the new label; search still finds the old one. */
+export const NAV_ALIASES: Partial<Record<Page, string[]>> = {
+  'flow-observe': ['flow observe', 'flow history', 'red', 'traces'],
+  flows: ['hubble', 'relay', 'live flows', 'cilium flows'],
+  surfaces: ['surfaces', 'p5', 'encrypted dns', 'shadow saas'],
+  investigate: ['investigate', 'timeline', 'investigate connection'],
+  explain: ['explain'],
+  talkers: ['talkers', 'top talkers', 'destinations'],
+  path: ['path', 'path diagnostics', 'latency', 'rtt'],
+  netlink: ['netlink', 'rtnl', 'routes', 'links'],
+  l7: ['l7', 'l7 metadata', 'http', 'sni', 'host header'],
+  'tls-fingerprints': ['tls / ja3', 'ja3', 'ja4', 'tls'],
+  'listen-queues': ['listen queues', 'listen', 'backlog'],
+  'drop-reasons': ['drop reasons', 'reasons'],
+  handoff: ['handoff', 'on-call', 'oncall'],
+  report: ['report', 'brief'],
+  scorecard: ['scorecard', 'score'],
+};
