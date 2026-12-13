@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Connection investigation filters by port before it applies the row limit.** The `port` filter ran after the flow history had already been cut to its newest rows, so a busy install could answer "no flows on that port" while older matching rows existed. The port is now part of the flow-history query (both the in-memory and the SQLite backends), so the limit applies to matching rows only.
+
 - **Reading the MCP digest resource no longer moves the on-call fingerprint.** `netra://ai/digest` fetched `/api/v1/ai/digest` without `peek=1`, and that endpoint advances a shared "last fingerprint" slot unless asked to peek, so a client that only listed or read resources changed what the next on-call poll reported as changed. The resource now peeks, like the `netra_ai_digest` tool does when polling.
 
 - **A chat capture command with a filter it cannot read is refused.** `/netra capture start NODE ...` skipped a filter it could not parse, so `port=44x`, `port=0`, `duration=60` (no unit), a mistyped key such as `prot=tcp`, or a value left empty still produced a confirm button, for a capture broader than the one asked for (and captures hold packet bytes). Each of these now gets a reply naming the part it could not read, and no confirm button.
