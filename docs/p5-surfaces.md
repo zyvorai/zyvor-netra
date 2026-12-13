@@ -9,10 +9,10 @@ No decrypt, no DLP payloads, no ZTNA. Parent catalog:
 | Surface | Endpoint | CLI | How it works |
 |---|---|---|---|
 | JA3 risk board | `GET /api/v1/ebpf/tls-fingerprints/risk` | `netractl ebpf tls-fingerprint-risk` | Ranks rare JA3 digests, missing SNI, and ECH (`0xfe0d`) from datapath + capture samples |
-| ECH / missing SNI | `GET /api/v1/insights/ech-blind` | `netractl insights ech-blind` | HTTPS connect attempts without SNI; known ECH CDN suffixes; ECH ClientHello flags |
+| ECH / missing SNI | `GET /api/v1/insights/ech-blind` | `netractl insights ech-blind` | HTTPS connect attempts without SNI; known ECH CDN suffixes; ECH ClientHello flags. Findings are ranked by severity before `limit` is applied, and `capped` is true only when some were left out |
 | DNS / C2 intel | `GET /api/v1/intel/dns-hits` | `netractl intel dns-hits` | Threat-feed DNS/SNI suffix match + high NX/failure ratio + light DGA-style label heuristics |
 | Exfil heuristics | `GET /api/v1/insights/exfil` | `netractl insights exfil` | Per-workload fan-out, packet/byte volume, rare external hosts — **not** content DLP |
-| Lateral playbooks | `GET /api/v1/insights/lateral` | `netractl insights lateral` | Turns scan-detect findings into review-only, lease-oriented operator steps |
+| Lateral playbooks | `GET /api/v1/insights/lateral` | `netractl insights lateral` | Turns scan-detect findings into review-only, lease-oriented operator steps, most severe first (critical, warning, info; ties by finding ID). `limit` keeps the most severe |
 | Category deny drafts | `GET /api/v1/insights/category-deny` | `netractl insights category-deny` | Review-only SNI deny suggestions from heuristic app categories |
 | Fleet tenant risk | `GET /api/v1/fleet/tenants` | `netractl fleet-tenants` | MSSP/partner rollup with `RiskScore` from peer cluster labels |
 

@@ -101,6 +101,13 @@ controller ClusterRole lists `events`. The application journal is not
 read. Messages that look like credentials are dropped; the reason
 remains.
 
+The list is newest first and holds at most 200 events. The controller reads
+up to 5000 events to find the newest, because the API server lists them by
+name and not by time. `pod` goes to the API server as a field selector, so one
+pod's events are found however many other pods are warning; a value that is
+not a valid pod name matches nothing. Messages are cut to 180 bytes on a
+character boundary.
+
 ## Kernel notes
 
 `GET /api/v1/insights/kernel-notes` and `netractl insights kernel-notes`.
