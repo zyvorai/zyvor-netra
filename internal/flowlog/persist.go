@@ -6,6 +6,7 @@ package flowlog
 import (
 	"encoding/json"
 	"errors"
+	"github.com/zyvorai/netra/internal/fsutil"
 	"os"
 	"time"
 )
@@ -99,9 +100,5 @@ func writeFlowFile(path string, recs []Record) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o640); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsutil.WriteFileAtomic(path, b, 0o640)
 }

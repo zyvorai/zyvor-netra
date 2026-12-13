@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/zyvorai/netra/internal/fsutil"
 	"os"
 	"path/filepath"
 	"sort"
@@ -179,11 +180,7 @@ func (db *DB) saveIndex() error {
 	if err != nil {
 		return err
 	}
-	tmp := db.indexPath() + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o640); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, db.indexPath()); err != nil {
+	if err := fsutil.WriteFileAtomic(db.indexPath(), b, 0o640); err != nil {
 		return err
 	}
 	db.mu.Lock()
