@@ -140,6 +140,9 @@ func (r *RemoteWrite) Send(ctx context.Context, batch []Series) error {
 	for i := 0; i < len(batch); i += perReq {
 		j := min(len(batch), i+perReq)
 		if err := httpPost(ctx, c, r.URL, snappyEncode(encodeWriteRequest(prefix, batch[i:j])), hdr); err != nil {
+			if i > 0 {
+				return &PartialError{Sent: i, Err: err}
+			}
 			return err
 		}
 	}

@@ -286,3 +286,59 @@ func TestLabelsOfDedupesSanitizedNames(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteWriteRetryResumesAfterAckedChunk(t *testing.T) {
+	start := int64(1_700_000_000)
+	db, err := tsdb.Open(tsdb.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	const nSeries = 2001 // two chunks: 2000 + 1
+	for i := 0; i < nSeries; i++ {
+		s := tsdb.Series{Context: "system.cpu", Chart: "system.cpu", Dimension: "d" + strings.Repeat("x", 0) + string(rune('a'+i%26)) + strings.Repeat("z", i/26)}
+		for k := 0; k < 30; k++ {
+			_ = db.Append(tsdb.Sample{Series: s, T: start + int64(k), V: 1})
+		}
+	}
+	var mu sync.Mutex
+	var counts []int
+	failSecond := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		raw, _ := snappyDecode(b)
+		n := 0
+		for len(raw) > 0 {
+			_, _, k := protowire.ConsumeTag(raw)
+			raw = raw[k:]
+			_, m := protowire.ConsumeBytes(raw)
+			raw = raw[m:]
+			n++
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		counts = append(counts, n)
+		if n == 1 && failSecond {
+			failSecond = false
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	e, err := New(Options{Sources: func() []tsdb.Source { return []tsdb.Source{{Node: "n1", DB: db}} }, Sink: &RemoteWrite{URL: srv.URL}, Resolution: 10 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(start+35, 0)
+	if err := e.Once(context.Background(), now); err == nil {
+		t.Fatal("expected failure on second chunk")
+	}
+	if err := e.Once(context.Background(), now); err != nil {
+		t.Fatal(err)
+	}
+	want := []int{2000, 1, 1}
+	if len(counts) != 3 || counts[0] != want[0] || counts[1] != want[1] || counts[2] != want[2] {
+		t.Fatalf("request series counts %v, want %v (retry must resend only the unacknowledged chunk)", counts, want)
+	}
+}
