@@ -122,6 +122,15 @@ func (i *Isolator) Apply(spec *models.NodeIsolationSpec, implicit []models.NodeI
 	if err != nil {
 		return err
 	}
+	// A failure part-way through leaves entries of the new generation behind.
+	// The next attempt reuses that generation number, and exempt entries are
+	// keyed rather than counted, so leftovers would silently join its set.
+	published := false
+	defer func() {
+		if !published {
+			i.prune(i.gen)
+		}
+	}()
 	for idx, r := range rules {
 		if err := rulesMap.Put(ruleKey{Generation: gen, Index: uint32(idx)}, r); err != nil {
 			return fmt.Errorf("write nodeiso_rules: %w", err)
@@ -140,6 +149,7 @@ func (i *Isolator) Apply(spec *models.NodeIsolationSpec, implicit []models.NodeI
 	if err := cfgMap.Put(uint32(0), cfg); err != nil {
 		return fmt.Errorf("publish nodeiso_cfg: %w", err)
 	}
+	published = true
 	i.gen, i.mode, i.policyID, i.revision, i.demoted = gen, mode, policyID, revision, demoted
 	i.prune(gen)
 	return nil

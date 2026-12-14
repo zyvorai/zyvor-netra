@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **A failed node-isolation update could leave rules behind.** If writing the new rule or exempt entries failed part-way, the half-written generation stayed in the maps, and the next attempt reused its number, so leftover exempt entries joined the new policy. The failed generation is now removed before `Apply` returns the error; the live generation is untouched.
+
 - **Selected-mode workload scope was empty during every sync.** The agent cleared the `enforced_cgroups` map before scanning cgroups and refilling it, so with `scopeMode: selected` nothing was in scope for the length of each sync, and for good if the scan failed. It now resolves first, adds the wanted cgroups, and only then removes the stale ones.
 
 - **IPv6 shield and node isolation misjudged some packets.** The XDP shield classed every IPv6 TCP segment as a SYN, so the ACK and data packets of established connections shared the (small) SYN budget and were dropped once it ran out; only a bare SYN counts as the SYN class now, as for IPv4. Node isolation does not walk IPv6 extension headers, so a packet carrying one was judged as a portless packet of an unknown protocol and dropped in enforce mode even when its destination was allowed; such packets now pass, like IPv4 non-first fragments. Both have new `BPF_PROG_TEST_RUN` tests.
