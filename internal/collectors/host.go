@@ -71,6 +71,7 @@ func (c *CPU) Collect(_ time.Time, e *Emitter) error {
 	if c.prev == nil {
 		c.prev = map[string][]float64{}
 	}
+	seen := make(map[string]bool, len(c.prev))
 	for _, l := range lines {
 		f := strings.Fields(l)
 		if len(f) < 2 {
@@ -87,6 +88,7 @@ func (c *CPU) Collect(_ time.Time, e *Emitter) error {
 			// guest time is already included in user and nice.
 			vals[0] -= vals[8]
 			vals[1] -= vals[9]
+			seen[f[0]] = true
 			prev := c.prev[f[0]]
 			c.prev[f[0]] = vals
 			if prev == nil {
@@ -122,6 +124,13 @@ func (c *CPU) Collect(_ time.Time, e *Emitter) error {
 			e.Gauge(Chart{Context: "system.processes", Family: "processes", Units: "processes", Title: "System processes"}, "running", pf(f[1]))
 		case f[0] == "procs_blocked":
 			e.Gauge(Chart{Context: "system.processes", Family: "processes", Units: "processes", Title: "System processes"}, "blocked", pf(f[1]))
+		}
+	}
+	// Forget CPUs that went offline so a hot-unplug does not leak entries and
+	// a re-plugged CPU does not get a delta against its stale counters.
+	for k := range c.prev {
+		if !seen[k] {
+			delete(c.prev, k)
 		}
 	}
 	// Per-type softirq totals across CPUs.
