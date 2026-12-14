@@ -223,3 +223,16 @@ func TestNilTrackerIsSafe(t *testing.T) {
 		t.Fatal("nil tracker")
 	}
 }
+
+// 100.64.0.0/10 is shared (carrier-grade NAT) space, used inside clusters and
+// overlays: never suggest it as an edge deny.
+func TestSuggestRefusesSharedAddressSpace(t *testing.T) {
+	for _, a := range []string{"100.64.0.1", "100.127.255.254", "::ffff:100.64.3.4"} {
+		if sg, why := Suggest(a, "syn"); sg != nil || why == "" {
+			t.Errorf("Suggest(%q) = %+v, %q; want no suggestion", a, sg, why)
+		}
+	}
+	if sg, _ := Suggest("100.128.0.1", "syn"); sg == nil {
+		t.Error("100.128.0.1 is public and should still be suggested")
+	}
+}
