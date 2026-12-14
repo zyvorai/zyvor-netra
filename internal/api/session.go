@@ -26,6 +26,12 @@ func (s *Server) sessionCreate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "authRequired": false})
 		return
 	}
+	client := loginClient(r)
+	if wait, blocked := s.logins.blocked(client, time.Now()); blocked {
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		errorJSON(w, http.StatusTooManyRequests, "too many failed sign-in attempts; try again shortly")
+		return
+	}
 	var body struct {
 		Token string `json:"token"`
 	}
@@ -35,6 +41,7 @@ func (s *Server) sessionCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if !secureEq(strings.TrimSpace(body.Token), s.apiKey) {
 		s.metricsData.authFailures.Add(1)
+		s.logins.failed(client, time.Now())
 		errorJSON(w, http.StatusUnauthorized, "invalid API token")
 		return
 	}

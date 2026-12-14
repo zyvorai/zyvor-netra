@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **`POST /api/v1/session` could be guessed at without limit.** A weak operator-set API key could be brute-forced through the session endpoint. It now answers 429 with `Retry-After` after 10 failed sign-ins from one client address in a minute (the correct token is refused too while blocked, so the status is not an oracle); successful logins are not counted, bearer requests on other routes are unaffected, and the failure table is bounded.
+
 - **A forced GitOps resync was audited only as the fixed actor `gitops`.** `POST /api/v1/policies/gitops/resync` applies a policy through the GitOps pipeline, which records the apply under `gitops`, so the audit log did not say which operator forced it. The handler now also appends a `policy.gitops.resync` event naming the caller, the policy and the risk.
 
 - **Silencing or acknowledging a metric alert left no audit event.** `POST /api/v1/metrics/alerts/silences`, `DELETE .../silences/{id}` and `POST .../alerts/{id}/ack` changed what the alert board shows without a trace in the audit log (a deleted silence left no record at all). They now append `metrics.silence.create`, `metrics.silence.delete` and `metrics.alert.ack` events with the caller and the silence or alert id.
