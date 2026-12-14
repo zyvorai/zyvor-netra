@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import DigestChip from './DigestChip';
 import ThemeMenu from './ThemeMenu';
 import { OPEN_PALETTE_EVENT } from './ui/CommandPalette';
+import '../styles/palette.css';
 
 import { api } from '../api';
 import { hubbleIsOff, versionLabel, visibleNavGroups, type Page } from '../lib/navGroups';
@@ -158,8 +159,8 @@ export default function Nav({
             type="button"
             className="theme-toggle"
             onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-            aria-label="Go to page (Ctrl+K)"
-            title="Go to page (Ctrl+K or ⌘K)"
+            aria-label="Search pages and actions (Ctrl+K)"
+            title="Search pages and actions (Ctrl+K or ⌘K) · ? for shortcuts"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
               <circle cx="11" cy="11" r="7" />
