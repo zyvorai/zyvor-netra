@@ -3,10 +3,12 @@
 package siem
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
 	"net"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -94,8 +96,61 @@ func (f *Forwarder) Send(records []Record) error {
 	}
 	defer conn.Close()
 	_ = conn.SetWriteDeadline(time.Now().Add(f.cfg.Timeout))
-	_, err = conn.Write(body)
-	return err
+	if f.cfg.Network != "udp" {
+		_, err = conn.Write(body)
+		return err
+	}
+	// A UDP datagram tops out near 64 KB, so a larger batch is split on line
+	// boundaries. One line that alone exceeds the limit can never be sent;
+	// it is dropped and counted so it cannot block the watermark forever.
+	dropped := 0
+	for len(body) > 0 {
+		n := udpChunk(body, maxUDPPayload)
+		if n == 0 {
+			dropped++
+			if i := bytes.IndexByte(body, '\n'); i >= 0 {
+				body = body[i+1:]
+			} else {
+				body = nil
+			}
+			continue
+		}
+		if _, err = conn.Write(body[:n]); err != nil {
+			return err
+		}
+		body = body[n:]
+	}
+	if dropped > 0 {
+		f.log.Warn("syslog forward dropped oversized records", "count", dropped, "limit", maxUDPPayload)
+	}
+	return nil
+}
+
+// maxUDPPayload keeps a datagram under the 65507-byte IPv4 UDP limit
+// (macOS defaults net.inet.udp.maxdgram to 9216, so stay below that there).
+var maxUDPPayload = func() int {
+	if runtime.GOOS == "darwin" {
+		return 9000
+	}
+	return 60000
+}()
+
+// udpChunk returns how many leading bytes of body (whole lines, trailing
+// newline included) fit in limit bytes, or 0 when the first line alone is
+// too large.
+func udpChunk(body []byte, limit int) int {
+	n := 0
+	for n < len(body) {
+		end := len(body)
+		if i := bytes.IndexByte(body[n:], '\n'); i >= 0 {
+			end = n + i + 1
+		}
+		if end > limit {
+			break
+		}
+		n = end
+	}
+	return n
 }
 
 // Run polls fetch() on interval and forwards audit events newer than the
