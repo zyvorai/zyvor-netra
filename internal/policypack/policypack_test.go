@@ -4,6 +4,7 @@
 package policypack
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/zyvorai/netra/internal/models"
@@ -69,5 +70,23 @@ func TestBuildSkipsHostThatIsNotAHostname(t *testing.T) {
 	res := Build(agents, []string{"github.com"}, 10)
 	if len(res.Packs) != 1 || len(res.Packs[0].FQDNs) != 1 || res.Packs[0].FQDNs[0] != "github.com" {
 		t.Fatalf("%+v", res.Packs)
+	}
+}
+
+func TestPackNameIsValidAndStable(t *testing.T) {
+	long := map[string]string{"app": strings.Repeat("a", 39) + "-bbbbb"}
+	n := packName(long)
+	if strings.HasSuffix(n, "-") || len(n) > 63 {
+		t.Fatalf("invalid DNS-1123 name %q", n)
+	}
+}
+
+func TestPackNameIsStableWithoutWellKnownKey(t *testing.T) {
+	sel := map[string]string{"tier": "web", "zone": "a", "role": "edge", "x": "y"}
+	first := packName(sel)
+	for i := 0; i < 50; i++ {
+		if got := packName(sel); got != first {
+			t.Fatalf("name changes between calls: %q vs %q", first, got)
+		}
 	}
 }

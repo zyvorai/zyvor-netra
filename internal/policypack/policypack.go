@@ -250,8 +250,8 @@ func packName(sel map[string]string) string {
 			return "netra-sanctioned-" + sanitizeDNS(v)
 		}
 	}
-	for _, v := range sel {
-		return "netra-sanctioned-" + sanitizeDNS(v)
+	if keys := sortedKeys(sel); len(keys) > 0 {
+		return "netra-sanctioned-" + sanitizeDNS(sel[keys[0]])
 	}
 	return "netra-sanctioned-egress"
 }
@@ -271,7 +271,16 @@ func sanitizeDNS(s string) string {
 		out = "workload"
 	}
 	if len(out) > 40 {
-		out = out[:40]
+		out = strings.TrimRight(out[:40], "-")
 	}
 	return out
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
