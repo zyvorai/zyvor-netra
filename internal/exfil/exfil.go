@@ -178,7 +178,20 @@ func Build(agents []models.AgentStatus, limit int) Result {
 		if out.Findings[i].Score != out.Findings[j].Score {
 			return out.Findings[i].Score > out.Findings[j].Score
 		}
-		return out.Findings[i].Namespace+out.Findings[i].Pod < out.Findings[j].Namespace+out.Findings[j].Pod
+		a, b := out.Findings[i], out.Findings[j]
+		if a.Namespace != b.Namespace {
+			return a.Namespace < b.Namespace
+		}
+		if a.Pod != b.Pod {
+			return a.Pod < b.Pod
+		}
+		if a.WorkloadKind != b.WorkloadKind {
+			return a.WorkloadKind < b.WorkloadKind
+		}
+		if a.WorkloadName != b.WorkloadName {
+			return a.WorkloadName < b.WorkloadName
+		}
+		return a.Node < b.Node
 	})
 	if len(out.Findings) > limit {
 		out.Findings = out.Findings[:limit]
