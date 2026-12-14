@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Console: charts share one colour-blind-safe palette (light and dark, `web/src/styles/viz.css`). Sparklines are now axis-free smooth monotone lines with a low-opacity area and a dot on the latest value, announce a summary such as "rising, now 1,200 packets per second", and show the exact value and age on hover; the anomaly-rate meter prints its value, exposes `role=meter` and is hatched when elevated, so colour is never the only signal. Animations stop under reduced motion.
 - Console: page headers are compact again. The compact `.page-hero` sizes were overridden by a later rule with the same specificity, so every inner page showed a 52px headline and a two-line 19px subtitle above the data. Headlines are now 24-30px with a 14.5px subtitle, the shared type scale is tighter (stat figures 20-26px), cards use less padding and highlight on hover, and metric tiles no longer count up from zero on first load or roll their digits for changes under 2%.
 
 - **A crash mid-write could misalign a metrics rollup segment for good.** A partial record left at the end of a tier segment was kept when the segment was reopened for append, so every later record was read 24-byte-shifted and the segment returned garbage. The torn tail is now truncated to a record boundary on open.
