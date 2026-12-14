@@ -13,6 +13,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -179,6 +180,9 @@ func (p *Provider) RewriteText(ctx context.Context, systemPrompt, userPrompt str
 	}
 	var parsed chatResponse
 	if err := json.Unmarshal(raw, &parsed); err != nil {
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return "", fmt.Errorf("ai provider: HTTP %d: %s", resp.StatusCode, excerpt(raw, 200))
+		}
 		return "", fmt.Errorf("ai provider: decode: %w", err)
 	}
 	if parsed.Error != nil && parsed.Error.Message != "" {
@@ -191,4 +195,17 @@ func (p *Provider) RewriteText(ctx context.Context, systemPrompt, userPrompt str
 		return "", fmt.Errorf("ai provider: empty completion")
 	}
 	return strings.TrimSpace(parsed.Choices[0].Message.Content), nil
+}
+
+// excerpt returns at most n bytes of b, cut on a character boundary, with
+// whitespace collapsed so an HTML error page stays on one log line.
+func excerpt(b []byte, n int) string {
+	s := strings.Join(strings.Fields(string(b)), " ")
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "..."
 }
