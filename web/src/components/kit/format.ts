@@ -18,6 +18,11 @@ export function count(n: unknown): string {
   return Number.isFinite(v) ? Math.round(v).toLocaleString() : '0';
 }
 
+/** A number to a fixed number of decimals; a missing or non-numeric value is an em dash, never a throw. */
+export function fixed(n: unknown, digits: number): string {
+  return typeof n === 'number' && Number.isFinite(n) ? n.toFixed(digits) : '—';
+}
+
 export function bytes(n: number): string {
   if (!Number.isFinite(n)) return '—';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];

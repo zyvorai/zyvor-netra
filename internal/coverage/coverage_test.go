@@ -26,3 +26,14 @@ func TestBuildQuietAndGaps(t *testing.T) {
 		t.Fatalf("expected quiet: %#v", quiet)
 	}
 }
+
+func TestBuildIgnoresNotConfiguredPrograms(t *testing.T) {
+	m := Build([]models.AgentStatus{{AgentReport: models.AgentReport{Node: "n", Programs: []models.BPFProgramStat{
+		{Name: "netra_egress", Attached: true},
+		{Name: "netra_xdp_ingress", NotConfigured: true},
+		{Name: "netra_xdp_shield", NotConfigured: true},
+	}}}}, time.Now())
+	if m.DetachedPrograms != 0 || len(m.Nodes[0].Detached) != 0 || !m.Quiet {
+		t.Fatalf("not-configured programs counted as detached: %#v", m)
+	}
+}

@@ -544,10 +544,13 @@ type QUICObservedStat struct {
 
 // BPFProgramStat is per-program attach + optional kernel run stats from the agent.
 type BPFProgramStat struct {
-	Name            string `json:"name"`
-	Type            string `json:"type,omitempty"`
-	ID              uint32 `json:"id,omitempty"`
-	Attached        bool   `json:"attached"`
+	Name     string `json:"name"`
+	Type     string `json:"type,omitempty"`
+	ID       uint32 `json:"id,omitempty"`
+	Attached bool   `json:"attached"`
+	// NotConfigured marks a loaded program this node intentionally leaves
+	// unattached (e.g. the XDP programs with no XDP interfaces configured).
+	NotConfigured   bool   `json:"notConfigured,omitempty"`
 	RunCount        uint64 `json:"runCount,omitempty"`
 	RunTimeNS       uint64 `json:"runTimeNs,omitempty"`
 	RecursionMisses uint64 `json:"recursionMisses,omitempty"`

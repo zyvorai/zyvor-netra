@@ -7,6 +7,7 @@ import MetricChart from '../components/MetricChart';
 import { navigate, useRoute } from '../hooks/useInvestigation';
 import { useMetricStream } from '../hooks/useMetricStream';
 import { formatValue, streamId, windows, type MetricResult } from '../lib/metrics';
+import { fixed } from '../components/kit/format';
 import ErrorNote from '../components/ui/ErrorNote';
 
 type Ranked = { node: string; context: string; chart: string; dimension: string; units?: string; anomalyRate: number; score: number };
@@ -165,7 +166,7 @@ export default function MetricAnomalies() {
                   <td>{r.chart}</td>
                   <td>{r.dimension}</td>
                   <td className="num">{formatValue(r.anomalyRate, '%')}</td>
-                  <td className="num">{r.score.toFixed(2)}</td>
+                  <td className="num">{fixed(r.score, 2)}</td>
                   <td>
                     <button
                       type="button"

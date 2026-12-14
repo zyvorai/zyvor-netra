@@ -54,6 +54,7 @@ func (a *Agent) readProgramHealth() []models.BPFProgramStat {
 	for _, name := range names {
 		p := programs[name]
 		st := models.BPFProgramStat{Name: name, Attached: a.attachedProgs[name]}
+		st.NotConfigured = progNotConfigured(name, st.Attached, a.xdpInterfaces, a.xdpShield)
 		if info, err := p.Info(); err == nil {
 			if id, ok := info.ID(); ok {
 				st.ID = uint32(id)

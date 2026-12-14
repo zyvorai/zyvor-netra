@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { icmpFinding, type ICMPError } from '../lib/icmp';
+import { count } from './kit/format';
 import { TableWrap } from './Toolbar';
 type Agent = { node: string; stale?: boolean; observedAt?: string; icmpErrors?: ICMPError[] };
 
@@ -24,7 +25,7 @@ export default function ICMPDiagnostics({ agents, now = Date.now() }: { agents: 
           return <tr key={`${e.node}/${e.interfaceIndex}/${e.family}/${e.type}/${e.code}/${e.direction}/${i}`}>
             <td>{e.node} / {e.interfaceName && <>{e.interfaceName} · </>}index {e.interfaceIndex}<br />{e.direction} · TC</td>
             <td>{label}<br />{e.family} type {e.type}, code {e.code}</td>
-            <td>{e.packets.toLocaleString()}</td><td>{e.advertisedMtu ? `${e.advertisedMtu} bytes` : 'Not advertised'}</td>
+            <td>{count(e.packets)}</td><td>{e.advertisedMtu ? `${e.advertisedMtu} bytes` : 'Not advertised'}</td>
             <td>{nextCheck}</td>
           </tr>;
         })}</tbody>

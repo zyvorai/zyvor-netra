@@ -1,3 +1,4 @@
+import { dropFlowLabel } from '../lib/dropFlow';
 import { tcpEventRows } from '../lib/tcpEvents';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
@@ -105,7 +106,7 @@ export default function Drops() {
           {(dropInfo?.flows || []).slice(0, 8).map((f: any, i: number) => (
             <div className="agent wide" key={`f-${i}`}>
               <b>
-                {f.src}:{f.srcPort} → {f.dst}:{f.dstPort}
+                {dropFlowLabel(f)}
               </b>
               <span className="severity-badge warning">{f.reason || 'drop'}</span>
               <small>
