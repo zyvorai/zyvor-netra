@@ -1,0 +1,93 @@
+/* Command palette, shortcut sheet, route transition and nav polish.
+   Imported by the components, which load before styles.css, so selectors carry
+   a :root prefix to win on specificity rather than on order. */
+
+:root .palette-v2 { padding: 10px; width: min(580px, calc(100vw - 32px)); margin-top: 12vh; }
+:root .palette-v2 .palette__list li { align-items: center; }
+:root .palette-v2 .palette__list li.active {
+  background: var(--hover-fill-strong);
+  box-shadow: inset 2px 0 0 var(--apple-blue);
+}
+:root .palette__meta { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+:root .palette__recent {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--hover-fill);
+  color: var(--text-secondary);
+}
+:root .palette__foot {
+  margin: 8px 4px 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  font-size: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+:root .palette-v2 kbd {
+  font: inherit;
+  font-size: 11.5px;
+  min-width: 20px;
+  text-align: center;
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+:root .shortcut-sheet h2 { margin: 4px 8px 6px; font-size: 17px; }
+:root .shortcut-sheet__note { margin: 0 8px 10px; color: var(--text-secondary); font-size: 13px; }
+:root .shortcut-sheet__list { margin: 0; padding: 0 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; }
+:root .shortcut-sheet__list > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+:root .shortcut-sheet__list dt { display: inline-flex; gap: 4px; order: 2; }
+:root .shortcut-sheet__list dd { margin: 0; font-size: 13px; }
+:root .shortcut-sheet__close { margin: 14px 8px 4px auto; display: block; }
+@media (max-width: 560px) { :root .shortcut-sheet__list { grid-template-columns: 1fr; } }
+
+/* Route transition: a short fade and rise on the page body. */
+:root .route-enter { animation: routeIn 160ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes routeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Nav: the current page reads as a pill with an underline dot, in both themes. */
+:root .navlinks button.active,
+:root .navlinks button[aria-current="page"] { position: relative; }
+:root .navlinks button.active::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 14px;
+  height: 2px;
+  margin-left: -7px;
+  border-radius: 2px;
+  background: var(--apple-blue);
+}
+:root[data-theme="dark"] .navlinks button.active::before { background: #2997ff; }
+:root .mega-grid button[aria-current="page"] { box-shadow: inset 2px 0 0 var(--apple-blue); }
+:root[data-theme="dark"] .mega-grid button[aria-current="page"] { box-shadow: inset 2px 0 0 #2997ff; }
+
+/* Focus ring: two-tone so it shows on any background, in both themes. */
+:root .nav :focus-visible,
+:root .palette-v2 :focus-visible,
+:root .mega-grid button:focus-visible {
+  outline: 2px solid var(--apple-blue);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--apple-blue) 25%, transparent);
+}
+:root[data-theme="dark"] .nav :focus-visible,
+:root[data-theme="dark"] .palette-v2 :focus-visible {
+  outline-color: #2997ff;
+  box-shadow: 0 0 0 4px rgba(41, 151, 255, 0.28);
+}
+:root .navlinks button:focus-visible { outline-offset: -2px; }
+:root .palette__input:focus-visible { outline-offset: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root .route-enter { animation: none; }
+}
