@@ -86,3 +86,19 @@ describe('errorBody', () => {
     expect(errorBody('{not json')).toBeUndefined();
   });
 });
+
+describe('api() successful bodies', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('turns a 200 that is not JSON (a proxy login page) into an ApiError, not a raw SyntaxError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<!doctype html><title>sign in</title>', { status: 200 })));
+    const err = (await api('/api/v1/x').catch((e) => e)) as ApiError;
+    expect(err).toBeInstanceOf(ApiError);
+    expect(String(err)).not.toMatch(/Unexpected token|JSON/);
+  });
+
+  it('resolves undefined for an empty 204 instead of throwing', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    await expect(api('/api/v1/x', { method: 'DELETE' })).resolves.toBeUndefined();
+  });
+});
