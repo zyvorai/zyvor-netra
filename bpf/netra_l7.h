@@ -202,13 +202,17 @@ static __inline__ __attribute__((always_inline)) int
 netra_l7_tls_sni_at(struct netra_l7_work *w, unsigned long long i)
 {
     const unsigned char *p = w->buf;
-    /* Need header bytes i..i+8 and up to 95 name bytes starting at i+9. */
-    if (i + 9 + 95 > (unsigned int)w->n) return -1;
+    /* Need the header bytes i..i+8; the name itself is bounded below by its
+     * own length, so a short name near the end of the payload still parses. */
+    if (i + 9 > (unsigned int)w->n) return -1;
     if (p[i] != 0 || p[i + 1] != 0 || p[i + 6] != 0) return 0;
     unsigned short ext_len = ((unsigned short)p[i + 2] << 8) | p[i + 3];
     unsigned short list_len = ((unsigned short)p[i + 4] << 8) | p[i + 5];
     unsigned short name_len = ((unsigned short)p[i + 7] << 8) | p[i + 8];
     if (!name_len || name_len > 95 || ext_len < (unsigned short)(5 + name_len) || list_len < (unsigned short)(3 + name_len)) return 0;
+    /* A name cut off by the end of the copied payload is not trusted (the
+     * bytes past n are stale), but a real hello cannot follow it either. */
+    if (i + 9 + name_len > (unsigned int)w->n) return 0;
     w->pos = (int)(i + 9);
     w->len = name_len;
     w->bad = 0;
