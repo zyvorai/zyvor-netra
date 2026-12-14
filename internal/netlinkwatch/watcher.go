@@ -340,6 +340,11 @@ func (w *Watcher) Report(limit int) models.NetlinkReport {
 	if w.size > 0 {
 		if first := w.ring[w.head].Sequence; first > w.acked+1 {
 			out.Missed += first - w.acked - 1 // overwritten before delivery
+			// Move the cursor past the lost changes too, so committing this report
+			// consumes them. Otherwise a report that carries no events (the oldest
+			// retained one still inside the attribution grace) would be followed by
+			// one that counts the same gap again, and Missed would grow every cycle.
+			out.Cursor = first - 1
 		}
 	}
 	for i := 0; i < w.size && len(out.Events) < limit; i++ {

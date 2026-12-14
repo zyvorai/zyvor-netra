@@ -14,6 +14,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 - **A controller stop did not wait for requests already being served.** `netrad` returned from the HTTP server as soon as shutdown began, so the state store could be closed under a request still writing to it. It now waits for in-flight requests (up to the existing 15 second limit) before it exits.
 
+- **The netlink recorder's `missed` count could grow on every report during a change storm.** When the ring had overwritten changes and the oldest retained one was still inside the attribution grace, the report carried no events, its cursor did not move, and the next report counted the same gap again. The cursor now moves past changes counted as missed.
+
 - **The kernel-log snapshot kept the oldest lines of a large ring buffer, not the newest.** `/dev/kmsg` is read from its oldest record and the read stopped at 256 KiB, so on a long-running host whose ring was larger than that the recent OOM kills and network errors the snapshot exists for were never reached. It now reads to the end of the ring and returns the last 256 KiB.
 
 - **Guaranteed-QoS pods had no pod UID, container ID or QoS class in the process view.** The cgroup parser only matched `kubepods-<qos>-pod<uid>.slice` and `kubepods/<qos>/pod<uid>`, but the kubelet puts guaranteed pods directly under the kubepods root (`kubepods-pod<uid>.slice`, `kubepods/pod<uid>`), so those processes were classed as non-Kubernetes. The QoS directory is now optional and its absence means guaranteed.

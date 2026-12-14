@@ -518,3 +518,28 @@ func TestAnUnavailableSensorIsSaidInsteadOfSilent(t *testing.T) {
 		t.Fatalf("without a sensor no origin may be claimed: %+v", ev)
 	}
 }
+
+// A report that carries no events (the oldest retained change is still inside the
+// attribution grace) but does count overwritten ones must not count them again
+// once it is committed: Missed is a running total, not a per-report figure.
+func TestMissedIsNotRecountedWhenAReportCarriesNoEvents(t *testing.T) {
+	w := newWatcher(2)
+	clock := time.Unix(5_000, 0).UTC()
+	w.now = func() time.Time { return clock }
+	for _, n := range []string{"a", "b", "c", "d"} { // a and b are overwritten
+		w.append(link(n))
+	}
+	w.SetAttributor(&fakeAttributor{}, time.Hour) // everything is inside the grace
+	first := w.Report(10)
+	if len(first.Events) != 0 || first.Missed != 2 {
+		t.Fatalf("first: events=%d missed=%d, want 0 events and 2 missed", len(first.Events), first.Missed)
+	}
+	w.Commit(first)
+	for i := 0; i < 3; i++ {
+		r := w.Report(10)
+		if r.Missed != 2 {
+			t.Fatalf("report %d after commit: missed=%d, want 2 (the loss was already counted)", i, r.Missed)
+		}
+		w.Commit(r)
+	}
+}
