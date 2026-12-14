@@ -9,6 +9,8 @@ import { count } from '../components/kit/format';
 import Reveal from '../components/Reveal';
 import BaselineAge from '../components/BaselineAge';
 import ErrorNote from '../components/ui/ErrorNote';
+import CollectingBanner from '../components/kit/CollectingBanner';
+import { collectingState } from '../lib/pageState';
 import { confirmAction } from '../lib/confirm';
 import { useMessage } from '../hooks/useMessage';
 
@@ -111,7 +113,15 @@ export default function Insights() {
   const driftN = summary?.driftFindings ?? 0;
   const rateN = summary?.rateDriftFindings ?? 0;
   const expN = summary?.highExposure ?? 0;
-  return <div className="grid">
+  const collecting = collectingState([
+    summary ? Boolean(summary.rateWarming) : undefined,
+    graph ? !(graph.nodes || []).length : undefined,
+    summary ? !recommendations.length : undefined,
+    baseline ? !baseline.captured : undefined,
+    rateBaseline ? !rateBaseline.captured : undefined,
+  ]);
+  return <div className="grid" aria-busy={!summary && !msgIsError}>
+    <CollectingBanner state={collecting} />
     <PagePulse
       headline={summary ? (driftN + rateN ? `${driftN + rateN} behavior change${driftN + rateN === 1 ? '' : 's'} to review.` : expN ? `${expN} workload${expN === 1 ? '' : 's'} highly exposed.` : 'Behavior matches the learned baseline.') : undefined}
       tone={summary && (driftN + rateN || expN) ? 'warn' : undefined}
@@ -130,7 +140,7 @@ export default function Insights() {
       <h2 className="card-title">Rate window and baselines</h2>
       <div className="toolbar"><label>Rate window <select value={window} onChange={e => setWindow(e.target.value)}><option>1m</option><option>5m</option><option>15m</option><option>30m</option><option>1h</option></select></label><button className="btn-refresh" onClick={refresh}>Refresh</button></div>
       {msg && (msgIsError ? <ErrorNote error={msg} /> : <p className="status-ok" role="status">{msg}</p>)}
-      {summary?.rateWarming && <p className="warning">Rate engine is warming up. At least two fresh agent reports are required before rate drift is evaluated.</p>}
+      {summary?.rateWarming && <p className="kit-empty__why" role="status">Rate drift needs at least two fresh agent reports before it is evaluated.</p>}
     </section>
 
     <section className="card">
