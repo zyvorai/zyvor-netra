@@ -3652,6 +3652,8 @@ func reasonName(v byte) string {
 		return "byte-rate-limit"
 	case 14:
 		return "capability"
+	case 15:
+		return "exehash"
 	default:
 		return ""
 	}
