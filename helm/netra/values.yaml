@@ -330,6 +330,13 @@ agent:
   # or host IP when hostNetwork agents cannot reliably resolve/reach CoreDNS
   # → ClusterIP (multi-node labs with flaky ClusterFirstWithHostNet DNS).
   server: ""
+  # Requests only by default: they keep the agent out of the BestEffort class,
+  # which the kubelet evicts first under node memory pressure. There is no
+  # limit on purpose: this is a privileged datapath agent, and an OOM kill or
+  # CPU throttle changes what it enforces. Set limits here if your policy
+  # requires them, and size them from your own nodes.
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
   # Keep the privileged agent off nodes where it does not belong (a build
   # host that shares the cluster, say). Empty means every schedulable node.
   nodeSelector: {}

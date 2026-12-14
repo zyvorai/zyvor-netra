@@ -42,6 +42,9 @@ spec:
         image: "{{ .Values.agentImage.repository }}:{{ .Values.agentImage.tag }}"
         securityContext:
           privileged: true
+        {{- with .Values.agent.resources }}
+        resources: {{- toYaml . | nindent 10 }}
+        {{- end }}
         env:
         - name: NETRA_SERVER
           value: {{ default (printf "%s://netra.%s.svc:%v" (ternary "https" "http" .Values.tls.enabled) .Release.Namespace .Values.service.port) .Values.agent.server | quote }}

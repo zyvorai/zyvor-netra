@@ -47,7 +47,10 @@ Tagged releases publish both images (`linux/amd64` and `linux/arm64`) to `ghcr.i
 Generate independent API and agent credentials. The privileged **node agent
 DaemonSet is on by default** (one pod per node, `tolerations: Exists` — same
 coverage idea as a CNI agent). Opt out with `--set agent.enabled=false` for a
-controller-only install.
+controller-only install. The agent pods request 25m CPU and 64Mi memory so the
+kubelet does not treat them as BestEffort; there is no default limit, because
+an OOM kill or CPU throttle changes what a privileged datapath agent enforces.
+Set `agent.resources.limits` if your policy requires one.
 
 ```bash
 # Install netractl onto PATH, then install the cluster:
