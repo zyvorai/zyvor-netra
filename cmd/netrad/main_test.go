@@ -307,3 +307,24 @@ func (r *promotionRecorder) waitPromoted(identity string, d time.Duration) bool 
 	}
 	return false
 }
+
+func TestAuthKeysProblem(t *testing.T) {
+	cases := []struct {
+		name        string
+		api, agent  string
+		allowUnauth bool
+		wantProblem bool
+	}{
+		{"distinct keys", "a-key", "b-key", false, false},
+		{"missing api key", "", "b-key", false, true},
+		{"missing agent key", "a-key", "", false, true},
+		{"identical keys hand the admin key to every node", "same", "same", false, true},
+		{"identical after trimming", "same", " same ", false, true},
+		{"dev mode skips the check", "", "", true, false},
+	}
+	for _, c := range cases {
+		if got := authKeysProblem(c.api, c.agent, c.allowUnauth) != ""; got != c.wantProblem {
+			t.Errorf("%s: problem=%v want %v", c.name, got, c.wantProblem)
+		}
+	}
+}
