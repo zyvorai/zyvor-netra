@@ -41,7 +41,7 @@ metadata:
   name: {{ .Release.Name }}-netra-workload-metadata
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ .Release.Name }}-netra-workload-metadata}
 subjects:
-- {kind: ServiceAccount, name: netra, namespace: {{ .Release.Namespace }} }
+- {kind: ServiceAccount, name: {{ include "netra.name" . }}, namespace: {{ .Release.Namespace }} }
 ---
 {{ if .Values.cilium.enabled }}
 apiVersion: rbac.authorization.k8s.io/v1
@@ -59,7 +59,7 @@ metadata:
   name: {{ .Release.Name }}-netra
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ .Release.Name }}-netra}
 subjects:
-- {kind: ServiceAccount, name: netra, namespace: {{ .Release.Namespace }} }
+- {kind: ServiceAccount, name: {{ include "netra.name" . }}, namespace: {{ .Release.Namespace }} }
 {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -78,7 +78,7 @@ metadata:
   name: {{ .Release.Name }}-netra-features
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ .Release.Name }}-netra-features}
 subjects:
-- {kind: ServiceAccount, name: netra, namespace: {{ .Release.Namespace }} }
+- {kind: ServiceAccount, name: {{ include "netra.name" . }}, namespace: {{ .Release.Namespace }} }
 {{- if .Values.ha.enabled }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -96,5 +96,5 @@ metadata:
   name: {{ .Release.Name }}-netra-leader-election
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ .Release.Name }}-netra-leader-election}
 subjects:
-- {kind: ServiceAccount, name: netra, namespace: {{ .Release.Namespace }} }
+- {kind: ServiceAccount, name: {{ include "netra.name" . }}, namespace: {{ .Release.Namespace }} }
 {{- end }}
