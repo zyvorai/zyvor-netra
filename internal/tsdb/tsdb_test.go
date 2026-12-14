@@ -334,3 +334,42 @@ func TestContextsPipeOnlyContextDoesNotPanic(t *testing.T) {
 		t.Fatalf("contexts: %+v", ctxs)
 	}
 }
+
+// A series created while saveIndex is writing must not be lost: the dirty flag
+// may only be cleared for changes the saved snapshot already contained.
+// Otherwise a restart reuses that series' ID for a different series.
+func TestSaveIndexKeepsDirtyForSeriesCreatedDuringSave(t *testing.T) {
+	dir := t.TempDir()
+	db, err := Open(Options{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				_ = db.saveIndex()
+			}
+		}
+	}()
+	for i := 0; i < 3000; i++ {
+		_ = db.Append(Sample{Series: Series{Context: "c", Chart: "c", Dimension: "d" + time.Duration(i).String()}, T: 100, V: 1})
+	}
+	close(stop)
+	<-done
+	if err := db.saveIndex(); err != nil {
+		t.Fatal(err)
+	}
+	db2, err := Open(Options{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := len(db2.List()), len(db.List()); got != want {
+		t.Fatalf("restored %d series, want %d", got, want)
+	}
+}
