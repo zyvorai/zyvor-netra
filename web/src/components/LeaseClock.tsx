@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { shortDuration } from '../lib/time';
 
 type Lease = { mode?: string; scopeMode?: string; remainingSeconds?: number; active?: boolean; expired?: boolean; note?: string };
 
-const dur = (sec: number) => (sec < 60 ? `${Math.round(sec)}s` : sec < 3600 ? `${Math.round(sec / 60)}m` : `${(sec / 3600).toFixed(1)}h`);
+const dur = shortDuration;
 
 export default function LeaseClock() {
   const [l, setL] = useState<Lease>();

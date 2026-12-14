@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { shortDuration } from '../lib/time';
 import { groupDigits } from '../lib/groupDigits';
 import DNSDiagnostics from '../components/DNSDiagnostics';
 import ICMPDiagnostics from '../components/ICMPDiagnostics';
@@ -18,7 +19,7 @@ import ErrorNote from '../components/ui/ErrorNote';
 
 const ms = (us: number | undefined) => ((us || 0) / 1000).toFixed((us || 0) >= 100000 ? 0 : 1);
 const pct = (n: number, d: number) => d ? `${(n * 100 / d).toFixed(1)}%` : '0%';
-const dur = (sec: number) => sec < 60 ? `${Math.round(sec)}s` : sec < 3600 ? `${Math.round(sec / 60)}m` : `${(sec / 3600).toFixed(1)}h`;
+const dur = shortDuration;
 
 export default function Health() {
   const [data, setData] = useState<any>();

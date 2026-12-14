@@ -14,7 +14,7 @@ export function relativeTime(value: string | number | Date | null | undefined, n
   if (!d) return '—';
   const diff = Math.round((now - d.getTime()) / 1000);
   const abs = Math.abs(diff);
-  const unit = abs < 60 ? [abs, 's'] : abs < 3600 ? [Math.round(abs / 60), 'm'] : abs < 86400 ? [Math.round(abs / 3600), 'h'] : [Math.round(abs / 86400), 'd'];
+  const unit = abs < 60 ? [abs, 's'] : abs < 3600 ? [Math.floor(abs / 60), 'm'] : abs < 86400 ? [Math.floor(abs / 3600), 'h'] : [Math.floor(abs / 86400), 'd'];
   if (abs < 5) return 'just now';
   if (abs >= 30 * 86400) return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   const text = `${unit[0]}${unit[1]}`;
@@ -26,4 +26,12 @@ export function absoluteTime(value: string | number | Date | null | undefined): 
   const d = toDate(value);
   if (!d) return '';
   return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' }) + ' (' + d.toISOString() + ')';
+}
+
+/** A length of time as "42s", "5m" or "1.5h"; each unit rounds down so 3599s is "59m", not "60m". */
+export function shortDuration(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '—';
+  if (sec < 60) return `${Math.floor(sec)}s`;
+  if (sec < 3600) return `${Math.floor(sec / 60)}m`;
+  return `${(Math.floor(sec / 360) / 10).toFixed(1)}h`;
 }
