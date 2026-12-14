@@ -408,3 +408,31 @@ func TestKernelDropSpikeKeepsProtocolsApart(t *testing.T) {
 		}
 	}
 }
+
+func TestRestartTrackerForgetsPodsThatAreGone(t *testing.T) {
+	baselineAt := time.Now().Add(-time.Hour)
+	agents := []models.AgentStatus{{AgentReport: models.AgentReport{TLSMetadata: []models.TLSMetadataStat{
+		{Namespace: "prod", Pod: "api-1", WorkloadKind: "Deployment", WorkloadName: "api", SNI: "new.example.com", Handshakes: 3},
+	}}}}
+	started := baselineAt.Add(time.Minute)
+	pods := []models.PodInfo{{Namespace: "prod", Name: "api-1", OwnerKind: "Deployment", OwnerName: "api", Started: &started}}
+	p := &Poller{
+		log:      discardLogger(),
+		cfg:      Config{Cooldown: time.Minute, MaxPodRestarts: 5},
+		dedup:    newDedupState(),
+		restarts: newRestartTracker(),
+		baseline: func() models.BehaviorBaseline {
+			return models.BehaviorBaseline{SchemaVersion: 1, CapturedAt: baselineAt}
+		},
+		fetchPods: func(ctx context.Context, ns string) ([]models.PodInfo, error) { return pods, nil },
+	}
+	p.newSinceStartEvents(time.Now(), agents)
+	if len(p.restarts.last) == 0 {
+		t.Fatal("expected the tracker to remember the pod")
+	}
+	pods = nil // the pod was deleted
+	p.newSinceStartEvents(time.Now(), agents)
+	if n := len(p.restarts.last); n != 0 {
+		t.Fatalf("tracker still holds %d entries for pods that no longer exist", n)
+	}
+}

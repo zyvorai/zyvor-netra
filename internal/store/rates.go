@@ -126,6 +126,11 @@ func (s *Store) RateWindow(window time.Duration, now time.Time) models.RateWindo
 			continue
 		}
 		end := samples[len(samples)-1]
+		// A node that stopped reporting keeps its last samples; they say
+		// nothing about the current rate, so they must not be served as it.
+		if end.at.Before(now.Add(-max(window, 2*time.Minute))) {
+			continue
+		}
 		startIdx := 0
 		threshold := end.at.Add(-window)
 		for i := len(samples) - 2; i >= 0; i-- {

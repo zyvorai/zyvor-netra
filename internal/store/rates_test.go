@@ -90,3 +90,17 @@ func TestRateWindowIgnoresASourceFirstSeenMidWindow(t *testing.T) {
 		t.Fatalf("want only the source with a baseline, got %#v", w.Metrics)
 	}
 }
+
+func TestRateWindowIgnoresNodeThatStoppedReporting(t *testing.T) {
+	s := New()
+	t0 := time.Now().UTC().Add(-90 * time.Minute)
+	api := func(p uint64) []models.DestinationStat {
+		return []models.DestinationStat{{Namespace: "prod", WorkloadKind: "Deployment", WorkloadName: "api", Packets: p}}
+	}
+	s.Report(models.AgentReport{Node: "gone", ObservedAt: t0, Stats: api(100)})
+	s.Report(models.AgentReport{Node: "gone", ObservedAt: t0.Add(10 * time.Second), Stats: api(200)})
+	w := s.RateWindow(5*time.Minute, time.Now())
+	if !w.Warming || len(w.Metrics) != 0 {
+		t.Fatalf("a node silent for 90 minutes must not contribute current rates: %#v", w)
+	}
+}

@@ -315,3 +315,22 @@ func TestMatchGlob(t *testing.T) {
 		}
 	}
 }
+
+func TestContextsToleratesPipeInContextName(t *testing.T) {
+	db, _ := Open(Options{})
+	_ = db.Append(Sample{Series: Series{Context: "a|b", Chart: "c", Dimension: "d"}, T: 1_700_000_000, V: 1})
+	_ = db.Append(Sample{Series: Series{Context: "a", Chart: "c", Dimension: "d"}, T: 1_700_000_000, V: 1})
+	ctxs := Contexts([]Source{{Node: "n", DB: db}}, nil)
+	if len(ctxs) != 2 || len(ctxs[0].Charts) != 1 || len(ctxs[1].Charts) != 1 {
+		t.Fatalf("contexts: %+v", ctxs)
+	}
+}
+
+func TestContextsPipeOnlyContextDoesNotPanic(t *testing.T) {
+	db, _ := Open(Options{})
+	_ = db.Append(Sample{Series: Series{Context: "x|y", Chart: "c", Dimension: "d"}, T: 1_700_000_000, V: 1})
+	ctxs := Contexts([]Source{{Node: "n", DB: db}}, nil)
+	if len(ctxs) != 1 || len(ctxs[0].Charts) != 1 {
+		t.Fatalf("contexts: %+v", ctxs)
+	}
+}

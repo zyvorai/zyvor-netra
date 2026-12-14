@@ -216,6 +216,9 @@ func (p *Poller) newSinceStartEvents(now time.Time, agents []models.AgentStatus)
 			out = append(out, ev)
 		}
 	}
+	// Pods come and go; forget the ones that no longer exist so the tracker
+	// does not grow with every pod name the cluster has ever used.
+	p.restarts.retain(restartCounts)
 	return out
 }
 

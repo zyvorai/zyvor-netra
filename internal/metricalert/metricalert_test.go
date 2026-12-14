@@ -343,3 +343,12 @@ func TestSilencesPersist(t *testing.T) {
 		t.Fatalf("silences after reload %+v", ss)
 	}
 }
+
+func TestReducePercentiles(t *testing.T) {
+	vals := []float64{10, 1, 2, 3, 4, 5, 6, 7, 8, 9}
+	for fn, want := range map[string]float64{"p50": 5, "p90": 9, "p95": 10, "p99": 10, "max": 10, "min": 1} {
+		if got := reduce(fn, vals); got != want {
+			t.Errorf("reduce(%s) = %v, want %v", fn, got, want)
+		}
+	}
+}

@@ -37,6 +37,17 @@ func (t *restartTracker) justRestarted(source string, restartCount int) bool {
 	return ok && restartCount > prev
 }
 
+// retain drops every remembered source that is not in live.
+func (t *restartTracker) retain(live map[string]int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for src := range t.last {
+		if _, ok := live[src]; !ok {
+			delete(t.last, src)
+		}
+	}
+}
+
 // restartCountsBySource mirrors internal/insights.NewSinceStart's own
 // pod/workload source indexing, kept local rather than exported from
 // insights since this is the only other caller and uses it for a different
@@ -50,7 +61,7 @@ func restartCountsBySource(pods []models.PodInfo) map[string]int {
 			continue
 		}
 		wSrc := models.CanonicalSource(p.Namespace, "", p.OwnerKind, p.OwnerName, 0)
-		if p.RestartCount > out[wSrc] {
+		if cur, ok := out[wSrc]; !ok || p.RestartCount > cur {
 			out[wSrc] = p.RestartCount
 		}
 	}
