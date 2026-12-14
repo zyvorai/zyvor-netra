@@ -89,9 +89,6 @@ func (b binary) eval(vs Vars) float64 {
 		return math.Mod(l, r)
 	}
 	if math.IsNaN(l) || math.IsNaN(r) {
-		if b.op == "!=" {
-			return b2f(math.IsNaN(l) != math.IsNaN(r))
-		}
 		return 0
 	}
 	switch b.op {

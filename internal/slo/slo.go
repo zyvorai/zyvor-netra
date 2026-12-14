@@ -229,6 +229,8 @@ func (r *Registry) Evaluate(now time.Time) []BurnAlert {
 
 		alert := evaluateSLO(name, st, r.cfg, now, budgetFraction)
 		if alert.Severity == BurnNone {
+			// Recovered: forget the last alert so a re-breach is reported.
+			st.last = BurnAlert{}
 			continue
 		}
 		if alert.Severity == st.last.Severity &&
@@ -257,7 +259,12 @@ func evaluateSLO(name string, st *sloState, cfg Config, now time.Time, budget fl
 		longRate := burnRate(st.obs, now, long, budget)
 		shortRate := burnRate(st.obs, now, short, budget)
 		if longRate >= threshold && shortRate >= threshold {
-			if sev == BurnPage || (sev == BurnTicket && bestSev != BurnPage) {
+			// Page beats ticket; within a severity the highest long-window
+			// rate is the one reported.
+			better := bestSev == BurnNone ||
+				(sev == BurnPage && bestSev != BurnPage) ||
+				(sev == bestSev && longRate > bestRate)
+			if better {
 				bestSev = sev
 				bestRate = longRate
 				bestLong = long

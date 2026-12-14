@@ -4,9 +4,12 @@
 package metricalert
 
 import (
+	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"testing"
 	"time"
@@ -51,6 +54,18 @@ func TestExprEval(t *testing.T) {
 	for _, bad := range []string{"1 +", "(1", "$", "1 ? 2", "abs(1, 2)", "foo(1)", "1 # 2"} {
 		if _, err := Compile(bad); err == nil {
 			t.Errorf("%q compiled", bad)
+		}
+	}
+}
+
+func TestNaNNotEqualIsFalse(t *testing.T) {
+	for _, src := range []string{"$m != 1", "1 != $m", "$m != $m", "$m == 1", "$m < 1"} {
+		e, err := Compile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := e.Eval(func(string) float64 { return math.NaN() }); got != 0 {
+			t.Errorf("%s over NaN = %v, want 0", src, got)
 		}
 	}
 }
@@ -350,5 +365,48 @@ func TestReducePercentiles(t *testing.T) {
 		if got := reduce(fn, vals); got != want {
 			t.Errorf("reduce(%s) = %v, want %v", fn, got, want)
 		}
+	}
+}
+
+func TestEvaluatePublishesInSortedOrder(t *testing.T) {
+	r := memRule()
+	r.DelayUp = ""
+	r.Per = "chart"
+	h := newHarness(t, r)
+	t0 := int64(1_700_000_000)
+	for i := 0; i < 20; i++ {
+		s := memSeries
+		s.Chart = fmt.Sprintf("chart%02d", i)
+		h.feed(s, t0-20, t0, 99)
+	}
+	h.eng.Evaluate(time.Unix(t0, 0))
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.events) != 20 {
+		t.Fatalf("events %d", len(h.events))
+	}
+	for i := 1; i < len(h.events); i++ {
+		if h.events[i-1].Subject > h.events[i].Subject {
+			t.Fatalf("events not sorted: %q before %q", h.events[i-1].Subject, h.events[i].Subject)
+		}
+	}
+}
+
+func TestSaveSilencesSorted(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "silences.json")
+	now := time.Now()
+	e, _ := New(Options{SilenceFile: file})
+	for i := 0; i < 20; i++ {
+		if _, err := e.AddSilence(Silence{Node: fmt.Sprintf("n%d", i), Until: now.Add(time.Hour)}, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data, _ := os.ReadFile(file)
+	var ss []Silence
+	if err := json.Unmarshal(data, &ss); err != nil {
+		t.Fatal(err)
+	}
+	if !sort.SliceIsSorted(ss, func(i, j int) bool { return ss[i].ID < ss[j].ID }) {
+		t.Fatalf("silences not sorted by id: %+v", ss)
 	}
 }

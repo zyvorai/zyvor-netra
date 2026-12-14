@@ -209,3 +209,52 @@ func TestEvaluateOrderIsDeterministic(t *testing.T) {
 		}
 	}
 }
+
+func TestRebreachAfterRecoveryIsNotSuppressed(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.SweepEvery = 30 * time.Second
+	cfg.PageWindows = [][2]time.Duration{{time.Minute, 10 * time.Second}}
+	cfg.TicketWindows = [][2]time.Duration{{time.Minute, 10 * time.Second}}
+	r := New(cfg)
+	r.Register(Definition{Name: "x", TargetPct: 99.9, Window: 24 * time.Hour})
+	t0 := time.Now()
+	feed := func(from, to time.Time, isErr bool) {
+		for ts := from; !ts.After(to); ts = ts.Add(time.Second) {
+			r.Observe(Observation{Timestamp: ts, IsError: isErr})
+		}
+	}
+	feed(t0.Add(-60*time.Second), t0, true)
+	if a := r.Evaluate(t0); len(a) != 1 {
+		t.Fatalf("first breach: %d alerts", len(a))
+	}
+	// Recover: clean traffic for two minutes, the sweep sees no breach.
+	feed(t0.Add(time.Second), t0.Add(120*time.Second), false)
+	if a := r.Evaluate(t0.Add(120 * time.Second)); len(a) != 0 {
+		t.Fatalf("recovered: %d alerts", len(a))
+	}
+	// Re-breach well inside 10 sweep periods of the first alert.
+	feed(t0.Add(121*time.Second), t0.Add(180*time.Second), true)
+	if a := r.Evaluate(t0.Add(180 * time.Second)); len(a) != 1 {
+		t.Fatalf("re-breach suppressed: %d alerts", len(a))
+	}
+}
+
+func TestReportedBurnRateIsHighestMatchingWindow(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.PageWindows = [][2]time.Duration{{10 * time.Minute, time.Minute}, {time.Hour, 5 * time.Minute}}
+	r := New(cfg)
+	r.Register(Definition{Name: "x", TargetPct: 99.9, Window: 24 * time.Hour})
+	now := time.Now()
+	for ts := now.Add(-time.Hour); !ts.After(now); ts = ts.Add(10 * time.Second) {
+		r.Observe(Observation{Timestamp: ts, IsError: now.Sub(ts) < 10*time.Minute})
+	}
+	a := r.Evaluate(now)
+	if len(a) != 1 || a[0].Severity != BurnPage {
+		t.Fatalf("alerts %+v", a)
+	}
+	// Short pair (10m long window) sees ~100% errors: rate ~1000, far above
+	// the 1h pair's ~170.
+	if a[0].BurnRate < 500 || a[0].LongWin != 10*time.Minute {
+		t.Fatalf("reported rate %v over %v, want the highest (10m window)", a[0].BurnRate, a[0].LongWin)
+	}
+}

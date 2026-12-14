@@ -388,7 +388,13 @@ func (e *Engine) Evaluate(now time.Time) {
 				continue
 			}
 			ins, ncpu, agg := c.instances(src.DB, now)
-			for _, in := range ins {
+			keys := make([]string, 0, len(ins))
+			for k := range ins {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				in := ins[k]
 				id := alertID(c.Name, src.Node, in.chart, in.dim)
 				seen[id] = true
 				val := aggregate(agg, in.vals)
@@ -416,10 +422,27 @@ func (e *Engine) Evaluate(now time.Time) {
 			}
 		}
 		// Instances that produced no data this round go undefined.
+		var stale []*Alert
 		for id, a := range e.alerts {
-			if a.Rule != c.Name || seen[id] {
-				continue
+			if a.Rule == c.Name && !seen[id] {
+				stale = append(stale, a)
 			}
+		}
+		sort.Slice(stale, func(i, j int) bool {
+			x, y := stale[i], stale[j]
+			if x.Node != y.Node {
+				return x.Node < y.Node
+			}
+			if x.Chart != y.Chart {
+				return x.Chart < y.Chart
+			}
+			if x.Dimension != y.Dimension {
+				return x.Dimension < y.Dimension
+			}
+			return x.ID < y.ID
+		})
+		for _, a := range stale {
+			id := a.ID
 			if ev, ok := e.step(c, a, math.NaN(), math.NaN(), math.NaN(), nil, now); ok {
 				events = append(events, ev)
 			}
@@ -726,6 +749,7 @@ func (e *Engine) saveSilences() {
 	for _, s := range e.silences {
 		ss = append(ss, s)
 	}
+	sort.Slice(ss, func(i, j int) bool { return ss[i].ID < ss[j].ID })
 	data, _ := json.Marshal(ss)
 	if err := fsutil.WriteFileAtomic(e.opts.SilenceFile, data, 0o600); err != nil {
 		e.opts.Log.Warn("save metric alert silences", "error", err)
