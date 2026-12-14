@@ -2,7 +2,7 @@
 # Netra — deploy guards, sourced on the target host by scripts/deploy-remote.sh.
 #
 # Why this exists. deploy-remote.sh builds the images on the host and imports them
-# into k3s's containerd under a FIXED tag (ghcr.io/zyvorai/netra:0.27.81), then
+# into k3s's containerd under a FIXED tag (ghcr.io/zyvorai/netra:<version>, from cmd/netrad/main.go), then
 # runs `helm upgrade`. Kubelet garbage-collects images that no pod uses once the
 # disk passes its high threshold (85% by default). A freshly imported image is
 # unused until the new pod starts, so on a disk near that line the controller

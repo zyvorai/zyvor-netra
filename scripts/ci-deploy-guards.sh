@@ -15,7 +15,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STUB="$(mktemp -d "${TMPDIR:-/tmp}/netra-guards.XXXXXX")"
 trap 'rm -rf "$STUB"' EXIT
 export STUB
-IMG="ghcr.io/zyvorai/netra:0.27.81"
+VERSION="$(sed -n 's/^const version = "\(.*\)"$/\1/p' "$ROOT/cmd/netrad/main.go")"
+IMG="ghcr.io/zyvorai/netra:${VERSION}"
 
 pass=0
 fail=0
@@ -186,6 +187,53 @@ check "the fragile 180 s rollout status command is gone" bash -c '! grep -q "kub
 # fails with `key "eth1" has no value`) and turns "1e3" or "true" into a number or bool.
 check "interface lists and keys are passed with --set-string" bash -c '
   ! grep -qE -- "--set \"?(agent\.(xdpI|i)nterfaces|auth\.(apiKey|agentKey))=" "$0"' "$rendered"
+
+# --dry-run must not print the generated (or supplied) API and agent keys.
+dry_all="$(NETRA_API_KEY=sekritApiKey123 NETRA_AGENT_KEY=sekritAgentKey456 "$ROOT/scripts/deploy-remote.sh" testuser@testhost --dry-run 2>&1)"
+check "--dry-run does not print the API key" bash -c '! grep -q sekritApiKey123 <<<"$0"' "$dry_all"
+check "--dry-run does not print the agent key" bash -c '! grep -q sekritAgentKey456 <<<"$0"' "$dry_all"
+dry_gen="$("$ROOT/scripts/deploy-remote.sh" testuser@testhost --dry-run 2>&1)"
+check "--dry-run redacts minted keys too" bash -c 'grep -qE "^(API|AGENT)_KEY=\"[^\"]*<redacted>" <<<"$0"' "$dry_gen"
+check "the redacted dry-run script still parses" bash -c 'sed 1d <<<"$0" | bash -n' "$dry_gen"
+
+# The image tag comes from cmd/netrad/main.go (the version source check-version-sync
+# reads), never a literal in the scripts, and the whole script uses one tag.
+check "the deploy script has no hardcoded image tag" bash -c '! grep -qE "netra(-agent)?:[0-9]+\.[0-9]+\.[0-9]+" "$0" "$1"' \
+  "$ROOT/scripts/deploy-remote.sh" "$ROOT/scripts/lib/deploy-guards.sh"
+check "the rendered script uses the version from main.go" bash -c '
+  grep -q "CONTROLLER_IMAGE=\"ghcr.io/zyvorai/netra:$1\"" "$0" && grep -q "image.tag=$1" "$0"' "$rendered" "$VERSION"
+check "the rendered script has no other version tag" bash -c '
+  ! grep -oE "netra(-agent)?:[0-9]+\.[0-9]+\.[0-9]+" "$0" | grep -qv ":$1\$"' "$rendered" "$VERSION"
+
+# The remote checkout path reaches a remote shell: a subdir with a space or a shell
+# metacharacter must make exactly one directory with that literal name.
+cat >"$STUB/bin/ssh" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$*" == *"printf %s"* ]]; then printf '%s' "$STUB/home"; exit 0; fi
+case "${*: -1}" in "mkdir -p"*) printf '%s\n' "${*: -1}" >>"$STUB/mkdir.cmd" ;; esac
+EOF
+printf '#!/usr/bin/env bash\nexit 0\n' >"$STUB/bin/rsync"
+chmod +x "$STUB/bin/ssh" "$STUB/bin/rsync"
+mkdir -p "$STUB/home"
+NETRA_REMOTE_SUBDIR='odd dir;touch pwned' "$ROOT/scripts/deploy-remote.sh" testuser@testhost >/dev/null 2>&1 || true
+check "the sync step issued a mkdir" test -s "$STUB/mkdir.cmd"
+(cd "$STUB/home" && bash "$STUB/mkdir.cmd") 2>/dev/null || true
+check "a hostile subdir makes one literal directory" test -d "$STUB/home/odd dir;touch pwned"
+check "a hostile subdir runs no injected command" test ! -e "$STUB/home/pwned" -a ! -e "$STUB/pwned"
+
+# deploy-container.sh with no target must not die on an empty-array expansion
+# (bash 3.2, the macOS /bin/bash, treats "${ARGS[@]}" as unbound under set -u).
+mkdir -p "$STUB/dc"
+cp "$ROOT/scripts/deploy-container.sh" "$STUB/dc/"
+printf '#!/usr/bin/env bash\necho "remote-args: $*"\n' >"$STUB/dc/deploy-remote.sh"
+chmod +x "$STUB/dc/deploy-remote.sh"
+for sh in /bin/bash bash; do
+  dc_out="$("$sh" "$STUB/dc/deploy-container.sh" --skip-e2e 2>&1 || true)"
+  check "deploy-container.sh with no target does not trip set -u ($sh)" bash -c '! grep -q unbound <<<"$0"' "$dc_out"
+  check "deploy-container.sh still forwards --k3s ($sh)" bash -c 'grep -q "remote-args: --k3s" <<<"$0"' "$dc_out"
+done
+dc_out="$(/bin/bash "$STUB/dc/deploy-container.sh" --skip-e2e user@h 2>&1 || true)"
+check "deploy-container.sh forwards the target" bash -c 'grep -q "remote-args: user@h --k3s" <<<"$0"' "$dc_out"
 
 echo
 echo "deploy guards: ${pass} passed, ${fail} failed"

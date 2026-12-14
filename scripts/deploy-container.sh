@@ -21,7 +21,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-"${SCRIPT_DIR}/deploy-remote.sh" "${ARGS[@]}" --k3s
+"${SCRIPT_DIR}/deploy-remote.sh" ${ARGS[@]+"${ARGS[@]}"} --k3s
 
 if ! $SKIP_E2E; then
   TARGET="${ARGS[0]:-}"

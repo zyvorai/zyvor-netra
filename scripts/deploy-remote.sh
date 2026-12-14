@@ -32,6 +32,13 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+# One version source, the same one scripts/check-version-sync.sh reads: the images are
+# built, imported and helm-installed under this tag, so it must match the checkout.
+IMAGE_TAG="$(sed -n 's/^const version = "\(.*\)"$/\1/p' "${ROOT}/cmd/netrad/main.go")"
+if [[ -z "$IMAGE_TAG" ]]; then
+  echo "deploy-remote: cannot read the version from cmd/netrad/main.go" >&2
+  exit 2
+fi
 
 PROFILE="k3s"
 DRY_RUN=false
@@ -132,7 +139,8 @@ fi
 
 log "sync → ${TARGET}:${REMOTE_DIR}"
 if ! $DRY_RUN; then
-  ssh_host "mkdir -p ${REMOTE_DIR}"
+  # %q makes the path one shell word on the remote side (spaces, ;, $, quotes).
+  ssh_host "mkdir -p -- $(printf '%q' "${REMOTE_DIR}")"
   rsync -az --delete \
     --exclude '.git' --exclude 'bin' --exclude 'web/node_modules' --exclude 'web/dist' \
     --exclude 'bpf/*.o' --exclude '.DS_Store' --exclude '.cursor' \
@@ -157,8 +165,8 @@ export KUBECONFIG="\$HOME/.kube/netra-k3s.yaml"
 # disk near 85%). These guards say so up front, re-import a missing image, and wait
 # for the pods to be Ready instead of trusting helm (scripts/lib/deploy-guards.sh).
 source scripts/lib/deploy-guards.sh
-CONTROLLER_IMAGE="ghcr.io/zyvorai/netra:0.27.81"
-AGENT_IMAGE="ghcr.io/zyvorai/netra-agent:0.27.81"
+CONTROLLER_IMAGE="ghcr.io/zyvorai/netra:${IMAGE_TAG}"
+AGENT_IMAGE="ghcr.io/zyvorai/netra-agent:${IMAGE_TAG}"
 deploy_disk_guard /
 
 if [[ "\$PROFILE" == "k3s" ]]; then
@@ -219,21 +227,21 @@ build_image() {
       echo "podman or working docker required to build controller image" >&2
       exit 1
     fi
-    \$runtime build -f Dockerfile.runtime -t ghcr.io/zyvorai/netra:0.27.81 .
+    \$runtime build -f Dockerfile.runtime -t ghcr.io/zyvorai/netra:${IMAGE_TAG} .
     return 0
   fi
   if [[ -z "\$runtime" ]]; then
     echo "podman or working docker required to build controller image" >&2
     exit 1
   fi
-  \$runtime build -t ghcr.io/zyvorai/netra:0.27.81 .
+  \$runtime build -t ghcr.io/zyvorai/netra:${IMAGE_TAG} .
 }
 
 import_image() {
   if command -v podman >/dev/null 2>&1; then
-    podman save ghcr.io/zyvorai/netra:0.27.81 | sudo k3s ctr images import -
+    podman save ghcr.io/zyvorai/netra:${IMAGE_TAG} | sudo k3s ctr images import -
   else
-    docker save ghcr.io/zyvorai/netra:0.27.81 | sudo k3s ctr images import -
+    docker save ghcr.io/zyvorai/netra:${IMAGE_TAG} | sudo k3s ctr images import -
   fi
 }
 
@@ -254,14 +262,14 @@ build_agent_image() {
     exit 1
   fi
   echo "Building netra-agent (Go binary + BPF object) via Dockerfile.agent..."
-  \$runtime build -f Dockerfile.agent -t ghcr.io/zyvorai/netra-agent:0.27.81 .
+  \$runtime build -f Dockerfile.agent -t ghcr.io/zyvorai/netra-agent:${IMAGE_TAG} .
 }
 
 import_agent_image() {
   if command -v podman >/dev/null 2>&1; then
-    podman save ghcr.io/zyvorai/netra-agent:0.27.81 | sudo k3s ctr images import -
+    podman save ghcr.io/zyvorai/netra-agent:${IMAGE_TAG} | sudo k3s ctr images import -
   else
-    docker save ghcr.io/zyvorai/netra-agent:0.27.81 | sudo k3s ctr images import -
+    docker save ghcr.io/zyvorai/netra-agent:${IMAGE_TAG} | sudo k3s ctr images import -
   fi
 }
 
@@ -287,7 +295,7 @@ fi
 
 AGENT_SET=(--set agent.enabled=false)
 if [[ "\$AGENT_ENABLED" == "true" ]]; then
-  AGENT_SET=(--set agent.enabled=true --set agentImage.repository=ghcr.io/zyvorai/netra-agent --set agentImage.tag=0.27.81 --set agentImage.pullPolicy=IfNotPresent)
+  AGENT_SET=(--set agent.enabled=true --set agentImage.repository=ghcr.io/zyvorai/netra-agent --set agentImage.tag=${IMAGE_TAG} --set agentImage.pullPolicy=IfNotPresent)
 fi
 
 CONSOLE_SET=(--set workloadConsole.enabled=false)
@@ -334,7 +342,7 @@ helm upgrade --install netra ./helm/netra \
   "\${IFACE_SET[@]}" \
   "\${TLS_SET[@]}" \
   --set image.repository=ghcr.io/zyvorai/netra \
-  --set image.tag=0.27.81 \
+  --set image.tag=${IMAGE_TAG} \
   --set image.pullPolicy=IfNotPresent \
   --set hubble.address=hubble-relay.kube-system.svc:80 \
   --set service.type=NodePort \
@@ -344,7 +352,7 @@ helm upgrade --install netra ./helm/netra \
   --set hubble.enabled=true \
   --wait --timeout 300s
 
-# image.tag is a fixed value ("0.27.81"), not a per-build digest/tag, so the
+# image.tag is a fixed value ("${IMAGE_TAG}"), not a per-build digest/tag, so the
 # Deployment's pod template never actually changes between runs even though
 # the image content underneath that tag does (a fresh image was just built
 # and imported above). With imagePullPolicy=IfNotPresent, Kubernetes has no
@@ -374,8 +382,10 @@ EOF
 )
 
 if $DRY_RUN; then
-  log "dry-run remote script:"
-  echo "$remote_script"
+  log "dry-run remote script, keys redacted:"
+  redacted="${remote_script//"${API_KEY_LOCAL}"/<redacted>}"
+  redacted="${redacted//"${AGENT_KEY_LOCAL}"/<redacted>}"
+  echo "$redacted"
   exit 0
 fi
 

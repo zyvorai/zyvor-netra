@@ -2,10 +2,10 @@
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: netra
+  name: {{ include "netra.name" . }}
 spec:
   minAvailable: {{ .Values.ha.podDisruptionBudget.minAvailable }}
   selector:
     matchLabels:
-      app.kubernetes.io/name: netra
+      app.kubernetes.io/name: {{ include "netra.name" . }}
 {{- end }}
