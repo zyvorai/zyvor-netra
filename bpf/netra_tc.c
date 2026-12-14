@@ -1942,16 +1942,25 @@ static __always_inline int handle_v4(struct __sk_buff *skb, __u8 direction, __u8
     __u8 proto = ip->protocol;
     __u32 saddr = ip->saddr, daddr = ip->daddr;
     __u16 sport=0,dport=0; __u8 flags=0; void *payload=0;
+    /* A non-first fragment carries no L4 header and a truncated first fragment
+     * carries only part of one: parse no ports, but still apply the address
+     * rules below (a deny must not be skipped just because the L4 header is
+     * not fully in the linear area). Mirrors handle_v6's l4_ok. */
+    int nol4 = (__builtin_bswap16(ip->frag_off) & 0x1fff) != 0;
     if (proto==IPPROTO_TCP) {
-        struct tcphdr *tcp=l4; if ((void *)(tcp+1)>data_end || tcp->doff < 5) return allow_value;
-        sport=tcp->source; dport=tcp->dest; flags=*(((unsigned char *)tcp)+13);
-        payload=(void *)tcp + ((__u32)tcp->doff * 4); if (payload > data_end) payload=0;
+        struct tcphdr *tcp=l4;
+        if (!nol4 && (void *)(tcp+1)<=data_end && tcp->doff>=5) {
+            sport=tcp->source; dport=tcp->dest; flags=*(((unsigned char *)tcp)+13);
+            payload=(void *)tcp + ((__u32)tcp->doff * 4); if (payload > data_end) payload=0;
+        } else nol4 = 1;
     } else if (proto==IPPROTO_UDP) {
-        struct udphdr *udp=l4; if ((void *)(udp+1)>data_end) return allow_value;
-        sport=udp->source; dport=udp->dest; payload=(void *)(udp+1);
+        struct udphdr *udp=l4;
+        if (!nol4 && (void *)(udp+1)<=data_end) {
+            sport=udp->source; dport=udp->dest; payload=(void *)(udp+1);
+        } else nol4 = 1;
     } else if (proto==IPPROTO_ICMP) {
         unsigned char *ic = l4;
-        if ((void *)(ic + 1) <= data_end) bump_icmp_type(ic[0]);
+        if (!nol4 && (void *)(ic + 1) <= data_end) bump_icmp_type(ic[0]);
     }
     struct netra_icmp_error icmp = {};
     if (hook == HOOK_TC && proto == IPPROTO_ICMP &&
@@ -1968,7 +1977,7 @@ static __always_inline int handle_v4(struct __sk_buff *skb, __u8 direction, __u8
         __u64 cgroup_id = 0;
         int syn_new = (proto==IPPROTO_TCP && (flags & 0x02) && !(flags & 0x10));
         ct_fill(FAMILY_V4, proto, sport, dport, sc->src, sc->dst, &sc->ct);
-        int established = (!syn_new && ct_hit(&sc->ct));
+        int established = (!nol4 && !syn_new && ct_hit(&sc->ct));
         __u8 reason=0; int blocked=0;
         if (!established) {
             blocked=decide4(direction,peer,proto,policy_port,&reason,1,cgroup_id,len);
@@ -1982,7 +1991,7 @@ static __always_inline int handle_v4(struct __sk_buff *skb, __u8 direction, __u8
             record_policy_drop(FAMILY_V4,proto,direction,reason,sport,dport,sc->src,sc->dst,len);
             submit_packet_event(FAMILY_V4,direction,hook,proto,ACT_BLOCK,EVT_BLOCK,reason,ifindex,len,sc->src,sc->dst,sport,dport,flags,0,0,cgroup_id);
         } else {
-            ct_learn_pair(FAMILY_V4,proto,sport,dport,sc->src,sc->dst);
+            if (!nol4) ct_learn_pair(FAMILY_V4,proto,sport,dport,sc->src,sc->dst);
             if ((bpf_ktime_get_ns() & 63)==1) submit_packet_event(FAMILY_V4,direction,hook,proto,ACT_ALLOW,EVT_FLOW,0,ifindex,len,sc->src,sc->dst,sport,dport,flags,0,0,cgroup_id);
         }
         return blocked ? (allow_value==TC_ACT_OK ? TC_ACT_SHOT : 0) : allow_value;
@@ -1996,7 +2005,7 @@ static __always_inline int handle_v4(struct __sk_buff *skb, __u8 direction, __u8
     if (proto==IPPROTO_TCP) track_tcp_signal(cgroup_id, flags);
     int syn_new = (proto==IPPROTO_TCP && (flags & 0x02) && !(flags & 0x10));
     ct_fill(FAMILY_V4, proto, sport, dport, sc->src, sc->dst, &sc->ct);
-    int established = (!syn_new && ct_hit(&sc->ct));
+    int established = (!nol4 && !syn_new && ct_hit(&sc->ct));
     __u8 reason=0; int blocked=0;
     if (!established) {
         __u8 v2_verdict=0;
@@ -2027,7 +2036,7 @@ static __always_inline int handle_v4(struct __sk_buff *skb, __u8 direction, __u8
         record_policy_drop(FAMILY_V4,proto,direction,reason,sport,dport,sc->src,sc->dst,len);
         submit_packet_event(FAMILY_V4,direction,hook,proto,ACT_BLOCK,EVT_BLOCK,reason,ifindex,len,sc->src,sc->dst,sport,dport,flags,0,0,cgroup_id);
     } else {
-        ct_learn_pair(FAMILY_V4,proto,sport,dport,sc->src,sc->dst);
+        if (!nol4) ct_learn_pair(FAMILY_V4,proto,sport,dport,sc->src,sc->dst);
         if ((bpf_ktime_get_ns() & 63)==1) submit_packet_event(FAMILY_V4,direction,hook,proto,ACT_ALLOW,EVT_FLOW,0,ifindex,len,sc->src,sc->dst,sport,dport,flags,0,0,cgroup_id);
     }
     return blocked ? (allow_value==TC_ACT_OK ? TC_ACT_SHOT : 0) : allow_value;
