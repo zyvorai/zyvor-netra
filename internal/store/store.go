@@ -314,6 +314,36 @@ func (s *Store) SetCapture(spec models.CaptureSpec, actor string) models.Capture
 	return spec
 }
 
+// TrySetCapture is SetCapture with the cluster-wide limit checked under the
+// same lock, so concurrent starts cannot each see a free slot and together
+// exceed it. A node that already has a capture may always replace it. It
+// returns false, and records nothing, when the limit is reached.
+func (s *Store) TrySetCapture(spec models.CaptureSpec, actor string, limit int) (models.CaptureSpec, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	active := 0
+	for node, c := range s.captures {
+		if !c.ExpiresAt.IsZero() && now.After(c.ExpiresAt) {
+			delete(s.captures, node)
+			s.appendAuditLocked(models.AuditEvent{At: now.UTC(), Actor: "system", Action: "capture.stop", Target: node, Details: map[string]any{"reason": "expired"}})
+			s.recordCaptureHistoryLocked(c, "expired")
+			continue
+		}
+		active++
+	}
+	if _, replacing := s.captures[spec.Node]; !replacing && active >= limit {
+		return models.CaptureSpec{}, false
+	}
+	spec.Requestor = actor
+	spec.StartedAt = now.UTC()
+	s.captures[spec.Node] = spec
+	s.appendAuditLocked(models.AuditEvent{At: spec.StartedAt, Actor: actor, Action: "capture.start", Target: spec.Node, Details: map[string]any{
+		"protocol": spec.Protocol, "host": spec.Host, "port": spec.Port, "snapLen": spec.SnapLen, "expiresAt": spec.ExpiresAt,
+	}})
+	return spec, true
+}
+
 // ClearCapture stops node's active capture, if any, and returns whether one
 // was actually active (so callers can tell a real stop from a no-op).
 func (s *Store) ClearCapture(node, actor, reason string) bool {
