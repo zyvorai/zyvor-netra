@@ -15,7 +15,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STUB="$(mktemp -d "${TMPDIR:-/tmp}/netra-guards.XXXXXX")"
 trap 'rm -rf "$STUB"' EXIT
 export STUB
-IMG="ghcr.io/zyvorai/netra:0.27.81"
+VERSION="$(sed -n 's/^const version = "\(.*\)"$/\1/p' "$ROOT/cmd/netrad/main.go")"
+IMG="ghcr.io/zyvorai/netra:${VERSION}"
 
 pass=0
 fail=0
@@ -194,6 +195,15 @@ check "--dry-run does not print the agent key" bash -c '! grep -q sekritAgentKey
 dry_gen="$("$ROOT/scripts/deploy-remote.sh" testuser@testhost --dry-run 2>&1)"
 check "--dry-run redacts minted keys too" bash -c 'grep -qE "^(API|AGENT)_KEY=\"[^\"]*<redacted>" <<<"$0"' "$dry_gen"
 check "the redacted dry-run script still parses" bash -c 'sed 1d <<<"$0" | bash -n' "$dry_gen"
+
+# The image tag comes from cmd/netrad/main.go (the version source check-version-sync
+# reads), never a literal in the scripts, and the whole script uses one tag.
+check "the deploy script has no hardcoded image tag" bash -c '! grep -qE "netra(-agent)?:[0-9]+\.[0-9]+\.[0-9]+" "$0" "$1"' \
+  "$ROOT/scripts/deploy-remote.sh" "$ROOT/scripts/lib/deploy-guards.sh"
+check "the rendered script uses the version from main.go" bash -c '
+  grep -q "CONTROLLER_IMAGE=\"ghcr.io/zyvorai/netra:$1\"" "$0" && grep -q "image.tag=$1" "$0"' "$rendered" "$VERSION"
+check "the rendered script has no other version tag" bash -c '
+  ! grep -oE "netra(-agent)?:[0-9]+\.[0-9]+\.[0-9]+" "$0" | grep -qv ":$1\$"' "$rendered" "$VERSION"
 
 echo
 echo "deploy guards: ${pass} passed, ${fail} failed"

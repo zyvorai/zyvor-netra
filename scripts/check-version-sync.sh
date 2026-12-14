@@ -5,9 +5,8 @@
 # checks that every location that must move together agrees with
 # cmd/netrad/main.go (the reference), so a bump that misses a file fails CI.
 #
-# scripts/deploy-remote.sh is deliberately NOT checked: it passes its own
-# hardcoded image tag to Helm and builds/imports under that same tag, so it is
-# self-consistent even when it lags. Bump it only for a cosmetic match.
+# scripts/deploy-remote.sh is not checked: it reads the version from
+# cmd/netrad/main.go itself and builds, imports and installs under that tag.
 #
 # Usage:
 #   ./scripts/check-version-sync.sh
