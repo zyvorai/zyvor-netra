@@ -1920,6 +1920,31 @@ static __always_inline void dns_response_track(__u64 cgroup_id, __u8 family, con
     bpf_map_delete_elem(&dns_pending, &sc->dnspk);
 }
 
+/* Locate the L3 header behind the Ethernet header, skipping up to two VLAN
+ * tags (802.1Q 0x8100 / 802.1ad 0x88A8, so QinQ too). tc normally sees an
+ * accelerated tag in skb->vlan_tci rather than in the data, but XDP always
+ * sees it in the packet, and so does tc when rx-vlan-offload is off or for the
+ * inner tag of QinQ. Returns the L3 pointer and the L3 ethertype (host order),
+ * or NULL when the frame is truncated. Untagged frames take the same path as
+ * before: ETH_HLEN, h_proto. */
+static __always_inline void *netra_l2_payload(void *data, void *data_end, __u16 *ethertype)
+{
+    struct ethhdr *eth = data;
+    if ((void *)(eth + 1) > data_end) return 0;
+    __u16 proto = __builtin_bswap16(eth->h_proto);
+    void *cursor = (void *)(eth + 1);
+#pragma unroll
+    for (int i = 0; i < 2; i++) {
+        if (proto != 0x8100 && proto != 0x88a8) break;
+        /* 4 bytes: TCI(2) + encapsulated ethertype(2). */
+        if ((void *)((__u8 *)cursor + 4) > data_end) return 0;
+        proto = __builtin_bswap16(*(__u16 *)((__u8 *)cursor + 2));
+        cursor = (__u8 *)cursor + 4;
+    }
+    *ethertype = proto;
+    return cursor;
+}
+
 static __always_inline int handle_v4(struct __sk_buff *skb, __u8 direction, __u8 hook, int l2, int allow_value)
 {
     /* Map lookup first, then reload packet pointers (helpers invalidate pkt ptrs). */
@@ -1932,9 +1957,10 @@ static __always_inline int handle_v4(struct __sk_buff *skb, __u8 direction, __u8
 
     struct iphdr *ip;
     if (l2) {
-        struct ethhdr *eth=data;
-        if ((void *)(eth+1)>data_end || eth->h_proto!=__builtin_bswap16(ETH_P_IP)) return allow_value;
-        ip=(void *)(eth+1);
+        __u16 ethertype=0;
+        void *l3=netra_l2_payload(data,data_end,&ethertype);
+        if (!l3 || ethertype!=ETH_P_IP) return allow_value;
+        ip=l3;
     } else ip=data;
     if ((void *)(ip+1)>data_end || ip->version!=4 || ip->ihl<5) return allow_value;
     void *l4=(void *)ip + ip->ihl*4;
@@ -2053,9 +2079,10 @@ static __always_inline int handle_v6(struct __sk_buff *skb, __u8 direction, __u8
 
     struct ipv6hdr *ip6;
     if (l2) {
-        struct ethhdr *eth=data;
-        if ((void *)(eth+1)>data_end || eth->h_proto!=__builtin_bswap16(ETH_P_IPV6)) return allow_value;
-        ip6=(void *)(eth+1);
+        __u16 ethertype=0;
+        void *l3=netra_l2_payload(data,data_end,&ethertype);
+        if (!l3 || ethertype!=ETH_P_IPV6) return allow_value;
+        ip6=l3;
     } else ip6=data;
     if ((void *)(ip6+1)>data_end) return allow_value;
 
@@ -2146,9 +2173,10 @@ static __always_inline int handle_v6(struct __sk_buff *skb, __u8 direction, __u8
 static __always_inline int handle_l2(struct __sk_buff *skb, __u8 direction)
 {
     void *data=(void *)(long)skb->data,*end=(void *)(long)skb->data_end;
-    struct ethhdr *eth=data;if((void *)(eth+1)>end)return TC_ACT_OK;
-    if(eth->h_proto==__builtin_bswap16(ETH_P_IP))return handle_v4(skb,direction,HOOK_TC,1,TC_ACT_OK);
-    if(eth->h_proto==__builtin_bswap16(ETH_P_IPV6))return handle_v6(skb,direction,HOOK_TC,1,TC_ACT_OK);
+    __u16 ethertype=0;
+    if(!netra_l2_payload(data,end,&ethertype))return TC_ACT_OK;
+    if(ethertype==ETH_P_IP)return handle_v4(skb,direction,HOOK_TC,1,TC_ACT_OK);
+    if(ethertype==ETH_P_IPV6)return handle_v6(skb,direction,HOOK_TC,1,TC_ACT_OK);
     return TC_ACT_OK;
 }
 static __always_inline int handle_l3(struct __sk_buff *skb, __u8 direction)
@@ -2635,12 +2663,12 @@ SEC("raw_tracepoint/kfree_skb") int netra_kfree_skb(struct bpf_raw_tracepoint_ar
 
 SEC("xdp") int netra_xdp_ingress(struct xdp_md *ctx)
 {
-    void *data=(void *)(long)ctx->data,*end=(void *)(long)ctx->data_end;struct ethhdr *eth=data;if((void *)(eth+1)>end)return XDP_PASS;
+    void *data=(void *)(long)ctx->data,*end=(void *)(long)ctx->data_end;__u16 ethertype=0;void *l3=netra_l2_payload(data,end,&ethertype);if(!l3)return XDP_PASS;
     if(!enforcing())return XDP_PASS;
-    if(eth->h_proto==__builtin_bswap16(ETH_P_IP)){
-        struct iphdr *ip=(void *)(eth+1);if((void *)(ip+1)>end)return XDP_PASS;void *l4=(void *)ip+ip->ihl*4;__u16 sport=0,dport=0;if(ip->protocol==IPPROTO_TCP){struct tcphdr*t=l4;if((void*)(t+1)>end)return XDP_PASS;sport=t->source;dport=t->dest;}else if(ip->protocol==IPPROTO_UDP){struct udphdr*u=l4;if((void*)(u+1)>end)return XDP_PASS;sport=u->source;dport=u->dest;}__u8 reason=0;if(decide4(DIR_INGRESS,ip->saddr,ip->protocol,dport,&reason,0,0,(__u32)((long)end-(long)data))){__u8 src[16],dst[16];copy4(src,ip->saddr);copy4(dst,ip->daddr);update_flow(FAMILY_V4,DIR_INGRESS,HOOK_XDP,ip->protocol,sport,dport,src,dst,(__u32)((long)end-(long)data),1,0);submit_packet_event(FAMILY_V4,DIR_INGRESS,HOOK_XDP,ip->protocol,ACT_BLOCK,EVT_BLOCK,reason,ctx->ingress_ifindex,(__u32)((long)end-(long)data),src,dst,sport,dport,0,0,0,0);return XDP_DROP;}
-    } else if(eth->h_proto==__builtin_bswap16(ETH_P_IPV6)){
-        struct ipv6hdr *ip6=(void *)(eth+1);
+    if(ethertype==ETH_P_IP){
+        struct iphdr *ip=l3;if((void *)(ip+1)>end)return XDP_PASS;void *l4=(void *)ip+ip->ihl*4;__u16 sport=0,dport=0;if(ip->protocol==IPPROTO_TCP){struct tcphdr*t=l4;if((void*)(t+1)>end)return XDP_PASS;sport=t->source;dport=t->dest;}else if(ip->protocol==IPPROTO_UDP){struct udphdr*u=l4;if((void*)(u+1)>end)return XDP_PASS;sport=u->source;dport=u->dest;}__u8 reason=0;if(decide4(DIR_INGRESS,ip->saddr,ip->protocol,dport,&reason,0,0,(__u32)((long)end-(long)data))){__u8 src[16],dst[16];copy4(src,ip->saddr);copy4(dst,ip->daddr);update_flow(FAMILY_V4,DIR_INGRESS,HOOK_XDP,ip->protocol,sport,dport,src,dst,(__u32)((long)end-(long)data),1,0);submit_packet_event(FAMILY_V4,DIR_INGRESS,HOOK_XDP,ip->protocol,ACT_BLOCK,EVT_BLOCK,reason,ctx->ingress_ifindex,(__u32)((long)end-(long)data),src,dst,sport,dport,0,0,0,0);return XDP_DROP;}
+    } else if(ethertype==ETH_P_IPV6){
+        struct ipv6hdr *ip6=l3;
         if((void *)(ip6+1)>end)return XDP_PASS;
         struct netra_ipv6_l4 walk;
         netra_ipv6_walk((unsigned char *)(ip6+1),end,ip6->nexthdr,&walk);
@@ -2676,15 +2704,16 @@ int netra_xdp_shield(struct xdp_md *ctx)
     __u32 z = 0;
     struct shield_config *cfg = bpf_map_lookup_elem(&shield_cfg, &z);
     if (!cfg || cfg->mode == 0) return XDP_PASS;
-    struct ethhdr *eth = data;
-    if ((void *)(eth + 1) > end) return XDP_PASS;
+    __u16 ethertype = 0;
+    void *l3 = netra_l2_payload(data, end, &ethertype);
+    if (!l3) return XDP_PASS;
     __u8 src[16] = {};
     __u8 family = 0;
     __u8 class_id = 4; /* other */
     __u32 daddr4 = 0;
     int protected = cfg->protect_all != 0;
-    if (eth->h_proto == __builtin_bswap16(ETH_P_IP)) {
-        struct iphdr *ip = (void *)(eth + 1);
+    if (ethertype == ETH_P_IP) {
+        struct iphdr *ip = l3;
         if ((void *)(ip + 1) > end) return XDP_PASS;
         family = FAMILY_V4; copy4(src, ip->saddr); daddr4 = ip->daddr;
         if (!protected) {
@@ -2698,8 +2727,8 @@ int netra_xdp_shield(struct xdp_md *ctx)
             if ((void *)(tcp + 1) <= end && tcp->syn && !tcp->ack) class_id = 1;
         } else if (ip->protocol == IPPROTO_UDP) class_id = 2;
         else if (ip->protocol == IPPROTO_ICMP) class_id = 3;
-    } else if (eth->h_proto == __builtin_bswap16(ETH_P_IPV6)) {
-        struct ipv6hdr *ip6 = (void *)(eth + 1);
+    } else if (ethertype == ETH_P_IPV6) {
+        struct ipv6hdr *ip6 = l3;
         if ((void *)(ip6 + 1) > end) return XDP_PASS;
         family = FAMILY_V6; copy16(src, &ip6->saddr);
         if (!protected) {
