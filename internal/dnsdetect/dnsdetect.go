@@ -19,6 +19,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"math"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -263,6 +264,9 @@ func (d *Detector) Observe(q Query) {
 
 	// Subdomain tracking with cap.
 	if sub != "" {
+		if st.firstSub == "" {
+			st.firstSub = sub
+		}
 		if len(st.subdomains) < st.subdomainCap {
 			st.subdomains[sub] = struct{}{}
 		} else {
@@ -336,6 +340,22 @@ func (d *Detector) Findings() []Finding {
 		cp.ExampleNames = append([]string(nil), f.ExampleNames...)
 		out = append(out, cp)
 	}
+	// findings is a map: order by score, then pod and type, so the list is stable.
+	slices.SortFunc(out, func(a, b Finding) int {
+		if a.Score != b.Score {
+			if a.Score > b.Score {
+				return -1
+			}
+			return 1
+		}
+		if c := strings.Compare(a.Namespace+"/"+a.Pod, b.Namespace+"/"+b.Pod); c != 0 {
+			return c
+		}
+		if c := strings.Compare(a.Domain, b.Domain); c != 0 {
+			return c
+		}
+		return strings.Compare(string(a.Type), string(b.Type))
+	})
 	return out
 }
 
@@ -651,15 +671,13 @@ func secondLevelLabel(registered string) string {
 
 func firstLabelOfSub(st *domainState) string {
 	// Use the first observed subdomain to determine the analysis label;
-	// statistics over many subdomains would dilute a real DGA signal.
-	for s := range st.subdomains {
-		first := s
-		if i := strings.IndexByte(s, '.'); i >= 0 {
-			first = s[:i]
-		}
-		return first
+	// statistics over many subdomains would dilute a real DGA signal. (The
+	// subdomain set is a map, so its own order is random.)
+	first := st.firstSub
+	if i := strings.IndexByte(first, '.'); i >= 0 {
+		first = first[:i]
 	}
-	return ""
+	return first
 }
 
 // ---------- helpers: stats ----------
@@ -802,6 +820,7 @@ type domainState struct {
 	txtCount      uint64
 
 	subdomains        map[string]struct{}
+	firstSub          string // first subdomain observed, kept for DGA analysis
 	subdomainCap      int
 	subdomainOverflow bool
 
