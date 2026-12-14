@@ -88,6 +88,14 @@
   --fill-tertiary: rgba(0, 0, 0, 0.04);
   --focus-ring: 0 0 0 4px rgba(0, 113, 227, 0.3);
   --hit-min: 44px;
+  /* Density: spacing only, never type or hit targets. <html data-density> swaps
+     these (see the compact block below the dark tokens). */
+  --card-pad: 22px 24px;
+  --card-pad-sm: 20px;
+  --grid-gap: 20px;
+  --stack-gap: 16px;
+  --row-pad-y: 12px;
+  --cell-pad: 16px 12px;
   --nav-h: 52px;
   --content-max: 1320px;
   /* Type scale. Headings and figures read from these so every page shrinks or
@@ -197,6 +205,17 @@
   --hairline-1: rgba(255, 255, 255, 0.1);
   --fill-tertiary: rgba(255, 255, 255, 0.08);
   --focus-ring: 0 0 0 4px rgba(41, 151, 255, 0.4);
+}
+
+/* Compact density: tighter spacing tokens, nothing else. Hit targets
+   (--hit-min) and type sizes are deliberately left alone. */
+:root[data-density="compact"] {
+  --card-pad: 14px 16px;
+  --card-pad-sm: 14px;
+  --grid-gap: 12px;
+  --stack-gap: 10px;
+  --row-pad-y: 6px;
+  --cell-pad: 8px 10px;
 }
 
 ::selection {
@@ -612,7 +631,7 @@ button:disabled,
   top: calc(100% + 10px);
   right: 0;
   z-index: 60;
-  width: 184px;
+  width: 200px;
   padding: 6px;
   display: grid;
   gap: 2px;
@@ -626,7 +645,7 @@ button:disabled,
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 40px;
+  min-height: var(--hit-min);
   padding: 0 10px;
   border: 0;
   border-radius: var(--radius-sm);
@@ -637,6 +656,7 @@ button:disabled,
 }
 .theme-menu__panel button:hover,
 .theme-menu__panel button:focus-visible { background: var(--hover-fill); }
+.theme-menu__rule { margin: 2px 6px; border: 0; border-top: 1px solid var(--border); }
 .theme-menu__panel button span { flex: 1; }
 .theme-menu__panel button svg { color: var(--text-secondary); }
 .theme-menu__panel button[aria-checked="true"] svg:last-child { color: var(--apple-link); }
@@ -838,7 +858,7 @@ main {
      (a nowrap toolbar, a 640px data row) stretched the track past the viewport
      and the overflow was then clipped, hiding the card's right edge on phones. */
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  gap: var(--grid-gap);
   animation: fadeRise 0.4s ease 0.05s both;
 }
 .grid > *,
@@ -873,7 +893,7 @@ main {
   background: var(--bg-elevated);
   border: 1px solid var(--hairline-1);
   border-radius: var(--radius-xl);
-  padding: 22px 24px;
+  padding: var(--card-pad);
   box-shadow: var(--card-shadow);
   position: relative;
   /* visible so metric/toolbar labels are not clipped at the card edge */
@@ -1142,7 +1162,7 @@ code {
   display: grid;
   grid-template-columns: minmax(100px, 120px) minmax(80px, 100px) minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
-  padding: 9px 4px;
+  padding: calc(var(--row-pad-y) - 3px) 4px;
   border-bottom: 1px solid var(--border);
   align-items: start;
 }
@@ -1255,7 +1275,7 @@ code {
   display: grid;
   grid-template-columns: minmax(100px, 120px) minmax(80px, 100px) minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
-  padding: 12px 4px;
+  padding: var(--row-pad-y) 4px;
   border-bottom: 1px solid var(--border);
   align-items: start;
 }
@@ -2051,7 +2071,7 @@ code {
 }
 
 @media (max-width: 900px) {
-  .card { padding: 20px; }
+  .card { padding: var(--card-pad-sm); }
   .hero,
   .page-hero { margin: 8px 0 24px; }
   .mega-grid { grid-template-columns: 1fr; }
@@ -2117,19 +2137,19 @@ code {
 .investigation-filters label { display: grid; gap: 7px; font-size: 12px; color: var(--text-secondary); flex: 1 1 145px; }
 .investigation-filters input, .investigation-filters select { width: 100%; min-width: 0; }
 .investigation-filters .toolbar { flex-basis: 100%; }
-.operations-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.operations-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--grid-gap); }
 .operations-grid h2 { font-size: var(--fs-h2); text-transform: capitalize; }
 .operations-grid h2 small { font-size: 14px; font-weight: 400; }
 .investigation-table { overflow-x: auto; }
 .investigation-table table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .investigation-table th { text-align: left; color: var(--text-secondary); font-size: 11px; text-transform: uppercase; }
-.investigation-table td, .investigation-table th { padding: 16px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.investigation-table td, .investigation-table th { padding: var(--cell-pad); border-bottom: 1px solid var(--border); vertical-align: top; }
 .investigation-table small, .attention-row small { display: block; color: var(--text-secondary); margin-top: 5px; }
 .investigation-table td { overflow-wrap: anywhere; }
 .outcome { display: inline-block; font-size: 12px; font-weight: 600; text-transform: capitalize; }
 .outcome.blocked { color: var(--danger); }
 .snapshot-time { font-size: 12px; color: var(--text-secondary); }
-.attention-row { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.attention-row { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: var(--stack-gap) 0; border-bottom: 1px solid var(--border); }
 .workload-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; }
 .workload-card { border: 1px solid var(--border); padding: 20px; border-radius: 14px; overflow-wrap: anywhere; }
 .connection-drawer { margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(620px, 100vw); max-width: 100vw; padding: 32px; border: 0; border-left: 1px solid var(--border); border-radius: var(--radius-2xl) 0 0 var(--radius-2xl); box-shadow: var(--shadow-3); background: var(--bg-elevated); color: var(--text-primary); overflow-y: auto; }
