@@ -28,6 +28,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 - **A CiliumNetworkPolicy with `endpointSelector: {matchLabels: {}}` was not flagged as selecting every endpoint.** The plan's critical-risk check only looked for an empty selector map, but a selector whose `matchLabels` and `matchExpressions` are empty (or null) selects the whole namespace just the same, so it planned as medium (or low) and GitOps could auto-apply it. Such selectors are now critical, like `{}`.
 
+- **A websocket hijacked after a demotion could outlive the leader.** `Gate.Demote` closes the connections of in-flight requests that had already hijacked theirs, but a handler still busy past the first drain window could hijack afterwards, find nothing closing it, and keep a shell, log or capture session open on a replica that had given up the lock and closed its store. A connection hijacked after Demote has swept is now closed immediately.
+
 - **Explain listed unrelated findings as "related live signals".** `relatedFindings` matched a finding when it contained the request's kind, subject or page, but an empty field is a substring of everything, so a request that named only a subject (or only a page) matched the first four findings in the snapshot whatever they were. Empty fields are now ignored, and a request with none matches nothing.
 
 - **A panic in one MCP tool or resource handler ended the whole `netra-mcp` server.** `Serve` ran handlers without recovery, so any handler that panicked on unexpected arguments killed the process and every later call from the client with it. A panic is now reported as an `isError` result for that call and the server keeps serving.
