@@ -431,7 +431,8 @@ type ChartInfo struct {
 // Contexts lists every context with its chart instances.
 func Contexts(sources []Source, nodes []string) []ContextInfo {
 	byCtx := map[string]*ContextInfo{}
-	charts := map[string]*ChartInfo{}
+	type chartKey struct{ ctx, node, chart string }
+	charts := map[chartKey]*ChartInfo{}
 	for _, src := range sources {
 		if src.DB == nil || !MatchAny(nodes, src.Node) {
 			continue
@@ -450,7 +451,7 @@ func Contexts(sources []Source, nodes []string) []ContextInfo {
 				ci.FirstT = info.FirstT
 			}
 			ci.LastT = max(ci.LastT, info.LastT)
-			ck := s.Context + "|" + src.Node + "|" + s.Chart
+			ck := chartKey{s.Context, src.Node, s.Chart}
 			ch := charts[ck]
 			if ch == nil {
 				ch = &ChartInfo{Node: src.Node, Chart: s.Chart, Labels: s.Labels}
@@ -460,9 +461,8 @@ func Contexts(sources []Source, nodes []string) []ContextInfo {
 		}
 	}
 	for ck, ch := range charts {
-		ctx := ck[:strings.Index(ck, "|")]
 		sort.Strings(ch.Dimensions)
-		byCtx[ctx].Charts = append(byCtx[ctx].Charts, *ch)
+		byCtx[ck.ctx].Charts = append(byCtx[ck.ctx].Charts, *ch)
 	}
 	out := make([]ContextInfo, 0, len(byCtx))
 	for _, ci := range byCtx {
