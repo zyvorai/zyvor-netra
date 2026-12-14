@@ -895,6 +895,11 @@ func (s *Server) gitopsResync(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 409, err.Error())
 		return
 	}
+	// The pipeline records the apply under the fixed actor "gitops"; say who forced it.
+	_ = s.store.AddAudit(models.AuditEvent{
+		At: time.Now().UTC(), Actor: actor(r), Action: "policy.gitops.resync", Target: plan.Namespace + "/" + plan.Name,
+		Details: map[string]any{"risk": plan.Risk, "applied": !plan.Exists || plan.SpecChanged},
+	})
 	writeJSON(w, 200, plan)
 }
 
