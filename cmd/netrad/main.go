@@ -42,6 +42,22 @@ import (
 
 const version = "0.33.0"
 
+// authKeysProblem is why the configured keys must not be used, or "". The
+// agent key lives on every node, so it must not also be the admin API key.
+func authKeysProblem(apiKey, agentKey string, allowUnauthenticated bool) string {
+	if allowUnauthenticated {
+		return ""
+	}
+	apiKey, agentKey = strings.TrimSpace(apiKey), strings.TrimSpace(agentKey)
+	if apiKey == "" || agentKey == "" {
+		return "NETRA_API_KEY and NETRA_AGENT_KEY are required unless NETRA_ALLOW_UNAUTHENTICATED=true"
+	}
+	if apiKey == agentKey {
+		return "NETRA_AGENT_KEY must differ from NETRA_API_KEY: the agent key is stored on every node"
+	}
+	return ""
+}
+
 func main() {
 	// Registered first so it runs last: a failed listener exits non-zero only
 	// after every other deferred shutdown step has run.
@@ -56,8 +72,8 @@ func main() {
 	applyMemoryLimit(log)
 	allowUnauthenticated := strings.EqualFold(strings.TrimSpace(os.Getenv("NETRA_ALLOW_UNAUTHENTICATED")), "true")
 	if !allowUnauthenticated {
-		if strings.TrimSpace(os.Getenv("NETRA_API_KEY")) == "" || strings.TrimSpace(os.Getenv("NETRA_AGENT_KEY")) == "" {
-			log.Error("secure startup refused", "reason", "NETRA_API_KEY and NETRA_AGENT_KEY are required unless NETRA_ALLOW_UNAUTHENTICATED=true")
+		if reason := authKeysProblem(os.Getenv("NETRA_API_KEY"), os.Getenv("NETRA_AGENT_KEY"), false); reason != "" {
+			log.Error("secure startup refused", "reason", reason)
 			os.Exit(1)
 		}
 	} else {
