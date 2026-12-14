@@ -172,3 +172,21 @@ func TestPeerClassSharedAddressSpaceIsNotPublic(t *testing.T) {
 		}
 	}
 }
+
+// The same peer spelled ::ffff:a.b.c.d in the recent window is not a new edge.
+func TestDriftIPv4MappedPeerIsTheSameEdge(t *testing.T) {
+	rs := history()
+	rs = append(rs, rec(10*time.Minute, "cart", "::ffff:198.51.100.7", 443, 5000), rec(10*time.Minute, "cart", "10.0.0.5", 5432, 1000))
+	rep := BuildDrift(rs, opts())
+	if !rep.Ready {
+		t.Fatalf("%+v", rep)
+	}
+	for _, e := range rep.NewEdges {
+		if e.Workload == "cart" {
+			t.Fatalf("mapped spelling of a known peer reported as a new edge: %+v", e)
+		}
+	}
+	if rep.NewPublic != 0 {
+		t.Fatalf("newPublicEgress = %d, want 0", rep.NewPublic)
+	}
+}

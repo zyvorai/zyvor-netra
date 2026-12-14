@@ -147,6 +147,16 @@ func workloadOf(r flowlog.Record) string {
 // node and overlay networks use it, and netip.Addr.IsPrivate does not cover it.
 var sharedAddressSpace = netip.MustParsePrefix("100.64.0.0/10")
 
+// CanonicalPeer returns peer in one spelling per host: an address is written in
+// its unmapped, canonical form (::ffff:10.0.0.1 and 10.0.0.1 are the same
+// peer), anything else, such as a name, is returned unchanged.
+func CanonicalPeer(peer string) string {
+	if a, err := netip.ParseAddr(strings.TrimSpace(peer)); err == nil {
+		return a.Unmap().String()
+	}
+	return peer
+}
+
 // PeerClass classifies a recorded peer.
 func PeerClass(peer string) string {
 	a, err := netip.ParseAddr(strings.TrimSpace(peer))
@@ -164,7 +174,7 @@ func aggregate(recs []flowlog.Record) (map[edgeKey]*edgeAgg, bool) {
 	m := map[edgeKey]*edgeAgg{}
 	capped := false
 	for _, r := range recs {
-		k := edgeKey{r.Namespace, workloadOf(r), strings.ToLower(r.Direction), r.Peer, strings.ToUpper(r.Protocol), r.Port}
+		k := edgeKey{r.Namespace, workloadOf(r), strings.ToLower(r.Direction), CanonicalPeer(r.Peer), strings.ToUpper(r.Protocol), r.Port}
 		a := m[k]
 		if a == nil {
 			if len(m) >= maxEdges {
