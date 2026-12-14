@@ -4,6 +4,7 @@ import Reveal from '../components/Reveal';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
 import { confirmAction } from '../lib/confirm';
+import { editorTextAfterApply } from '../lib/policyEditor';
 import { useMessage } from '../hooks/useMessage';
 import Time from '../components/ui/Time';
 
@@ -230,7 +231,7 @@ export default function Policies() {
         body: text,
       });
       setMsg(dry ? 'Server dry-run passed.' : 'Policy applied; previous and applied revisions recorded.');
-      setText(JSON.stringify(x, null, 2));
+      setText(editorTextAfterApply(dry, text, x));
       if (!dry) {
         let parsed: any;
         try { parsed = JSON.parse(text); } catch { parsed = undefined; }
