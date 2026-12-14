@@ -11,6 +11,7 @@ package scandetect
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"net/netip"
 	"slices"
 	"strconv"
 	"sync"
@@ -188,6 +189,10 @@ func (d *Detector) SetConfig(cfg Config) {
 func (d *Detector) Observe(e Event) {
 	if e.DstIP == "" || e.Timestamp.IsZero() {
 		return
+	}
+	// ::ffff:a.b.c.d and a.b.c.d are one host: count it once.
+	if a, err := netip.ParseAddr(e.DstIP); err == nil {
+		e.DstIP = a.Unmap().String()
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -383,13 +388,13 @@ func (d *Detector) evictIfNeeded() {
 		d.pos++
 		delete(d.states, k)
 	}
-	// Compact when the unread prefix grows too large.
-	if d.pos > d.cfg.MaxWorkloads && d.pos == len(d.order) {
-		d.order = d.order[:0]
+	// Drop the consumed prefix once it is at least half of the queue. The
+	// queue is never fully consumed while the cap is reached (live keys stay
+	// at its tail), so waiting for pos == len(order) leaked one entry, and its
+	// pod name, for every workload ever seen.
+	if d.pos > 0 && d.pos >= len(d.order)/2 {
+		d.order = append(d.order[:0], d.order[d.pos:]...)
 		d.pos = 0
-		for k := range d.states {
-			d.order = append(d.order, k)
-		}
 	}
 }
 

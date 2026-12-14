@@ -42,3 +42,24 @@ func TestParseSanctioned(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+// The cleartext HTTP Host value keeps its port ("host:8080"), which must not
+// stop a sanctioned host matching or make one host look like several.
+func TestHTTPHostPortIsIgnored(t *testing.T) {
+	agents := []models.AgentStatus{{
+		AgentReport: models.AgentReport{
+			HTTPMetadata: []models.HTTPMetadataStat{
+				{Host: "github.com:8080", Requests: 4, Namespace: "ns", Pod: "p"},
+				{Host: "tracker.example.net:8080", Requests: 2, Namespace: "ns", Pod: "p"},
+				{Host: "tracker.example.net", Requests: 3, Namespace: "ns", Pod: "p"},
+			},
+		},
+	}}
+	res := Build(agents, []string{"github.com"}, 50)
+	if res.SanctionedSeen != 1 {
+		t.Fatalf("github.com:8080 not matched to the sanctioned github.com: %+v", res)
+	}
+	if res.Count != 1 || res.Findings[0].Host != "tracker.example.net" || res.Findings[0].Packets != 5 {
+		t.Fatalf("want one tracker.example.net finding with 5 requests, got %+v", res.Findings)
+	}
+}

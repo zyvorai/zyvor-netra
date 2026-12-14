@@ -231,3 +231,37 @@ func TestFindingsAreDeepCopied(t *testing.T) {
 		}
 	}
 }
+
+// The eviction queue must not grow with every workload ever seen once the
+// tracked set is at its cap.
+func TestEvictionOrderStaysBounded(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.MaxWorkloads = 10
+	d := New(cfg)
+	base := time.Now()
+	for i := 0; i < 1000; i++ {
+		d.Observe(Event{Timestamp: base.Add(time.Duration(i) * time.Millisecond), Namespace: "ns", Pod: "pod-" + strconv.Itoa(i), DstIP: "10.0.0.1", DstPort: 80})
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.states) > cfg.MaxWorkloads {
+		t.Fatalf("states = %d, want <= %d", len(d.states), cfg.MaxWorkloads)
+	}
+	if len(d.order) > 4*cfg.MaxWorkloads {
+		t.Fatalf("eviction order holds %d keys for %d tracked workloads: it leaks one entry per workload ever seen", len(d.order), len(d.states))
+	}
+}
+
+// An IPv4-mapped IPv6 spelling is the same host as the plain IPv4 address.
+func TestIPv4MappedDestinationIsOneHost(t *testing.T) {
+	d := New(DefaultConfig())
+	base := time.Now()
+	d.Observe(Event{Timestamp: base, Namespace: "ns", Pod: "p", DstIP: "10.0.0.1", DstPort: 80})
+	d.Observe(Event{Timestamp: base.Add(time.Millisecond), Namespace: "ns", Pod: "p", DstIP: "::ffff:10.0.0.1", DstPort: 80})
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	st := d.states[workloadKey{namespace: "ns", pod: "p"}]
+	if len(st.dstIPs) != 1 {
+		t.Fatalf("unique destinations = %d (%v), want 1", len(st.dstIPs), st.dstIPs)
+	}
+}

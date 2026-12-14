@@ -157,3 +157,36 @@ func TestShiftBadFactorFallsBack(t *testing.T) {
 		t.Fatal(rep.Factor)
 	}
 }
+
+// 100.64.0.0/10 is shared (carrier-grade NAT) address space: cluster, node and
+// overlay networks use it, so it is not a public internet destination.
+func TestPeerClassSharedAddressSpaceIsNotPublic(t *testing.T) {
+	for _, p := range []string{"100.64.0.1", "100.127.255.254", "::ffff:100.64.3.4"} {
+		if got := PeerClass(p); got != "private" {
+			t.Errorf("PeerClass(%q) = %q, want private", p, got)
+		}
+	}
+	for _, p := range []string{"100.63.255.255", "100.128.0.0", "8.8.8.8"} {
+		if got := PeerClass(p); got != "public" {
+			t.Errorf("PeerClass(%q) = %q, want public", p, got)
+		}
+	}
+}
+
+// The same peer spelled ::ffff:a.b.c.d in the recent window is not a new edge.
+func TestDriftIPv4MappedPeerIsTheSameEdge(t *testing.T) {
+	rs := history()
+	rs = append(rs, rec(10*time.Minute, "cart", "::ffff:198.51.100.7", 443, 5000), rec(10*time.Minute, "cart", "10.0.0.5", 5432, 1000))
+	rep := BuildDrift(rs, opts())
+	if !rep.Ready {
+		t.Fatalf("%+v", rep)
+	}
+	for _, e := range rep.NewEdges {
+		if e.Workload == "cart" {
+			t.Fatalf("mapped spelling of a known peer reported as a new edge: %+v", e)
+		}
+	}
+	if rep.NewPublic != 0 {
+		t.Fatalf("newPublicEgress = %d, want 0", rep.NewPublic)
+	}
+}

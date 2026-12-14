@@ -203,6 +203,10 @@ func Analyze(signals []Signal) []NodeFinding {
 	return out
 }
 
+// sharedAddressSpace is 100.64.0.0/10 (RFC 6598, carrier-grade NAT), used by
+// cluster and overlay networks and not covered by netip.Addr.IsPrivate.
+var sharedAddressSpace = netip.MustParsePrefix("100.64.0.0/10")
+
 // Suggestion is a SUGGESTED leased deny for a flooding source. It is text
 // and a request body for the existing review-only preview. Nothing here
 // applies it.
@@ -229,7 +233,7 @@ func Suggest(address, class string) (*Suggestion, string) {
 	switch {
 	case a.IsUnspecified(), a.IsLoopback(), a.IsMulticast(), a.IsLinkLocalUnicast(), a.IsLinkLocalMulticast(), a.IsInterfaceLocalMulticast():
 		return nil, "address is not a routable unicast address; nothing suggested"
-	case a.IsPrivate():
+	case a.IsPrivate(), sharedAddressSpace.Contains(a):
 		return nil, "address is private (a cluster, node or internal host); investigate the workload or node instead of denying it"
 	case !a.IsGlobalUnicast():
 		return nil, "address is not a global unicast address; nothing suggested"

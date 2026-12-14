@@ -227,3 +227,29 @@ func TestCEFEscape(t *testing.T) {
 		t.Fatalf("CEFEscape = %q, want %q", got, want)
 	}
 }
+
+// A registered domain under a multi-label public suffix (example.co.uk) must
+// have its own label analysed for DGA, not the "co" of the suffix.
+func TestDGAOnRegisteredLabelUnderMultiLabelSuffix(t *testing.T) {
+	for _, name := range []string{"q7z8x9k1v2j3hgf.com", "q7z8x9k1v2j3hgf.co.uk", "q7z8x9k1v2j3hgf.com.au"} {
+		d := New(DefaultConfig())
+		d.Observe(Query{Name: name, RCode: RCodeNoError, Timestamp: time.Now(), Namespace: "ns", Pod: "p"})
+		found := false
+		for _, f := range d.Findings() {
+			if f.Type == FindingDGA {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s: no DGA finding for a clearly generated registered label", name)
+		}
+	}
+}
+
+func TestSecondLevelLabel(t *testing.T) {
+	for in, want := range map[string]string{"example.com": "example", "example.co.uk": "example", "com": "com", "github.io": "github"} {
+		if got := secondLevelLabel(in); got != want {
+			t.Errorf("secondLevelLabel(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

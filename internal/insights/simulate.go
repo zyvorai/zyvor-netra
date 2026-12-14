@@ -195,7 +195,7 @@ func evaluateEdge(rules parsedEgressRules, target models.DependencyNode, targetL
 	if target.IP != "" {
 		if addr, err := netip.ParseAddr(target.IP); err == nil {
 			for _, p := range rules.cidrs {
-				if p.Contains(addr) {
+				if p.Contains(addr.Unmap()) {
 					return "allowed", fmt.Sprintf("matches a toCIDR/toCIDRSet rule (%s)", p)
 				}
 			}

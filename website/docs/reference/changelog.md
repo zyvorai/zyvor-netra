@@ -22,6 +22,32 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 - **Guaranteed-QoS pods had no pod UID, container ID or QoS class in the process view.** The cgroup parser only matched `kubepods-<qos>-pod<uid>.slice` and `kubepods/<qos>/pod<uid>`, but the kubelet puts guaranteed pods directly under the kubepods root (`kubepods-pod<uid>.slice`, `kubepods/pod<uid>`), so those processes were classed as non-Kubernetes. The QoS directory is now optional and its absence means guaranteed.
 
+- **IPv4-mapped destinations (`::ffff:203.0.113.5`) were handled as IPv6 in policy drafts, simulation and blast radius.** Recommended CiliumNetworkPolicy and zero-trust drafts wrote them as an IPv6 `/128` that matches no IPv4 traffic, the policy simulator answered "denied" for an edge that a matching IPv4 `toCIDR` allows, and the policy blast radius said there was no observed traffic to a CIDR that the same host was using. Addresses are now unmapped before building the CIDR or testing membership.
+
+- **The DNS intel board dropped threat-intel hits in favour of earlier heuristic rows when it hit its limit.** Hits were cut in the order agents were read and sorted afterwards, so with more than the limit of failure-ratio or DGA-looking rows from one node, a high-severity feed match from a later node was left out (and the list was marked capped). All hits are now ranked first and the most severe kept.
+
+- **The encrypted-DNS board mis-reported its cap.** It set `capped` as soon as it looked at another row after reaching the limit, even when that row was not a match, and never set it when a DoH match was dropped at the limit, so a truncated list looked complete and a complete one looked truncated. `capped` is now set exactly when a match is left out.
+
+- **Shadow-SaaS reported a sanctioned host as unknown when its HTTP Host carried a port.** The Host value the agent records keeps `:8080`, so `github.com:8080` never matched the sanctioned suffix `github.com` and appeared as an unknown destination, and one host could appear as several rows (`example.net` and `example.net:8080`). The port is now stripped before matching and aggregation.
+
+- **A flood source in 100.64.0.0/10 was offered as an edge deny.** The suggestion refuses private, loopback and link-local sources, but the standard private-range check leaves out the shared (carrier-grade NAT) range that cluster, node and overlay networks use, so such a source got a deny preview request as if it were a public address. It is now refused with the same "investigate the workload or node" reason as other internal addresses.
+
+- **Exfil fan-out counted `::ffff:203.0.113.5` and `203.0.113.5` as two destinations.** Both spellings of one host raised the unique and external destination counts, which could push a workload over a fan-out threshold. Destinations are now keyed in their unmapped canonical form.
+
+- **Exfil fan-out counted destinations in 100.64.0.0/10 as external.** Cluster, node and overlay networks use this shared (carrier-grade NAT) range, which the standard private-range check omits, so a workload talking to many in-cluster peers there scored as high external fan-out. It is now treated as internal.
+
+- **The beacon detector split one peer into two series when it was recorded both as `203.0.113.7` and as `::ffff:203.0.113.7`.** Each half had half the events and twice the interval, so the real check-in period was misreported (or the series fell under the minimum event count and was dropped). Peers are now keyed in their unmapped canonical form.
+
+- **Dependency drift reported a known peer as a new edge when it was recorded as an IPv4-mapped IPv6 address.** Edges were keyed on the peer text, so `::ffff:198.51.100.7` in the recent window did not match `198.51.100.7` in the baseline, which showed up as a new public egress edge (and the old one as vanished). Peers are now keyed in their unmapped canonical form.
+
+- **Peers in 100.64.0.0/10 were reported as public internet destinations.** The peer classifier used the standard library's private-range check, which leaves out the shared (carrier-grade NAT) range that cluster, node and overlay networks commonly use, so a flow to such a peer was flagged as new public egress in dependency drift and was included in the beacon report even with private peers excluded. 100.64.0.0/10, including its IPv4-mapped IPv6 form, is now classed as private.
+
+- **The scan detector counted `::ffff:10.0.0.1` and `10.0.0.1` as two destinations.** The same host reported in both spellings inflated the unique-destination count that drives the fan-out and lateral-movement findings. Destinations are now normalised to their unmapped form before they are counted.
+
+- **The scan detector's eviction queue grew by one entry for every workload ever seen.** Once the tracked set reached its cap, the queue of insertion order was only compacted when it was completely consumed, which cannot happen while live workloads sit at its tail, so each new pod added a key (and kept its namespace and pod name strings alive) for the life of the process. The consumed prefix is now dropped once it is half the queue.
+
+- **DGA detection skipped registered domains under multi-label public suffixes.** The label tested for the registered domain was the second-to-last label of `example.co.uk`, which is `co`, far below the minimum label length, so a generated name like `q7z8x9k1v2j3hgf.co.uk` (also `.com.au`, `.org.uk`) never produced a DGA finding on its own label. The registered domain's first label is now used.
+
 - **Insights could show data for the wrong rate window.** Changing the window quickly started overlapping refreshes, and a slow older response could land last and overwrite the newer one while the selector showed the new window. Only the newest refresh now updates the page.
 
 - **An Investigate evidence link could send the browser to another site.** The "open" links on timeline events and gaps accepted any value starting with `/`, which includes `//host` (protocol-relative). They now accept only `#...` and single-slash paths.

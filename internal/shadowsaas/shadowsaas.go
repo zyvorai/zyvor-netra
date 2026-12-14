@@ -90,6 +90,9 @@ func Build(agents []models.AgentStatus, sanctioned []string, limit int) Result {
 
 	consider := func(host, kind, node, ns, pod string, pkts uint64) {
 		host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+		if kind == "http-host" {
+			host = strings.TrimSuffix(stripPort(host), ".")
+		}
 		if host == "" || !strings.Contains(host, ".") {
 			return
 		}
@@ -192,6 +195,23 @@ func Build(agents []models.AgentStatus, sanctioned []string, limit int) Result {
 	}
 	out.Count = len(out.Findings)
 	return out
+}
+
+// stripPort drops a trailing ":port" from an HTTP Host header value. The BPF
+// Host copy keeps the port, so "github.com:8080" would not match the
+// sanctioned suffix "github.com". A value with more than one colon (an IPv6
+// literal) is returned unchanged.
+func stripPort(host string) string {
+	i := strings.LastIndexByte(host, ':')
+	if i < 0 || strings.Count(host, ":") != 1 {
+		return host
+	}
+	for _, c := range host[i+1:] {
+		if c < '0' || c > '9' {
+			return host
+		}
+	}
+	return host[:i]
 }
 
 func lookupAI(catalog []ainet.CatalogEntry, host string) (ainet.CatalogEntry, bool) {

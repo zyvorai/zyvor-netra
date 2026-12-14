@@ -212,3 +212,15 @@ func TestQuantileAndMAD(t *testing.T) {
 		t.Fatal("mad", mad(v, 2.5))
 	}
 }
+
+// One peer reported as 203.0.113.7 and as ::ffff:203.0.113.7 is one series.
+func TestIPv4MappedPeerIsOneSeries(t *testing.T) {
+	recs := every("api-1", "203.0.113.7", 443, time.Minute, 0, 30, 600, 1)
+	for i := 1; i < len(recs); i += 2 {
+		recs[i].Peer = "::ffff:203.0.113.7"
+	}
+	rep := Build(recs, Options{Now: now})
+	if rep.Total != 1 || rep.Candidates[0].Events != 30 || rep.Candidates[0].PeriodSeconds != 60 {
+		t.Fatalf("want one 30-event series at 60s, got total=%d %+v", rep.Total, rep.Candidates)
+	}
+}
