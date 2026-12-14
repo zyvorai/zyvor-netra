@@ -1,0 +1,34 @@
+/* Drops page: compact sortable tables and ranked reason bars. Variables only, so both themes work. */
+.dt-wrap { overflow: auto; max-height: 28rem; border: 1px solid var(--hairline-1); border-radius: 10px; }
+.dt-wrap:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.dt { width: 100%; border-collapse: collapse; font-size: 0.8125rem; table-layout: auto; }
+.dt th, .dt td { padding: 6px 12px; text-align: left; white-space: nowrap; }
+.dt td { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; position: relative; border-top: 1px solid var(--hairline-1); }
+.dt th.num, .dt td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.dt thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-1); border-bottom: 1px solid var(--border-strong); padding: 0; }
+.dt-sort { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 8px 12px; cursor: pointer; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+.dt th.num .dt-sort { justify-content: flex-end; }
+.dt-sort:hover { color: var(--text-primary); }
+.dt-sort:focus-visible { box-shadow: inset var(--focus-ring); border-radius: 6px; }
+.dt-arrow { display: inline-block; width: 0.8em; font-size: 0.65em; }
+.dt tbody tr:nth-child(even) { background: var(--fill-tertiary); }
+.dt tbody tr:hover { background: var(--surface-hover); }
+.dt-val { position: relative; z-index: 1; }
+.dt td .dt-bar { position: absolute; inset: 4px auto 4px 0; border-radius: 0 4px 4px 0; background: var(--accent-cyan); opacity: 0.18; transition: width 0.25s ease; }
+.dt td.num .dt-bar { left: auto; right: 0; border-radius: 4px 0 0 4px; }
+.dt-more { margin: 8px; }
+.dt-chip { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; border: 1px solid transparent; }
+.dt-chip.policy { color: var(--accent-purple-text); background: color-mix(in srgb, var(--accent-purple) 14%, transparent); }
+.dt-chip.network { color: var(--accent-cyan-text); background: color-mix(in srgb, var(--accent-cyan) 14%, transparent); }
+.dt-chip.resource { color: var(--warning-text); background: var(--warning-bg); border-color: var(--warning-border); }
+.dt-chip.protocol { color: var(--accent-green-text); background: color-mix(in srgb, var(--accent-green) 14%, transparent); }
+.dt-chip.other { color: var(--text-secondary); background: var(--fill-tertiary); }
+.dt-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; }
+.dt-muted { color: var(--text-tertiary); }
+.dt-reasons { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.dt-reasons li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 4px 10px; border-radius: 6px; font-size: 0.8125rem; overflow: hidden; }
+.dt-reasons .dt-bar { position: absolute; inset: 0 auto 0 0; background: var(--accent-cyan); opacity: 0.16; border-radius: 6px; }
+.dt-reasons li > span:not(.dt-bar) { position: relative; }
+.dt-reasons .n { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .dt td .dt-bar { transition: none; } }
+.dt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
