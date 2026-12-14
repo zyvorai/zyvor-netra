@@ -1165,7 +1165,12 @@ func (s *Server) streamFlows(w http.ResponseWriter, r *http.Request) {
 	}
 	fmt.Fprintf(w, "event: ready\ndata: {\"source\":\"hubble-relay\"}\n\n")
 	f.Flush()
-	err := s.hubble.Stream(r.Context(), n, true, filter, func(b []byte) error {
+	// Authentication happened once, at the request: end the stream when the
+	// sign-in token that opened it expires.
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	defer s.closeAtTokenExpiry(r, cancel)()
+	err := s.hubble.Stream(ctx, n, true, filter, func(b []byte) error {
 		if !hubble.MatchFlowJSON(b, filter) {
 			return nil
 		}
