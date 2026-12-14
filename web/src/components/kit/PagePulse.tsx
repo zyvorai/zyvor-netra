@@ -24,7 +24,7 @@ export function PulseFigure({ label, value, format = compact, tone, series }: Pu
       <b>{numeric ? format(animated) : value === undefined || value === '' ? '—' : value}</b>
       {series && (
         <div className="kit-pulse__spark">
-          {series.length > 1 ? <Sparkline values={series} width={200} height={32} fill scale="fit" /> : <i>warming up…</i>}
+          {series.length > 1 ? <Sparkline values={series} width={200} height={32} scale="fit" name={label} /> : <i>warming up…</i>}
         </div>
       )}
     </div>
