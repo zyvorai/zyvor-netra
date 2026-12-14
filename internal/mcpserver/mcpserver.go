@@ -321,9 +321,18 @@ func (s *Server) handlePromptsGet(w io.Writer, writeMu *sync.Mutex, msg rpcMessa
 	messages := make([]map[string]any, 0, len(p.Messages))
 	for _, m := range p.Messages {
 		text := m.Text
-		for k, v := range params.Arguments {
-			text = strings.ReplaceAll(text, "{{"+k+"}}", v)
+		// One pass: a value that itself contains "{{other}}" must stay literal,
+		// and map order must not decide the result.
+		pairs := make([]string, 0, 2*len(params.Arguments))
+		keys := make([]string, 0, len(params.Arguments))
+		for k := range params.Arguments {
+			keys = append(keys, k)
 		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			pairs = append(pairs, "{{"+k+"}}", params.Arguments[k])
+		}
+		text = strings.NewReplacer(pairs...).Replace(text)
 		messages = append(messages, map[string]any{
 			"role":    m.Role,
 			"content": map[string]any{"type": "text", "text": text},
