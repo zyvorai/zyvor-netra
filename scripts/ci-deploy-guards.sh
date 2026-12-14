@@ -205,6 +205,22 @@ check "the rendered script uses the version from main.go" bash -c '
 check "the rendered script has no other version tag" bash -c '
   ! grep -oE "netra(-agent)?:[0-9]+\.[0-9]+\.[0-9]+" "$0" | grep -qv ":$1\$"' "$rendered" "$VERSION"
 
+# The remote checkout path reaches a remote shell: a subdir with a space or a shell
+# metacharacter must make exactly one directory with that literal name.
+cat >"$STUB/bin/ssh" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$*" == *"printf %s"* ]]; then printf '%s' "$STUB/home"; exit 0; fi
+case "${*: -1}" in "mkdir -p"*) printf '%s\n' "${*: -1}" >>"$STUB/mkdir.cmd" ;; esac
+EOF
+printf '#!/usr/bin/env bash\nexit 0\n' >"$STUB/bin/rsync"
+chmod +x "$STUB/bin/ssh" "$STUB/bin/rsync"
+mkdir -p "$STUB/home"
+NETRA_REMOTE_SUBDIR='odd dir;touch pwned' "$ROOT/scripts/deploy-remote.sh" testuser@testhost >/dev/null 2>&1 || true
+check "the sync step issued a mkdir" test -s "$STUB/mkdir.cmd"
+(cd "$STUB/home" && bash "$STUB/mkdir.cmd") 2>/dev/null || true
+check "a hostile subdir makes one literal directory" test -d "$STUB/home/odd dir;touch pwned"
+check "a hostile subdir runs no injected command" test ! -e "$STUB/home/pwned" -a ! -e "$STUB/pwned"
+
 echo
 echo "deploy guards: ${pass} passed, ${fail} failed"
 [[ "$fail" -eq 0 ]] || exit 1

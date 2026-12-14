@@ -139,7 +139,8 @@ fi
 
 log "sync → ${TARGET}:${REMOTE_DIR}"
 if ! $DRY_RUN; then
-  ssh_host "mkdir -p ${REMOTE_DIR}"
+  # %q makes the path one shell word on the remote side (spaces, ;, $, quotes).
+  ssh_host "mkdir -p -- $(printf '%q' "${REMOTE_DIR}")"
   rsync -az --delete \
     --exclude '.git' --exclude 'bin' --exclude 'web/node_modules' --exclude 'web/dist' \
     --exclude 'bpf/*.o' --exclude '.DS_Store' --exclude '.cursor' \
