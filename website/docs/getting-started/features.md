@@ -58,6 +58,8 @@ Shared package: [`internal/features`](https://github.com/zyvorai/zyvor-netra/tre
 
 Local / CI gate: `./scripts/ci-features-unit.sh` (also `make test-features`).
 
+With `workload-console` on, the controller also serves three streaming routes (extra RBAC): `GET /api/v1/pods/{namespace}/{name}/logs`, `GET /api/v1/pods/{namespace}/{name}/exec` and `GET /api/v1/vms/{namespace}/{name}/vnc`. They are not registered, and answer 404, while the feature is off.
+
 ## Status
 
 `netractl status` prints a human-readable board (banner when TTY): version,

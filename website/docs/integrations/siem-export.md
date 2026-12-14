@@ -98,6 +98,16 @@ netractl intel preview ./feed.csv
 `netractl` already pretty-prints JSON and prints non-JSON bodies raw, so
 CEF/syslog/JSONL land on stdout as the encoder produced them.
 
+The push sink reads these controller env vars:
+
+| Env var | Default | Notes |
+|---|---|---|
+| `NETRA_SYSLOG_ADDR` | unset (sink off) | `host:port` of the collector |
+| `NETRA_SYSLOG_NETWORK` | `udp` | `udp` or `tcp` |
+| `NETRA_SYSLOG_FORMAT` | `syslog` | encoding of the pushed lines |
+| `NETRA_SYSLOG_INTERVAL` | `15s` | how often new audit events are pushed |
+| `NETRA_SYSLOG_TIMEOUT` | `3s` | per-write dial/write timeout |
+
 ## MCP
 
 Read tools (always available, no mutation gate):

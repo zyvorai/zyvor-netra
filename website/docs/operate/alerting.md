@@ -93,6 +93,9 @@ SMS/WhatsApp/email gateway.
 | `NETRA_ALERT_COOLDOWN` | `5m` | |
 | `NETRA_AGENT_STALE_AFTER` | `45s` | reused agent-staleness knob |
 | `NETRA_ALERT_TOPN` | `0` | passed to each source `Build` |
+| `NETRA_DROP_SPIKE_WINDOW` | `6` | rolling samples kept per `(node, reason)` for the drop-spike baseline (minimum 2) |
+| `NETRA_DROP_SPIKE_MULTIPLIER` | `3` | newest delta must exceed this many times the recent average |
+| `NETRA_DROP_SPIKE_MIN_ABSOLUTE` | `50` | minimum delta before a spike can fire |
 | `NETRA_ALERT_WORKERS` | `2` | dispatcher workers |
 | `NETRA_ALERT_QUEUE_SIZE` | `256` | drop-on-full queue |
 
