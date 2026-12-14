@@ -24,3 +24,19 @@ func TestBuildFanOut(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 }
+
+// 100.64.0.0/10 is shared (carrier-grade NAT) space used inside clusters, not
+// the public internet.
+func TestSharedAddressSpaceIsNotExternal(t *testing.T) {
+	var stats []models.DestinationStat
+	for i := 1; i <= 40; i++ {
+		stats = append(stats, models.DestinationStat{
+			Namespace: "prod", Pod: "api-1", WorkloadName: "api",
+			DestinationIP: fmt.Sprintf("100.64.1.%d", i), Packets: 10,
+		})
+	}
+	res := Build([]models.AgentStatus{{AgentReport: models.AgentReport{Node: "n1", Stats: stats}}}, 50)
+	if res.Count != 0 {
+		t.Fatalf("40 destinations in 100.64.0.0/10 reported as external fan-out: %+v", res.Findings)
+	}
+}

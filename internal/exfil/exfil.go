@@ -188,10 +188,17 @@ func Build(agents []models.AgentStatus, limit int) Result {
 	return out
 }
 
+var sharedAddressSpace = netip.MustParsePrefix("100.64.0.0/10")
+
 func isExternal(ip string) bool {
 	addr, err := netip.ParseAddr(ip)
 	if err != nil {
 		return true
+	}
+	// 100.64.0.0/10 (carrier-grade NAT, used by cluster and overlay networks)
+	// is not covered by IsPrivate.
+	if sharedAddressSpace.Contains(addr.Unmap()) {
+		return false
 	}
 	return !(addr.IsPrivate() || addr.IsLoopback() || addr.IsLinkLocalUnicast() || addr.IsMulticast())
 }

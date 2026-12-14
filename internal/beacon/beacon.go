@@ -216,7 +216,7 @@ func Build(recs []flowlog.Record, o Options) Report {
 		if wl == "" {
 			wl = "(unattributed)"
 		}
-		k := seriesKey{r.Node, r.Namespace, wl, r.Pod, r.Peer, strings.ToUpper(r.Protocol), r.Port}
+		k := seriesKey{r.Node, r.Namespace, wl, r.Pod, flowdrift.CanonicalPeer(r.Peer), strings.ToUpper(r.Protocol), r.Port}
 		s := m[k]
 		if s == nil {
 			if len(m) >= maxSeries {
