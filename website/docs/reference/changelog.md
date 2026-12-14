@@ -16,6 +16,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 - **Capture CSV export could carry a spreadsheet formula.** Workload names and other text cells that began with `=`, `+`, `-` or `@` were written as is, so opening the file in a spreadsheet could run them. Such text cells now get a leading apostrophe (numbers are untouched), and carriage returns are quoted.
 
+- **The guided policy builder wrote IPv4-mapped CIDRs as IPv6 ranges that match no IPv4 traffic.** A destination such as `::ffff:10.0.0.0/104` or `::ffff:192.0.2.7` went into `toCIDR` unchanged (the bare address as a /128), so the generated CiliumNetworkPolicy allowed nothing the operator meant. A mapped prefix of /96 or longer is now emitted as the IPv4 range it names, and a bare mapped address as an IPv4 /32; shorter mapped prefixes stay IPv6.
+
 - **A SYN-flood finding could add a SYN-drop rule for loopback, link-local (the metadata address), multicast or broadcast.** The UDP path already skipped such destinations, but the SYN-flood path took every parsable example destination of the finding. It now applies the same filter, so those addresses get no automatic rule.
 
 - **A deny preview missed flows recorded as IPv4-mapped IPv6 and rules written as mapped CIDRs.** The CIDR matcher skipped any rule whose address family differed from the flow's, so `10.0.0.0/8` did not match a flow to `::ffff:10.1.2.3`, and `::ffff:10.0.0.0/104` (or an IPv4-mapped `ip` deny) did not match `10.1.2.3`; the history preview and lockdown counterfactual then reported no breakage the real deny would cause. Flow addresses are now unmapped, and a mapped rule prefix of /96 or longer is stored as the IPv4 range it names, the same rule the agent applies.

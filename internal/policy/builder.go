@@ -53,8 +53,13 @@ func Build(r models.BuildPolicyRequest) ([]byte, error) {
 		arr := []string{}
 		for _, d := range r.To {
 			if p, err := netip.ParsePrefix(strings.TrimSpace(d)); err == nil {
+				// ::ffff:a.b.c.d/N (N >= 96) is the IPv4 range a.b.c.d/(N-96).
+				if a := p.Addr(); a.Is4In6() && p.Bits() >= 96 {
+					p = netip.PrefixFrom(a.Unmap(), p.Bits()-96)
+				}
 				arr = append(arr, p.String())
 			} else if a, err := netip.ParseAddr(strings.TrimSpace(d)); err == nil {
+				a = a.Unmap()
 				bits := 32
 				if a.Is6() {
 					bits = 128
