@@ -84,6 +84,13 @@ func smtpSend(ctx context.Context, cfg EmailConfig, subject, body string) error 
 		return fmt.Errorf("email %s: dial: %w", cfg.name, err)
 	}
 	defer conn.Close()
+	// A server that accepts and then stalls must not pin the dispatcher
+	// worker: bound the whole session by the context deadline.
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		deadline = time.Now().Add(30 * time.Second)
+	}
+	_ = conn.SetDeadline(deadline)
 
 	client, err := smtp.NewClient(conn, host)
 	if err != nil {
