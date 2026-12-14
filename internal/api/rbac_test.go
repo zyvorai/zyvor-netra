@@ -538,3 +538,62 @@ func TestSessionCookieAuthenticatesWithoutStoringTheAPIKey(t *testing.T) {
 		t.Fatalf("whoami body = %s", got.Body.String())
 	}
 }
+
+func newReqScopeEnv(t *testing.T, requireScope bool) *authEnv {
+	t.Helper()
+	e := newAuthEnv(t, false)
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	v, err := oidcauth.New(oidcauth.Config{
+		Issuer: e.idp.URL, Audience: testAud, AllowInsecureHTTP: true, Logger: log,
+		NamespacesClaim: "ns", RequireScope: requireScope,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.srv.WithOIDC(v)
+	e.h = e.srv.Handler()
+	return e
+}
+
+func TestOIDCRequireScope(t *testing.T) {
+	noScope := func(e *authEnv) string { return e.idp.role(t, "admin") }
+	withScope := func(e *authEnv) string {
+		return e.idp.token(t, func(c jwt.MapClaims) { c["roles"] = []string{"viewer"}; c["ns"] = []string{"payments"} })
+	}
+	routes := []string{"/api/v1/audit", "/api/v1/agents", "/api/v1/pods"}
+
+	t.Run("default: no scope claim stays unrestricted", func(t *testing.T) {
+		e := newReqScopeEnv(t, false)
+		rec := e.do("GET", "/api/v1/whoami", noScope(e), "", nil)
+		if rec.Code != 200 || strings.Contains(rec.Body.String(), `"scoped":true`) {
+			t.Fatalf("whoami: %d %s", rec.Code, rec.Body.String())
+		}
+	})
+	t.Run("opt-in: no scope claim is refused everywhere but whoami", func(t *testing.T) {
+		e := newReqScopeEnv(t, true)
+		if rec := e.do("GET", "/api/v1/whoami", noScope(e), "", nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"noAccess":true`) {
+			t.Fatalf("whoami must stay reachable and say noAccess: %d %s", rec.Code, rec.Body.String())
+		}
+		for _, p := range routes {
+			if rec := e.do("GET", p, noScope(e), "", nil); rec.Code != http.StatusForbidden {
+				t.Fatalf("%s = %d, want 403", p, rec.Code)
+			}
+		}
+		if rec := e.do("POST", "/api/v1/policies/plan", noScope(e), "{}", nil); rec.Code != http.StatusForbidden {
+			t.Fatalf("POST = %d, want 403", rec.Code)
+		}
+	})
+	t.Run("opt-in: a scope claim works", func(t *testing.T) {
+		e := newReqScopeEnv(t, true)
+		rec := e.do("GET", "/api/v1/whoami", withScope(e), "", nil)
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), "payments") {
+			t.Fatalf("whoami: %d %s", rec.Code, rec.Body.String())
+		}
+	})
+	t.Run("opt-in: static admin key unaffected", func(t *testing.T) {
+		e := newReqScopeEnv(t, true)
+		if rec := e.do("GET", "/api/v1/whoami", testAPIKey, "", nil); rec.Code != 200 {
+			t.Fatalf("whoami: %d", rec.Code)
+		}
+	})
+}

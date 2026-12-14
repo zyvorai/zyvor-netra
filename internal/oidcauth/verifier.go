@@ -57,6 +57,13 @@ type Config struct {
 	NamespacesClaim string
 	ClustersClaim   string
 	TenantsClaim    string
+	// RequireScope makes a missing or empty scope claim fail closed: a valid
+	// token that yields no namespace, cluster or tenant value gets Identity
+	// NoAccess instead of being unrestricted. Off by default, because an
+	// absent scope claim meaning "unrestricted" is the documented contract.
+	// New rejects it when no scope claim name is configured, since every
+	// token would then be denied.
+	RequireScope bool
 	// AllowInsecureHTTP permits http:// issuer/JWKS URLs. Development only.
 	AllowInsecureHTTP bool
 
@@ -85,6 +92,9 @@ type Identity struct {
 	Namespaces []string
 	Clusters   []string
 	Tenants    []string
+	// NoAccess marks a token that carried no scope while RequireScope is on.
+	// The caller is authenticated but may use no scoped route.
+	NoAccess bool
 }
 
 type Verifier struct {
@@ -113,6 +123,9 @@ func New(cfg Config) (*Verifier, error) {
 		if err := checkScheme(cfg.JWKSURL, cfg.AllowInsecureHTTP); err != nil {
 			return nil, fmt.Errorf("oidc jwks url: %w", err)
 		}
+	}
+	if cfg.RequireScope && strings.TrimSpace(cfg.NamespacesClaim+cfg.ClustersClaim+cfg.TenantsClaim) == "" {
+		return nil, errors.New("oidc require-scope needs at least one of the namespaces, clusters or tenants claims")
 	}
 	if cfg.RolesClaim == "" {
 		cfg.RolesClaim = "roles"
@@ -197,6 +210,7 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (*Identity, error) {
 		Clusters:   scopeValues(claims, v.cfg.ClustersClaim),
 		Tenants:    scopeValues(claims, v.cfg.TenantsClaim),
 	}
+	id.NoAccess = v.cfg.RequireScope && len(id.Namespaces)+len(id.Clusters)+len(id.Tenants) == 0
 	if exp, err := claims.GetExpirationTime(); err == nil && exp != nil {
 		// The last instant this verifier would still accept the token: exp plus
 		// its clock-skew leeway. A session opened with the token must not

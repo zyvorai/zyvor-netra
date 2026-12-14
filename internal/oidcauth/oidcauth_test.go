@@ -619,3 +619,39 @@ func TestParseRoleAndRoleMap(t *testing.T) {
 		t.Error("AtLeast ordering is wrong")
 	}
 }
+
+func TestRequireScopeFailClosed(t *testing.T) {
+	_, err := New(Config{Issuer: "https://idp.example", Audience: testAud, RequireScope: true})
+	if err == nil {
+		t.Fatal("RequireScope without any scope claim name must be rejected")
+	}
+	cases := []struct {
+		name     string
+		require  bool
+		extra    map[string]any
+		noAccess bool
+	}{
+		{"default, claim missing: unrestricted", false, nil, false},
+		{"opt-in, claim missing: no access", true, nil, true},
+		{"opt-in, claim empty: no access", true, map[string]any{"ns": []string{}}, true},
+		{"opt-in, claim blank values: no access", true, map[string]any{"ns": []string{" "}}, true},
+		{"opt-in, claim present: ok", true, map[string]any{"ns": []string{"payments"}}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e := newEnv(t, func(cfg *Config) {
+				cfg.NamespacesClaim = "ns"
+				cfg.RequireScope = c.require
+			})
+			rk := rsaKey(t, 2048)
+			e.idp.publish(rsaJWK(rk, "rsa-1"))
+			id, err := e.verify(sign(t, jwt.SigningMethodRS256, rk, "rsa-1", e.claims(c.extra)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if id.NoAccess != c.noAccess {
+				t.Fatalf("NoAccess = %v, want %v", id.NoAccess, c.noAccess)
+			}
+		})
+	}
+}

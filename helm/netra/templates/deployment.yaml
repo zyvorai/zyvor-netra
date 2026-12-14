@@ -174,6 +174,25 @@ spec:
         - name: NETRA_OIDC_IDENTITY_CLAIM
           value: {{ .Values.auth.oidc.identityClaim | quote }}
         {{- end }}
+        {{- if .Values.auth.oidc.namespacesClaim }}
+        - name: NETRA_OIDC_NAMESPACES_CLAIM
+          value: {{ .Values.auth.oidc.namespacesClaim | quote }}
+        {{- end }}
+        {{- if .Values.auth.oidc.clustersClaim }}
+        - name: NETRA_OIDC_CLUSTERS_CLAIM
+          value: {{ .Values.auth.oidc.clustersClaim | quote }}
+        {{- end }}
+        {{- if .Values.auth.oidc.tenantsClaim }}
+        - name: NETRA_OIDC_TENANTS_CLAIM
+          value: {{ .Values.auth.oidc.tenantsClaim | quote }}
+        {{- end }}
+        {{- if .Values.auth.oidc.requireScope }}
+        {{- if not (or .Values.auth.oidc.namespacesClaim .Values.auth.oidc.clustersClaim .Values.auth.oidc.tenantsClaim) }}
+        {{- fail "auth.oidc.requireScope needs at least one of namespacesClaim, clustersClaim, tenantsClaim" }}
+        {{- end }}
+        - name: NETRA_OIDC_REQUIRE_SCOPE
+          value: "true"
+        {{- end }}
         {{- end }}
         {{- if .Values.loki.enabled }}
         - name: NETRA_LOKI_URL

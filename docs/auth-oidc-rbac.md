@@ -62,6 +62,7 @@ IdP does not stop the controller starting.
 | `NETRA_OIDC_NAMESPACES_CLAIM` | (off) | Claim holding allowed namespaces (string or array). Empty claim = unrestricted. |
 | `NETRA_OIDC_CLUSTERS_CLAIM` | (off) | Claim holding allowed cluster names (match `NETRA_CLUSTER_NAME` / fleet peer names). |
 | `NETRA_OIDC_TENANTS_CLAIM` | (off) | Claim holding allowed tenant labels (match `NETRA_CLUSTER_TENANT` / peer `|tenant`). |
+| `NETRA_OIDC_REQUIRE_SCOPE` | `false` | Fail closed on scope. When `true`, a valid token whose namespaces, clusters and tenants claims are all missing or empty is an authenticated caller with no access: every authenticated route answers `403` except `GET /api/v1/whoami`, which still answers and reports `noAccess: true` so a misconfigured identity provider is easy to diagnose. Default `false` keeps the documented behaviour (no scope claim = unrestricted). Needs at least one of the three claim settings above, otherwise startup fails. Static keys are unaffected. |
 | `NETRA_SERVICE_CREDENTIALS_FILE` | (off) | JSON array of scoped service credentials (see below). |
 | `NETRA_OIDC_ALLOW_INSECURE_HTTP` | `false` | Permit `http://` issuer/JWKS. Development only. |
 | `NETRA_METRICS_TOKEN` | (off) | If set, `GET /metrics` needs `Authorization: Bearer <token>`. |
@@ -77,6 +78,8 @@ auth:
     audience: netra
     rolesClaim: realm_access.roles
     roleMap: "netra-admins=admin,sre=operator,all-staff=viewer"
+    namespacesClaim: netra_namespaces   # also clustersClaim, tenantsClaim
+    requireScope: false       # true = a token with no scope claim gets 403 everywhere
 ```
 
 `enabled=true` without `issuer` and `audience` fails `helm template`.

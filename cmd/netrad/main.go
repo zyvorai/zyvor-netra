@@ -548,6 +548,7 @@ func buildOIDC(log *slog.Logger) *oidcauth.Verifier {
 		NamespacesClaim:   env("NETRA_OIDC_NAMESPACES_CLAIM", ""),
 		ClustersClaim:     env("NETRA_OIDC_CLUSTERS_CLAIM", ""),
 		TenantsClaim:      env("NETRA_OIDC_TENANTS_CLAIM", ""),
+		RequireScope:      strings.EqualFold(strings.TrimSpace(os.Getenv("NETRA_OIDC_REQUIRE_SCOPE")), "true"),
 		AllowInsecureHTTP: strings.EqualFold(strings.TrimSpace(os.Getenv("NETRA_OIDC_ALLOW_INSECURE_HTTP")), "true"),
 		Logger:            log,
 	})
