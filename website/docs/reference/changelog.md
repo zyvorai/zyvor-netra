@@ -22,6 +22,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 - **Guaranteed-QoS pods had no pod UID, container ID or QoS class in the process view.** The cgroup parser only matched `kubepods-<qos>-pod<uid>.slice` and `kubepods/<qos>/pod<uid>`, but the kubelet puts guaranteed pods directly under the kubepods root (`kubepods-pod<uid>.slice`, `kubepods/pod<uid>`), so those processes were classed as non-Kubernetes. The QoS directory is now optional and its absence means guaranteed.
 
+- **The scan detector's eviction queue grew by one entry for every workload ever seen.** Once the tracked set reached its cap, the queue of insertion order was only compacted when it was completely consumed, which cannot happen while live workloads sit at its tail, so each new pod added a key (and kept its namespace and pod name strings alive) for the life of the process. The consumed prefix is now dropped once it is half the queue.
+
 - **DGA detection skipped registered domains under multi-label public suffixes.** The label tested for the registered domain was the second-to-last label of `example.co.uk`, which is `co`, far below the minimum label length, so a generated name like `q7z8x9k1v2j3hgf.co.uk` (also `.com.au`, `.org.uk`) never produced a DGA finding on its own label. The registered domain's first label is now used.
 
 - **Insights could show data for the wrong rate window.** Changing the window quickly started overlapping refreshes, and a slow older response could land last and overwrite the newer one while the selector showed the new window. Only the newest refresh now updates the page.
