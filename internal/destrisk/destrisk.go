@@ -209,7 +209,10 @@ func Build(agents []models.AgentStatus, intelFeed []intel.Entry, limit int) Resu
 		if out.Destinations[i].Score != out.Destinations[j].Score {
 			return out.Destinations[i].Score > out.Destinations[j].Score
 		}
-		return out.Destinations[i].Packets > out.Destinations[j].Packets
+		if out.Destinations[i].Packets != out.Destinations[j].Packets {
+			return out.Destinations[i].Packets > out.Destinations[j].Packets
+		}
+		return out.Destinations[i].Destination < out.Destinations[j].Destination
 	})
 	if len(out.Destinations) > limit {
 		out.Destinations = out.Destinations[:limit]

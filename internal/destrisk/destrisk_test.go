@@ -3,6 +3,7 @@
 package destrisk
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/zyvorai/netra/internal/intel"
@@ -26,5 +27,22 @@ func TestBuildRanksAIAndIntel(t *testing.T) {
 	top := res.Destinations[0]
 	if top.Score < 20 {
 		t.Fatalf("expected elevated score: %+v", top)
+	}
+}
+
+// Destinations with equal score and packets were ordered by map iteration.
+func TestEqualScoreDestinationsAreOrdered(t *testing.T) {
+	var stats []models.DestinationStat
+	for i := 1; i <= 30; i++ {
+		stats = append(stats, models.DestinationStat{DestinationIP: fmt.Sprintf("203.0.113.%d", i), Packets: 10})
+	}
+	res := Build([]models.AgentStatus{{AgentReport: models.AgentReport{Stats: stats}}}, nil, 50)
+	if res.Count != 30 {
+		t.Fatalf("count %d", res.Count)
+	}
+	for i := 1; i < len(res.Destinations); i++ {
+		if res.Destinations[i-1].Destination > res.Destinations[i].Destination {
+			t.Fatalf("not ordered: %s before %s", res.Destinations[i-1].Destination, res.Destinations[i].Destination)
+		}
 	}
 }
