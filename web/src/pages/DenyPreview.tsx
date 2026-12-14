@@ -5,6 +5,7 @@ import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
 import ErrorNote from '../components/ui/ErrorNote';
+import { previewMatches } from '../lib/denyPreview';
 
 type Hit = {
   source?: string;
@@ -109,9 +110,9 @@ export default function DenyPreview() {
 
   const hits = live?.hits || [];
   const denials = history?.result?.denials || [];
-  const hitCount = mode === 'live' ? live?.hitCount ?? 0 : denials.length;
+  const { shown, hitCount } = previewMatches(live, history);
   const caveat = live?.caveat || history?.caveat || '';
-  const lockout = (mode === 'live' ? live?.lockout : history?.lockout) || undefined;
+  const lockout = (shown === 'live' ? live?.lockout : history?.lockout) || undefined;
 
   return (
     <div className="grid">
@@ -234,7 +235,7 @@ export default function DenyPreview() {
         </section>
       )}
 
-      {mode === 'live' && live && (
+      {shown === 'live' && live && (
         <section className="card span3">
           <p className="eyebrow">LIVE HITS</p>
           <h2 className="card-title">Observed counter groups</h2>
@@ -273,7 +274,7 @@ export default function DenyPreview() {
         </section>
       )}
 
-      {mode === 'history' && history && (
+      {shown === 'history' && history && (
         <section className="card span3">
           <p className="eyebrow">HISTORY DENIALS</p>
           <h2 className="card-title">Flowlog matches in window</h2>
