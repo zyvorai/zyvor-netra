@@ -131,6 +131,14 @@ func (d *diskTier) write(id uint32, r Rollup) error {
 		if err != nil {
 			return err
 		}
+		// A crash can leave a partial record at the tail. Appending after it
+		// would shift every later record off the 24-byte grid, so cut it off.
+		if st, err := f.Stat(); err == nil && st.Size()%recordSize != 0 {
+			if err := f.Truncate(st.Size() - st.Size()%recordSize); err != nil {
+				_ = f.Close()
+				return err
+			}
+		}
 		d.f, d.w, d.curSeg = f, bufio.NewWriterSize(f, 64<<10), seg
 	}
 	var buf [recordSize]byte
