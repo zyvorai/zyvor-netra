@@ -221,6 +221,20 @@ check "the sync step issued a mkdir" test -s "$STUB/mkdir.cmd"
 check "a hostile subdir makes one literal directory" test -d "$STUB/home/odd dir;touch pwned"
 check "a hostile subdir runs no injected command" test ! -e "$STUB/home/pwned" -a ! -e "$STUB/pwned"
 
+# deploy-container.sh with no target must not die on an empty-array expansion
+# (bash 3.2, the macOS /bin/bash, treats "${ARGS[@]}" as unbound under set -u).
+mkdir -p "$STUB/dc"
+cp "$ROOT/scripts/deploy-container.sh" "$STUB/dc/"
+printf '#!/usr/bin/env bash\necho "remote-args: $*"\n' >"$STUB/dc/deploy-remote.sh"
+chmod +x "$STUB/dc/deploy-remote.sh"
+for sh in /bin/bash bash; do
+  dc_out="$("$sh" "$STUB/dc/deploy-container.sh" --skip-e2e 2>&1 || true)"
+  check "deploy-container.sh with no target does not trip set -u ($sh)" bash -c '! grep -q unbound <<<"$0"' "$dc_out"
+  check "deploy-container.sh still forwards --k3s ($sh)" bash -c 'grep -q "remote-args: --k3s" <<<"$0"' "$dc_out"
+done
+dc_out="$(/bin/bash "$STUB/dc/deploy-container.sh" --skip-e2e user@h 2>&1 || true)"
+check "deploy-container.sh forwards the target" bash -c 'grep -q "remote-args: user@h --k3s" <<<"$0"' "$dc_out"
+
 echo
 echo "deploy guards: ${pass} passed, ${fail} failed"
 [[ "$fail" -eq 0 ]] || exit 1
