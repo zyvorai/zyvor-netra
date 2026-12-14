@@ -206,6 +206,9 @@ func (s *Server) metricsStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close()
+	// Authentication happened once, at the handshake: end the stream when the
+	// sign-in token that opened it expires.
+	defer s.closeAtTokenExpiry(r, func() { closeSessionExpired(conn); _ = conn.Close() })()
 	conn.SetReadLimit(64 << 10)
 	subs := make(chan []streamQuery, 1)
 	done := make(chan struct{})

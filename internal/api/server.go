@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/zyvorai/netra/internal/automitigate"
 	"github.com/zyvorai/netra/internal/capdrift"
@@ -1165,7 +1166,12 @@ func (s *Server) streamFlows(w http.ResponseWriter, r *http.Request) {
 	}
 	fmt.Fprintf(w, "event: ready\ndata: {\"source\":\"hubble-relay\"}\n\n")
 	f.Flush()
-	err := s.hubble.Stream(r.Context(), n, true, filter, func(b []byte) error {
+	// Authentication happened once, at the request: end the stream when the
+	// sign-in token that opened it expires.
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	defer s.closeAtTokenExpiry(r, cancel)()
+	err := s.hubble.Stream(ctx, n, true, filter, func(b []byte) error {
 		if !hubble.MatchFlowJSON(b, filter) {
 			return nil
 		}
@@ -3047,11 +3053,26 @@ func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"items": s.store.Audit(limit)})
 }
 
+// cleanActor trims a client-supplied actor name to 128 printable characters:
+// it is copied into every audit event and log line the request causes.
+func cleanActor(v string) string {
+	v = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(v))
+	if rs := []rune(v); len(rs) > 128 {
+		v = string(rs[:128])
+	}
+	return v
+}
+
 func actor(r *http.Request) string {
 	if who, ok := verifiedActor(r); ok {
 		return who
 	}
-	if v := strings.TrimSpace(r.Header.Get("X-Netra-Actor")); v != "" {
+	if v := cleanActor(r.Header.Get("X-Netra-Actor")); v != "" {
 		return v
 	}
 	host := r.RemoteAddr
