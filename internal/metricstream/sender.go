@@ -17,6 +17,10 @@ import (
 	"github.com/zyvorai/netra/internal/tsdb"
 )
 
+// defaultTimeout bounds one POST when the Sender has no Client of its own, so
+// an unresponsive parent cannot stall the stream loop forever.
+var defaultTimeout = 30 * time.Second
+
 // Sender streams an agent's DB to the parent.
 type Sender struct {
 	DB     *tsdb.DB
@@ -154,7 +158,7 @@ func (s *Sender) post(ctx context.Context, b *Batch) (Response, error) {
 	}
 	client := s.Client
 	if client == nil {
-		client = http.DefaultClient
+		client = &http.Client{Timeout: defaultTimeout}
 	}
 	res, err := client.Do(req)
 	if err != nil {
