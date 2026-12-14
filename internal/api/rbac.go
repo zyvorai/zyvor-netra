@@ -206,6 +206,9 @@ type principal struct {
 	Namespaces []string
 	Clusters   []string
 	Tenants    []string
+	// denyAll marks an authenticated caller with no access at all (an OIDC
+	// token without a scope claim while NETRA_OIDC_REQUIRE_SCOPE is on).
+	denyAll bool
 	// expires is the last instant the credential is accepted; zero for static
 	// keys, which do not expire. Long-lived sessions must end by then.
 	expires time.Time
@@ -267,6 +270,7 @@ func (s *Server) authenticate(r *http.Request) (principal, authResult) {
 		return principal{
 			kind: "oidc", name: id.Name, role: id.Role,
 			Namespaces: id.Namespaces, Clusters: id.Clusters, Tenants: id.Tenants,
+			denyAll: id.NoAccess,
 			expires: id.Expires,
 		}, authOK
 	case errors.Is(err, oidcauth.ErrNoRole):
@@ -373,6 +377,9 @@ func (s *Server) whoami(w http.ResponseWriter, r *http.Request) {
 			out["tenants"] = p.Tenants
 		}
 		out["scoped"] = !p.Unrestricted()
+		if p.denyAll {
+			out["noAccess"] = true
+		}
 	} else {
 		out["kind"], out["role"] = "anonymous", oidcauth.RoleAdmin.String()
 		out["scoped"] = false

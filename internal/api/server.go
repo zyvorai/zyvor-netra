@@ -539,6 +539,11 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			errorJSON(w, 401, "invalid API token")
 			return
 		}
+		if p.denyAll && r.URL.Path != "/api/v1/whoami" {
+			s.metricsData.rbacDenied.Add(1)
+			errorJSON(w, http.StatusForbidden, "token carries no scope claim and this controller requires one")
+			return
+		}
 		if need := requiredRole(r); !p.role.AtLeast(need) {
 			s.metricsData.rbacDenied.Add(1)
 			if s.log != nil {

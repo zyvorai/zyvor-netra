@@ -51,6 +51,10 @@ auth:
     roleMap: ""            # "netra-admins=admin,sre=operator,all=viewer"; empty = literal viewer/operator/admin
     defaultRole: ""        # role for valid tokens that map to nothing; empty = deny (403)
     identityClaim: ""      # empty = email, falling back to sub
+    namespacesClaim: ""    # optional scope claims; empty = that dimension is unrestricted
+    clustersClaim: ""
+    tenantsClaim: ""
+    requireScope: false    # true = a token with no namespaces/clusters/tenants claim is refused (403) instead of unrestricted
 policy:
   requirePreflight: true
 # Optional OpenAI-compatible rewrite for /api/v1/ai/ask. Off by default.

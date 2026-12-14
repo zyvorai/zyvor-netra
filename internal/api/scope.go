@@ -45,7 +45,7 @@ func (p principal) allowsDim(allowed []string, value string) bool {
 
 // Unrestricted is true when the principal has no scope limits.
 func (p principal) Unrestricted() bool {
-	return len(p.Namespaces) == 0 && len(p.Clusters) == 0 && len(p.Tenants) == 0
+	return !p.denyAll && len(p.Namespaces) == 0 && len(p.Clusters) == 0 && len(p.Tenants) == 0
 }
 
 func (p principal) AllowsNamespace(ns string) bool {
