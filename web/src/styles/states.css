@@ -1,0 +1,38 @@
+/* Loading, collecting and empty states. Theme via the app's CSS variables
+   with fallbacks; shimmer is replaced by a static fill under reduced motion. */
+.kit-skel {
+  display: block;
+  border-radius: 6px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.14));
+  background-image: linear-gradient(90deg, transparent 0%, var(--skel-shine, rgba(127, 127, 127, 0.16)) 50%, transparent 100%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: kit-skel-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes kit-skel-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.kit-skel-rows { display: grid; gap: 10px; }
+.kit-skel-rows .kit-skel { width: 100%; }
+.kit-sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kit-skel { animation: none; background-image: none; }
+}
+
+.kit-collecting {
+  display: flex; align-items: baseline; gap: 10px;
+  padding: 10px 14px; border-radius: 10px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.28));
+  background: var(--surface-2, rgba(127, 127, 127, 0.08));
+  color: var(--text-dim, inherit); font-size: 13.5px; line-height: 1.45;
+}
+.kit-collecting b { color: var(--text, inherit); font-weight: 600; white-space: nowrap; }
+
+.kit-empty { padding: 14px 4px; max-width: 62ch; }
+.kit-empty__what { margin: 0 0 4px; font-weight: 600; color: var(--text, inherit); }
+.kit-empty__why { margin: 0 0 4px; color: var(--text-dim, inherit); font-size: 13.5px; line-height: 1.45; }
+.kit-empty__action { margin: 0; font-size: 13.5px; line-height: 1.45; }
