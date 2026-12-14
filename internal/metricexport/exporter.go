@@ -9,6 +9,7 @@ package metricexport
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -40,6 +41,18 @@ type Sink interface {
 	Name() string
 	Send(ctx context.Context, batch []Series) error
 }
+
+// PartialError is returned by a Sink that delivered the first Sent series of
+// a batch before failing. The exporter advances the cursors of those series
+// only, so a retry resumes with the unacknowledged rest instead of resending
+// (and reordering) what the receiver already has.
+type PartialError struct {
+	Sent int
+	Err  error
+}
+
+func (p *PartialError) Error() string { return p.Err.Error() }
+func (p *PartialError) Unwrap() error { return p.Err }
 
 // Options configures an Exporter.
 type Options struct {
@@ -126,6 +139,11 @@ func (e *Exporter) wanted(context string) bool {
 // Collect builds the next batch up to now without advancing cursors. The
 // returned commit function advances them.
 func (e *Exporter) Collect(now time.Time) ([]Series, func()) {
+	out, next := e.collect(now)
+	return out, func() { e.commit(out, len(out), next) }
+}
+
+func (e *Exporter) collect(now time.Time) ([]Series, map[string]int64) {
 	res := int64(e.opts.Resolution / time.Second)
 	// Only complete buckets: the current one is still filling.
 	end := now.Unix() - now.Unix()%res
@@ -191,18 +209,24 @@ func (e *Exporter) Collect(now time.Time) ([]Series, func()) {
 			next[ck] = end
 		}
 	}
-	return out, func() {
-		e.mu.Lock()
-		defer e.mu.Unlock()
-		for k, v := range next {
-			e.cursor[k] = v
+	return out, next
+}
+
+// commit advances the cursors of the first n series of batch.
+func (e *Exporter) commit(batch []Series, n int, next map[string]int64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, s := range batch[:n] {
+		ck := s.Node + "|" + s.Series.Key()
+		if v, ok := next[ck]; ok {
+			e.cursor[ck] = v
 		}
 	}
 }
 
 // Once collects and sends one batch.
 func (e *Exporter) Once(ctx context.Context, now time.Time) error {
-	batch, commit := e.Collect(now)
+	batch, next := e.collect(now)
 	if len(batch) == 0 {
 		return nil
 	}
@@ -211,9 +235,18 @@ func (e *Exporter) Once(ctx context.Context, now time.Time) error {
 	if err := e.opts.Sink.Send(sctx, batch); err != nil {
 		e.failures.Add(1)
 		e.lastErr.Store(err.Error())
+		var pe *PartialError
+		if errors.As(err, &pe) && pe.Sent > 0 && pe.Sent < len(batch) {
+			e.commit(batch, pe.Sent, next)
+			var n uint64
+			for _, s := range batch[:pe.Sent] {
+				n += uint64(len(s.Points))
+			}
+			e.sent.Add(n)
+		}
 		return err
 	}
-	commit()
+	e.commit(batch, len(batch), next)
 	var n uint64
 	for _, s := range batch {
 		n += uint64(len(s.Points))
@@ -287,11 +320,21 @@ func labelName(k string) string {
 func labelsOf(s Series) [][2]string {
 	ls := make([][2]string, 0, len(s.Series.Labels)+4)
 	reserved := map[string]bool{"__name__": true, "instance": true, "chart": true, "dimension": true, "family": true}
-	for k, v := range s.Series.Labels {
-		k = labelName(k)
-		if reserved[k] || v == "" {
+	// Walk raw keys in sorted order so that when two keys sanitize to the
+	// same name the same one always wins and the name is never repeated.
+	raw := make([]string, 0, len(s.Series.Labels))
+	for k := range s.Series.Labels {
+		raw = append(raw, k)
+	}
+	sort.Strings(raw)
+	seen := map[string]bool{}
+	for _, rk := range raw {
+		v := s.Series.Labels[rk]
+		k := labelName(rk)
+		if reserved[k] || v == "" || seen[k] {
 			continue
 		}
+		seen[k] = true
 		ls = append(ls, [2]string{k, v})
 	}
 	ls = append(ls, [2]string{"instance", s.Node}, [2]string{"chart", s.Series.Chart}, [2]string{"dimension", s.Series.Dimension})

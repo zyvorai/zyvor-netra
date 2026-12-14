@@ -4,7 +4,11 @@ package webhook
 
 import (
 	"context"
+	"errors"
+	"log/slog"
+	"net/url"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -16,6 +20,7 @@ type Dispatcher struct {
 	queue chan Event
 	quit  chan struct{}
 	wg    sync.WaitGroup
+	log   atomic.Pointer[slog.Logger]
 }
 
 // NewDispatcher returns a dispatcher with the given queue capacity. A
@@ -24,10 +29,30 @@ func NewDispatcher(queueSize int) *Dispatcher {
 	if queueSize <= 0 {
 		queueSize = 1024
 	}
-	return &Dispatcher{
+	d := &Dispatcher{
 		queue: make(chan Event, queueSize),
 		quit:  make(chan struct{}),
 	}
+	d.log.Store(slog.New(slog.DiscardHandler))
+	return d
+}
+
+// SetLogger sets where final delivery failures are logged (default: discard).
+func (d *Dispatcher) SetLogger(l *slog.Logger) {
+	if l == nil {
+		l = slog.New(slog.DiscardHandler)
+	}
+	d.log.Store(l)
+}
+
+// loggableErr drops the request URL from a transport error: webhook URLs
+// often carry a secret in the path or query string.
+func loggableErr(err error) string {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Op + ": " + ue.Err.Error()
+	}
+	return err.Error()
 }
 
 // Add registers a sink. Safe to call before or during Start.
@@ -122,6 +147,7 @@ func (d *Dispatcher) deliverToSink(s *Sink, ev Event) {
 			return
 		}
 		if attempt == maxAttempts {
+			d.log.Load().Warn("notification delivery failed", "target", s.cfg.Name, "attempts", attempt, "error", loggableErr(err))
 			return
 		}
 		select {

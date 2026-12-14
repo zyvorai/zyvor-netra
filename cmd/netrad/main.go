@@ -675,6 +675,7 @@ func buildAlerting(log *slog.Logger) (*notify.Dispatcher, alert.Config) {
 		}
 	}
 	d := notify.NewDispatcher(envInt("NETRA_ALERT_QUEUE_SIZE", 256))
+	d.SetLogger(log)
 	for _, ch := range chs {
 		d.Add(ch)
 	}

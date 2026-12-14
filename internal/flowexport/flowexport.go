@@ -12,6 +12,7 @@
 package flowexport
 
 import (
+	"cmp"
 	"encoding/csv"
 	"encoding/json"
 	"io"
@@ -168,7 +169,21 @@ func Build(records []flowlog.Record, limit int) Summary {
 		if a.PacketDeltaCount != b.PacketDeltaCount {
 			return a.PacketDeltaCount > b.PacketDeltaCount
 		}
-		return a.NetraNode+a.NetraNamespace+a.NetraWorkload+peerOf(a) < b.NetraNode+b.NetraNamespace+b.NetraWorkload+peerOf(b)
+		// Total order over every grouping field, so equal-volume flows
+		// never depend on map iteration order.
+		if c := cmp.Or(
+			strings.Compare(a.NetraNode, b.NetraNode),
+			strings.Compare(a.NetraNamespace, b.NetraNamespace),
+			strings.Compare(a.NetraWorkload, b.NetraWorkload),
+			strings.Compare(peerOf(a), peerOf(b)),
+			cmp.Compare(dirRank(a.ProtocolIdentifier), dirRank(b.ProtocolIdentifier)),
+			cmp.Compare(dirRank(a.FlowDirection), dirRank(b.FlowDirection)),
+			cmp.Compare(a.DestinationTransportPort, b.DestinationTransportPort),
+			strings.Compare(a.NetraAppProtocol, b.NetraAppProtocol),
+		); c != 0 {
+			return c < 0
+		}
+		return false
 	})
 	out.Aggregated = len(all)
 	if len(all) > limit {
@@ -176,6 +191,14 @@ func Build(records []flowlog.Record, limit int) Summary {
 	}
 	out.Flows = all
 	return out
+}
+
+// dirRank orders unknown direction before ingress before egress.
+func dirRank(d *uint8) int {
+	if d == nil {
+		return -1
+	}
+	return int(*d)
 }
 
 func peerOf(f Flow) string {

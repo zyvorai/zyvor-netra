@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -289,5 +290,46 @@ func TestEncodeOTLPTraceRoundTrip(t *testing.T) {
 	}
 	if strings.Contains(string(body), `"resourceLogs"`) {
 		t.Fatalf("otlp-trace must not use the logs shape: %s", body)
+	}
+}
+
+func TestForwarderUDPSplitsOversizedBatch(t *testing.T) {
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pc.Close()
+	_ = pc.(*net.UDPConn).SetReadBuffer(8 << 20)
+	var mu sync.Mutex
+	var total, maxDatagram int
+	go func() {
+		buf := make([]byte, 70000)
+		for {
+			n, _, err := pc.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			total += strings.Count(string(buf[:n]), "\n") + 1
+			maxDatagram = max(maxDatagram, n)
+			mu.Unlock()
+		}
+	}()
+	fwd, err := NewForwarder(ForwardConfig{Network: "udp", Addr: pc.LocalAddr().String(), Format: FormatSyslog}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recs []Record
+	for i := 0; i < 100; i++ {
+		recs = append(recs, FromAudit(models.AuditEvent{At: time.Now().UTC(), Actor: "t", Action: "ebpf.mode", Target: strings.Repeat("x", 1000)}))
+	}
+	if err := fwd.Send(recs); err != nil {
+		t.Fatalf("a batch over the UDP datagram limit must be split, not fail: %v", err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	if total < 100 || maxDatagram > 65000 {
+		t.Fatalf("lines received %d (want >=100), largest datagram %d", total, maxDatagram)
 	}
 }

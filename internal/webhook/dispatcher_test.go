@@ -3,9 +3,12 @@
 package webhook
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -175,4 +178,26 @@ func TestDispatcherFansOutPerSink(t *testing.T) {
 	}
 	d.Stop()
 	t.Fatal("fast sink was not delivered to promptly despite a slow/dead sink on the same event")
+}
+
+func TestDispatcherLogsFinalFailureWithoutURL(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	u := srv.URL + "/hook/PATHSECRET?token=QUERYSECRET"
+	srv.Close() // connection refused: the transport error embeds the URL
+	s, err := New(Config{Name: "pager", URL: u, MaxAttempts: 1, Timeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	d := NewDispatcher(4)
+	d.SetLogger(slog.New(slog.NewTextHandler(&buf, nil)))
+	d.Add(s)
+	d.deliverToSink(s, Event{Kind: "k", Severity: "info"})
+	out := buf.String()
+	if !strings.Contains(out, "pager") || !strings.Contains(out, "level=WARN") {
+		t.Fatalf("expected a warn naming the sink, got %q", out)
+	}
+	if strings.Contains(out, "PATHSECRET") || strings.Contains(out, "QUERYSECRET") {
+		t.Fatalf("log leaks the URL: %q", out)
+	}
 }

@@ -3,12 +3,14 @@
 package notify
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -297,5 +299,26 @@ func TestBridgeDoesNotFollowRedirects(t *testing.T) {
 	}
 	if reached.Load() != 0 {
 		t.Fatal("the redirect target was contacted")
+	}
+}
+
+func TestDispatcherLogsFinalFailureWithoutURL(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	u := srv.URL + "/hook/PATHSECRET?token=QUERYSECRET"
+	srv.Close()
+	ch, err := NewWebhookChannel(webhook.Config{Name: "pager", URL: u, MaxAttempts: 1, Timeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	d := NewDispatcher(4)
+	d.SetLogger(slog.New(slog.NewTextHandler(&buf, nil)))
+	d.deliverTo(ch, Event{Kind: "k", Severity: "info"})
+	out := buf.String()
+	if !strings.Contains(out, "pager") || !strings.Contains(out, "level=WARN") {
+		t.Fatalf("expected a warn naming the channel, got %q", out)
+	}
+	if strings.Contains(out, "PATHSECRET") || strings.Contains(out, "QUERYSECRET") {
+		t.Fatalf("log leaks the URL: %q", out)
 	}
 }

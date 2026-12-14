@@ -136,3 +136,33 @@ func TestJSONLinesAndNames(t *testing.T) {
 		t.Fatalf("ingress is flowDirection 0, got %v", m["flowDirection"])
 	}
 }
+
+func TestBuildOrderIsStableForEqualVolumes(t *testing.T) {
+	at := time.Unix(1_700_000_000, 0)
+	var recs []flowlog.Record
+	for _, port := range []uint16{80, 443, 8080, 9090, 22, 53} {
+		for _, dir := range []string{"ingress", "egress"} {
+			recs = append(recs, flowlog.Record{Node: "n", Namespace: "ns", Pod: "p", Peer: "10.0.0.1", Protocol: "tcp", Direction: dir, Port: port, Bytes: 100, Packets: 1, ObservedAt: at})
+		}
+	}
+	key := func(s Summary) string {
+		var b strings.Builder
+		for _, f := range s.Flows {
+			d := -1
+			if f.FlowDirection != nil {
+				d = int(*f.FlowDirection)
+			}
+			b.WriteString(fmt.Sprintf("%d/%d,", f.DestinationTransportPort, d))
+		}
+		return b.String()
+	}
+	want := key(Build(recs, 0))
+	for i := 0; i < 50; i++ {
+		if got := key(Build(recs, 0)); got != want {
+			t.Fatalf("order changed between runs:\n%s\n%s", want, got)
+		}
+		if got := key(Build(recs, 5)); !strings.HasPrefix(want, got) {
+			t.Fatalf("truncated page is not a prefix of the full order:\n%s\n%s", want, got)
+		}
+	}
+}
