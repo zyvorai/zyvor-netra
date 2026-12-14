@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { latestTicket } from '../lib/latest';
 import { api } from '../api';
 import ExplainFinding from '../components/ExplainFinding';
 import PagePulse from '../components/kit/PagePulse';
@@ -49,7 +50,9 @@ export default function Insights() {
   const [newSinceStart, setNewSinceStart] = useState<NewSinceStartResult | null>(null);
   const [newSinceStartMsg, setNewSinceStartMsg] = useState('');
 
+  const nextRefresh = useRef(latestTicket()).current;
   async function refresh() {
+    const current = nextRefresh();
     try {
       const q = `?window=${encodeURIComponent(window)}`;
       const [s, g, d, rd, ex, r, rb, b, rem, rt] = await Promise.all([
@@ -64,10 +67,11 @@ export default function Insights() {
         api<any>(`/api/v1/insights/remediations${q}&limit=30`),
         api<any>(`/api/v1/insights/rates${q}`),
       ]);
+      if (!current()) return;
       setSummary(s); setGraph(g); setDrift(d); setRateDrift(rd); setExposure(ex.items || []);
       setRecommendations(r.items || []); setCiliumEnabled(Boolean(r.ciliumEnabled)); setRateBaseline(rb); setBaseline(b);
       setRemediations(rem.items || []); setRates(rt); setMsg('');
-    } catch (e) { failMsg(e); }
+    } catch (e) { if (current()) failMsg(e); }
   }
   useEffect(() => { void refresh(); }, [window]);
   useEffect(() => {
