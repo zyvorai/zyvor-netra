@@ -546,6 +546,11 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			errorJSON(w, http.StatusForbidden, "role "+p.role.String()+" cannot perform this action; "+need.String()+" required")
 			return
 		}
+		if s.cookieCSRF(r) {
+			s.metricsData.rbacDenied.Add(1)
+			errorJSON(w, http.StatusForbidden, "a state-changing request authenticated by the session cookie must come from the console's own origin")
+			return
+		}
 		pattern := r.Pattern
 		if pattern == "" {
 			pattern = r.Method + " " + r.URL.Path
