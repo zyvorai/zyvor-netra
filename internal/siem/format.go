@@ -80,26 +80,26 @@ func FormatCEFLine(r Record) string {
 	name := firstNonEmpty(r.Message, r.Subject, r.Target, sig)
 	ext := []string{
 		"cs1Label=class",
-		"cs1=" + cefEscape(r.Class),
+		"cs1=" + cefExtEscape(r.Class),
 		"start=" + formatMillis(r.At),
 	}
 	if r.Actor != "" {
-		ext = append(ext, "suser="+cefEscape(r.Actor))
+		ext = append(ext, "suser="+cefExtEscape(r.Actor))
 	}
 	if r.Target != "" {
-		ext = append(ext, "cs2Label=target", "cs2="+cefEscape(r.Target))
+		ext = append(ext, "cs2Label=target", "cs2="+cefExtEscape(r.Target))
 	}
 	if r.Subject != "" {
-		ext = append(ext, "cs3Label=subject", "cs3="+cefEscape(r.Subject))
+		ext = append(ext, "cs3Label=subject", "cs3="+cefExtEscape(r.Subject))
 	}
 	if r.SourceKey != "" {
-		ext = append(ext, "cs4Label=sourceKey", "cs4="+cefEscape(r.SourceKey))
+		ext = append(ext, "cs4Label=sourceKey", "cs4="+cefExtEscape(r.SourceKey))
 	}
 	if r.Kind != "" {
-		ext = append(ext, "cs5Label=kind", "cs5="+cefEscape(r.Kind))
+		ext = append(ext, "cs5Label=kind", "cs5="+cefExtEscape(r.Kind))
 	}
 	if r.Node != "" {
-		ext = append(ext, "dhost="+cefEscape(r.Node))
+		ext = append(ext, "dhost="+cefExtEscape(r.Node))
 	}
 	if r.Value != 0 {
 		ext = append(ext, "cn1Label=value", "cn1="+strconv.FormatFloat(r.Value, 'f', -1, 64))
@@ -117,7 +117,7 @@ func FormatSyslogLine(r Record) string {
 	if r.At.IsZero() {
 		ts = time.Now().UTC().Format(time.RFC3339Nano)
 	}
-	host := firstNonEmpty(r.Node, "-")
+	host := syslogHost(r.Node)
 	sd := []string{
 		"class=\"" + sdEscape(r.Class) + "\"",
 		"severity=\"" + sdEscape(r.Severity) + "\"",
@@ -172,6 +172,32 @@ func cefEscape(s string) string {
 	s = strings.ReplaceAll(s, "\n", `\n`)
 	s = strings.ReplaceAll(s, "\r", "")
 	return s
+}
+
+// cefExtEscape escapes an extension value. Pairs are separated by spaces, so
+// "=" must be escaped too or a value could append fields of its own.
+func cefExtEscape(s string) string {
+	return strings.ReplaceAll(cefEscape(s), "=", `\=`)
+}
+
+// syslogHost makes a node name safe as the RFC5424 HOSTNAME field: no
+// whitespace or control characters (a line break would start a forged record),
+// at most 255 bytes.
+func syslogHost(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r <= ' ' || r == 0x7f {
+			r = '_'
+		}
+		b.WriteRune(r)
+		if b.Len() >= 255 {
+			break
+		}
+	}
+	if b.Len() == 0 {
+		return "-"
+	}
+	return b.String()
 }
 
 func sdEscape(s string) string {
