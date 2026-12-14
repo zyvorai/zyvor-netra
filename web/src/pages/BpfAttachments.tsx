@@ -5,31 +5,11 @@ import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
 import ErrorNote from '../components/ui/ErrorNote';
-
-type Attachment = {
-  name?: string;
-  type?: string;
-  attachType?: string;
-  interface?: string;
-  owner?: string;
-  expected?: boolean;
-  present?: boolean;
-  foreign?: boolean;
-  cilium?: boolean;
-};
-
-type NodeView = {
-  node?: string;
-  attachments?: Attachment[];
-  findings?: { severity?: string; message?: string; kind?: string; signal?: string }[];
-  expectedMissing?: number;
-  foreignCount?: number;
-  netraCount?: number;
-};
+import { summarize, type BpfAttachResponse } from '../lib/bpfattach';
 
 export default function BpfAttachments() {
   const [node, setNode] = useState('');
-  const [data, setData] = useState<{ nodes?: NodeView[]; summary?: any } | NodeView[] | null>(null);
+  const [data, setData] = useState<BpfAttachResponse | null>(null);
   const [err, setErr] = useState('');
   const [tick, setTick] = useState(0);
 
@@ -50,23 +30,14 @@ export default function BpfAttachments() {
     return () => clearInterval(t);
   }, [node]);
 
-  const nodes: NodeView[] = useMemo(() => {
-    if (!data) return [];
-    if (Array.isArray(data)) return data;
-    return data.nodes || [];
-  }, [data]);
-
-  const allFindings = nodes.flatMap((n) => (n.findings || []).map((f) => ({ ...f, node: n.node })));
-  const missing = nodes.reduce((a, n) => a + (n.expectedMissing || 0), 0);
-  const foreign = nodes.reduce((a, n) => a + (n.foreignCount || 0), 0);
-  const netra = nodes.reduce((a, n) => a + (n.netraCount || (n.attachments || []).filter((x) => (x.owner || '').includes('netra') || x.name?.startsWith('netra')).length), 0);
-
-  const rows = nodes.flatMap((n) =>
-    (n.attachments || []).map((a) => ({
-      ...a,
-      node: n.node,
-    })),
-  );
+  const sum = useMemo(() => summarize(data), [data]);
+  const nodes = sum.nodes;
+  const allFindings = sum.findings;
+  const missing = sum.missing;
+  const foreign = sum.foreign;
+  const netra = sum.netra;
+  const rows = sum.rows;
+  const notes = nodes.filter((n) => n.unavailable).map((n) => `${n.node}: ${n.unavailable}`);
 
   return (
     <div className="grid">
@@ -122,7 +93,7 @@ export default function BpfAttachments() {
         <div className="list">
           {allFindings.slice(0, 40).map((f, i) => (
             <div className="agent wide" key={i}>
-              <b>{f.signal || f.kind || 'drift'}</b>
+              <b>{f.kind || 'drift'}</b>
               <span className={`severity-badge ${f.severity || 'info'}`}>{f.severity || 'info'}</span>
               <span>{f.node || '—'}</span>
               <small>{f.message || ''}</small>
@@ -134,16 +105,21 @@ export default function BpfAttachments() {
       <section className="card span3">
         <p className="eyebrow">ATTACHMENTS</p>
         <h2 className="card-title">Programs by interface / hook</h2>
+        {notes.map((n) => (
+          <p key={n} className="empty-state">
+            {n}
+          </p>
+        ))}
         {rows.length === 0 && <p className="empty-state">No attachment rows yet — agents may still be reporting.</p>}
         {rows.length > 0 && (
           <div className="datatable-scroll" tabIndex={0} role="group" aria-label="Scrollable table">
             <div className="datahead obs">
               <span>NODE</span>
-              <span>NAME</span>
-              <span>TYPE</span>
+              <span>PROGRAM</span>
+              <span>ATTACH</span>
               <span>IFACE</span>
               <span>OWNER</span>
-              <span>STATUS</span>
+              <span>MODE</span>
             </div>
             {rows.slice(0, 200).map((a, i) => (
               <div className="datarow obs" key={i}>
@@ -151,13 +127,10 @@ export default function BpfAttachments() {
                 <span className="truncate" title={a.name}>
                   {a.name || '—'}
                 </span>
-                <span>{a.attachType || a.type || '—'}</span>
-                <span>{a.interface || '—'}</span>
-                <span>{a.cilium ? 'cilium' : a.foreign ? 'foreign' : a.owner || 'netra'}</span>
-                <span>
-                  {a.present === false ? (a.expected ? 'missing' : 'absent') : 'present'}
-                  {a.expected ? ' · expected' : ''}
-                </span>
+                <span>{a.point}</span>
+                <span>{a.iface}</span>
+                <span>{a.owner}</span>
+                <span>{a.mode || '—'}</span>
               </div>
             ))}
           </div>

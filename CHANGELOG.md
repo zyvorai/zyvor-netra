@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The BPF Attachments page always showed zero.** It read a response shape the API never sent (`nodes[].attachments`, per-node findings and counts), so it listed no programs and no drift even when the inventory was full. It now reads the real per-interface inventory (XDP, TCX and classic tc programs with owner and mode), the top-level drift findings, and the node's own "unavailable" note, and counts Netra, Cilium and foreign programs and missing hooks from them.
+
 - **An agent hooked to loopback had an empty BPF attachment inventory.** The inventory skipped every loopback interface, so with `agent.interfaces=lo` the page showed no Netra programs even though six were attached, and drift on those hooks could not be judged. A loopback interface the agent itself hooks is now inventoried and checked; loopback is still skipped otherwise.
 
 - **TLS server names near the end of a packet were missed.** The ClientHello SNI parser required 95 bytes after the extension header even for a short name, so an SNI in the last ~100 bytes of the captured payload (a short hello, or a late extension) ended the search with no name. It now needs only the bytes the declared name occupies, and a name cut off by the end of the copied payload is rejected instead of reading stale buffer bytes. Covered by new cases in `bpf/tests/l7_parse_test.c`.
