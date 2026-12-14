@@ -7,6 +7,8 @@
 package policypack
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
@@ -156,6 +158,14 @@ func Build(agents []models.AgentStatus, sanctioned []string, limit int) Result {
 		}
 	}
 
+	// Selectors that differ only in a label packName ignores (for example the
+	// instance label) would share a name, and applying one pack would overwrite
+	// another. Disambiguate only where names actually collide.
+	nameUse := map[string]int{}
+	for _, g := range by {
+		nameUse[g.ns+"/"+packName(g.sel)]++
+	}
+
 	packs := make([]Pack, 0, len(by))
 	for _, g := range by {
 		fqdns := make([]string, 0, len(g.fqdns))
@@ -170,6 +180,13 @@ func Build(agents []models.AgentStatus, sanctioned []string, limit int) Result {
 			fqdns = fqdns[:40]
 		}
 		name := packName(g.sel)
+		if nameUse[g.ns+"/"+name] > 1 {
+			sum := sha256.Sum256([]byte(selectorKey(g.sel)))
+			if len(name) > 56 { // keep the whole name within 63 characters
+				name = strings.TrimRight(name[:56], "-")
+			}
+			name += "-" + hex.EncodeToString(sum[:3])
+		}
 		id := fmt.Sprintf("%s/%s", g.ns, name)
 		toFQDNs := make([]map[string]any, 0, len(fqdns))
 		for _, h := range fqdns {
