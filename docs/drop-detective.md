@@ -15,8 +15,8 @@ Existing flow counter maps are unchanged.
 
 - Map: `policy_drops` (LRU hash, `bpf/netra_tc.c`), keyed by `struct policy_drop_key {family, protocol, direction, reason, src_port, dst_port, src_addr[16], dst_addr[16]}`, value `{packets, bytes, last_ns}`.
 - Incremented whenever Netra's datapath decides `ACT_BLOCK` with a deny reason, at `record_policy_drop()`.
-- `direction`: `0` = egress, `1` = ingress. `src_addr`/`dst_addr`/`src_port`/`dst_port` are the packet's actual source/destination — for an egress drop, `src` is always the local endpoint.
-- `reason` is Netra's **own** 1-9 enum (`internal/detective.reasonNames`/`ReasonName()`) — a completely different value space from `KernelDropStat.Reason`'s kernel `skb_drop_reason` enum documented in `docs/drop-diagnostics.md`. Same field name (`reason`), disjoint meaning; do not conflate the two when reading raw API responses.
+- `direction`: `2` = egress, `1` = ingress (the datapath's `DIR_EGRESS`/`DIR_INGRESS`). `src_addr`/`dst_addr`/`src_port`/`dst_port` are the packet's actual source/destination — for an egress drop, `src` is always the local endpoint.
+- `reason` is Netra's **own** 1-15 enum (`internal/detective.reasonNames`/`ReasonName()`) — a completely different value space from `KernelDropStat.Reason`'s kernel `skb_drop_reason` enum documented in `docs/drop-diagnostics.md`. Same field name (`reason`), disjoint meaning; do not conflate the two when reading raw API responses.
 
 ### Reason codes
 
@@ -31,9 +31,15 @@ Existing flow counter maps are unchanged.
 | 7 | `process-deny` | Originating process (by comm/exe) is denied | Inspect eBPF config and recent audit events for the matching process deny rule. |
 | 8 | `sni-deny` | TLS SNI is on the deny list | Review the SNI deny list for false positives before extending the lease. |
 | 9 | `netpol-deny` | A NetworkPolicy-shaped deny rule fired (distinct from a manual CIDR deny) | Review the NetworkPolicy-shaped deny rules (`netpolDenies`) for this workload, separate from any manual CIDR deny. |
+| 10 | `netpol-rule-deny` | An explicit NetworkPolicy-emulation (v2) rule matched | Review the NetworkPolicy-shaped rules for this workload. |
+| 11 | `netpol-default-deny` | The workload's v2 default-deny posture applied and no allow rule matched | Add an allow rule for the traffic, or relax the workload's default-deny posture. |
+| 12 | `conn-rate-limit` | The workload's new-TCP-connection-rate cap was exceeded | Raise the connection-rate limit or narrow the workloads it selects. |
+| 13 | `byte-rate-limit` | Destination's emergency byte-rate ceiling was exceeded | Raise the emergency BPS ceiling or narrow the protected destination set. |
+| 14 | `capability-deny` | A capability-gated socket deny matched the process | Review the capability gate and its lease. |
+| 15 | `exehash-deny` | A leased executable-hash deny matched the process | Review the exe-hash deny lease. |
 | *(other/unmapped)* | `reason-<n>` | Reserved or not-yet-decoded reason value | Inspect eBPF config and recent audit events for the matching deny primitive. |
 
-`confidence` is `exact` for any of the 9 mapped codes, `probable` for anything else (an unmapped/reserved reason value).
+`confidence` is `exact` for any of the 15 mapped codes, `probable` for anything else (an unmapped/reserved reason value).
 
 ## Drop Detective API
 
