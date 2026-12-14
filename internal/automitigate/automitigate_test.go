@@ -522,3 +522,22 @@ func TestShieldTightenedByTheEngineIsUndoneWhenTheLeaseEnds(t *testing.T) {
 		t.Fatalf("blocked = %v: the deny rule is left for the datapath to ignore in observe mode", got)
 	}
 }
+
+// The SYN-drop path must apply the same destination filter as the UDP path:
+// a flood finding listing the metadata address, loopback or a multicast group
+// must not turn into a SYN-drop rule for it.
+func TestSYNFloodNeverDropsANonBlockableDestination(t *testing.T) {
+	eng, st := newEngine(t, testConfig(), nil, true)
+	f := scandetect.Finding{ID: "f3", Type: scandetect.FindingSYNFlood, Node: "n1",
+		ExampleDsts: []string{"169.254.169.254:80", "127.0.0.1:80", "0.0.0.0", "224.0.0.251", "255.255.255.255", "198.51.100.7:443"}}
+	if !eng.mitigateSYNFlood(f) {
+		t.Fatal("not applied")
+	}
+	var addrs []string
+	for _, e := range st.Config().SynDrop {
+		addrs = append(addrs, e.Address)
+	}
+	if !slices.Equal(addrs, []string{"198.51.100.7"}) {
+		t.Fatalf("syn drops = %v, want only 198.51.100.7", addrs)
+	}
+}
