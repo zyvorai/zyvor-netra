@@ -18,6 +18,7 @@ import (
 
 	sf "github.com/snowflakedb/gosnowflake/v2"
 	"github.com/zyvorai/netra/internal/models"
+	"github.com/zyvorai/netra/internal/pushfeed"
 	"github.com/zyvorai/netra/internal/siem"
 )
 
@@ -221,10 +222,7 @@ func (s *Sink) drain(ctx context.Context, fetch func() []models.AuditEvent) bool
 	// landed instead of re-sending already-committed rows next tick.
 	var committed time.Time
 	for len(fresh) > 0 {
-		n := s.cfg.BatchSize
-		if n > len(fresh) {
-			n = len(fresh)
-		}
+		n := pushfeed.BatchEnd(fresh, s.cfg.BatchSize, func(e models.AuditEvent) time.Time { return e.At })
 		batch := fresh[:n]
 		fresh = fresh[n:]
 		if err := s.flush(ctx, batch); err != nil {

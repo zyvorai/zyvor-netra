@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/zyvorai/netra/internal/tsdb"
 )
@@ -148,5 +149,35 @@ func TestHubPersistsNodesOnDisk(t *testing.T) {
 	resp, _ := hub2.Ingest(&Batch{Node: "n1", From: 101})
 	if resp.PrevLastT != 101 {
 		t.Fatalf("prevLastT %d", resp.PrevLastT)
+	}
+}
+
+// With no Client configured, a parent that accepts the connection and never
+// answers must not hang the sender forever.
+func TestSenderDefaultClientTimesOut(t *testing.T) {
+	old := defaultTimeout
+	defaultTimeout = 200 * time.Millisecond
+	defer func() { defaultTimeout = old }()
+
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-release }))
+	defer srv.Close()
+	defer close(release)
+
+	db, err := tsdb.Open(tsdb.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	s := &Sender{DB: db, Server: srv.URL, Node: "n1"}
+	done := make(chan error, 1)
+	go func() { _, err := s.Once(context.Background()); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("expected a timeout error")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("Sender.Once hung on an unresponsive parent")
 	}
 }

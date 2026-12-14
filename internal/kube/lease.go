@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -180,7 +179,10 @@ func (c *Client) leaseRequest(ctx context.Context, method, p string, body []byte
 		return 0, nil, err
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	b, rerr := readCapped(resp.Body, 1<<20)
+	if rerr != nil && resp.StatusCode < 300 {
+		return resp.StatusCode, nil, rerr
+	}
 	return resp.StatusCode, b, nil
 }
 

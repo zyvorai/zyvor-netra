@@ -203,3 +203,60 @@ func TestOnlyBlockedTimestampedEventsAreSent(t *testing.T) {
 		t.Fatalf("sent %d events, want exactly the one blocked, timestamped event", n)
 	}
 }
+
+// Events sharing a timestamp must never be split across batches: the
+// watermark is "strictly after", so if the first batch ended mid-tie and the
+// next one failed, the rest of the tie would be skipped for good.
+func TestDrainAuditDoesNotSplitEqualTimestamps(t *testing.T) {
+	var events []models.AuditEvent
+	for i := 0; i < 3; i++ {
+		events = append(events, models.AuditEvent{At: t0, Actor: "op", Action: "a", Target: fmt.Sprintf("t%d", i)})
+	}
+	f := New("test", quiet())
+	seen := map[string]bool{}
+	calls := 0
+	f.DrainAudit(events, 2, func(recs []siem.Record) error {
+		calls++
+		if calls > 1 {
+			return errors.New("down")
+		}
+		for _, r := range recs {
+			seen[r.Target] = true
+		}
+		return nil
+	})
+	f.DrainAudit(events, 2, func(recs []siem.Record) error {
+		for _, r := range recs {
+			seen[r.Target] = true
+		}
+		return nil
+	})
+	if len(seen) != 3 {
+		t.Fatalf("delivered %d of 3 events sharing a timestamp: %v", len(seen), seen)
+	}
+}
+
+func TestDrainBlocksDoesNotSplitEqualTimestamps(t *testing.T) {
+	evs := []models.FastPathEvent{blockEv(t0), blockEv(t0), blockEv(t0)}
+	evs[0].DestinationIP, evs[1].DestinationIP, evs[2].DestinationIP = "1.1.1.1", "2.2.2.2", "3.3.3.3"
+	f := New("test", quiet())
+	seen := map[string]bool{}
+	calls := 0
+	send := func(fail bool) SendNode {
+		return func(node string, recs []siem.Record) error {
+			calls++
+			if fail && calls > 1 {
+				return errors.New("down")
+			}
+			for _, r := range recs {
+				seen[r.Target] = true
+			}
+			return nil
+		}
+	}
+	f.DrainBlocks(map[string][]models.FastPathEvent{"n1": evs}, 2, send(true))
+	f.DrainBlocks(map[string][]models.FastPathEvent{"n1": evs}, 2, send(false))
+	if len(seen) != 3 {
+		t.Fatalf("delivered %d of 3 block events sharing a timestamp: %v", len(seen), seen)
+	}
+}

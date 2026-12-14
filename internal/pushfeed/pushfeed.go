@@ -83,6 +83,22 @@ func New(sink string, log *slog.Logger) *Feed {
 	return &Feed{sink: sink, log: log, blockAt: map[string]time.Time{}}
 }
 
+// BatchEnd returns how many leading items of an oldest-first slice form the
+// next batch of about max. A batch never ends inside a run of items with the
+// same timestamp: watermarks mean "strictly after", so splitting a run and then
+// failing the second half would skip those items for good. A batch can
+// therefore exceed max by the length of one such run.
+func BatchEnd[T any](items []T, max int, at func(T) time.Time) int {
+	n := min(len(items), max)
+	if n <= 0 {
+		return len(items)
+	}
+	for n < len(items) && at(items[n]).Equal(at(items[n-1])) {
+		n++
+	}
+	return n
+}
+
 // DrainAudit delivers audit events newer than the watermark, oldest first, in
 // batches of at most maxBatch. events is a newest-first snapshot, as
 // store.Audit returns.
@@ -93,7 +109,7 @@ func (f *Feed) DrainAudit(events []models.AuditEvent, maxBatch int, send Send) {
 
 	fresh, _ := siem.NewSince(events, cutoff)
 	for len(fresh) > 0 {
-		n := min(len(fresh), maxBatch)
+		n := BatchEnd(fresh, maxBatch, func(e models.AuditEvent) time.Time { return e.At })
 		batch := fresh[:n]
 		recs := make([]siem.Record, len(batch))
 		for i, e := range batch {
@@ -139,7 +155,7 @@ func (f *Feed) DrainBlocks(byNode map[string][]models.FastPathEvent, maxBatch in
 		sort.SliceStable(fresh, func(i, j int) bool { return fresh[i].ObservedAt.Before(fresh[j].ObservedAt) })
 
 		for len(fresh) > 0 {
-			n := min(len(fresh), maxBatch)
+			n := BatchEnd(fresh, maxBatch, func(e models.FastPathEvent) time.Time { return e.ObservedAt })
 			batch := fresh[:n]
 			recs := make([]siem.Record, len(batch))
 			for i, ev := range batch {
