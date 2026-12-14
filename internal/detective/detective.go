@@ -19,18 +19,24 @@ const (
 )
 
 var reasonNames = map[uint8]string{
-	1: "exact-ip-deny",
-	2: "cidr-deny",
-	3: "port-deny",
-	4: "uid-deny",
-	5: "rate-limit",
-	6: "dns-deny",
-	7: "process-deny",
-	8: "sni-deny",
-	9: "netpol-deny",
+	1:  "exact-ip-deny",
+	2:  "cidr-deny",
+	3:  "port-deny",
+	4:  "uid-deny",
+	5:  "rate-limit",
+	6:  "dns-deny",
+	7:  "process-deny",
+	8:  "sni-deny",
+	9:  "netpol-deny",
+	10: "netpol-rule-deny",
+	11: "netpol-default-deny",
+	12: "conn-rate-limit",
+	13: "byte-rate-limit",
+	14: "capability-deny",
+	15: "exehash-deny",
 }
 
-// ReasonName returns Netra's own name for a policy_drops reason code (1-9),
+// ReasonName returns Netra's own name for a policy_drops reason code (1-15, mirroring REASON_* in bpf/netra_tc.c),
 // or "" for an unrecognized code. Exported so other packages (e.g.
 // internal/alert, for spike-alert message text) don't duplicate this table.
 func ReasonName(reason uint8) string {

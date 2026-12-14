@@ -2021,7 +2021,7 @@ func decodeUDPFlowHealth(k [56]byte, v [24]byte) models.UDPFlowHealthStat {
 	}
 	return models.UDPFlowHealthStat{
 		CgroupID: native.Uint64(k[0:8]), Family: familyName(family), LocalIP: localIP, RemoteIP: remoteIP,
-		LocalPort: native.Uint16(k[52:54]), RemotePort: native.Uint16(k[54:56]),
+		LocalPort: binary.BigEndian.Uint16(k[52:54]), RemotePort: binary.BigEndian.Uint16(k[54:56]),
 		Packets: native.Uint64(v[0:8]), Bytes: native.Uint64(v[8:16]), LastSeenNS: native.Uint64(v[16:24]),
 	}
 }
@@ -2040,7 +2040,7 @@ func decodeQUICObserved(k [32]byte, v [24]byte) models.QUICObservedStat {
 	}
 	return models.QUICObservedStat{
 		CgroupID: native.Uint64(k[0:8]), Family: familyName(family), RemoteIP: remoteIP,
-		RemotePort: native.Uint16(k[28:30]),
+		RemotePort: binary.BigEndian.Uint16(k[28:30]),
 		Packets:    native.Uint64(v[0:8]), LongHeaderPackets: native.Uint64(v[8:16]), LastSeenNS: native.Uint64(v[16:24]),
 	}
 }
@@ -2732,44 +2732,39 @@ func (a *Agent) readIPv6ExtStats() ([]models.IPv6ExtHeaderStat, error) {
 	return out, nil
 }
 
+// decodePolicyDrop decodes one policy_drops entry. Key layout (policy_drop_key
+// in bpf/netra_tc.c): family[0] protocol[1] direction[2] reason[3]
+// src_port[4:6] dst_port[6:8] src_addr[8:24] dst_addr[24:40]; value: packets,
+// bytes, last_ns. The ports are copied straight from the packet headers, so
+// they are in network byte order.
+func decodePolicyDrop(k [40]byte, v [24]byte) models.PolicyDropStat {
+	src, dst := "", ""
+	if k[0] == 4 {
+		src = net.IP(k[8:12]).String()
+		dst = net.IP(k[24:28]).String()
+	} else {
+		src = net.IP(k[8:24]).String()
+		dst = net.IP(k[24:40]).String()
+	}
+	return models.PolicyDropStat{
+		Family: k[0], Protocol: k[1], Direction: k[2], Reason: k[3],
+		SrcAddr: src, DstAddr: dst,
+		SrcPort: binary.BigEndian.Uint16(k[4:6]), DstPort: binary.BigEndian.Uint16(k[6:8]),
+		Packets: native.Uint64(v[0:8]), Bytes: native.Uint64(v[8:16]), LastNS: native.Uint64(v[16:24]),
+	}
+}
+
 func (a *Agent) readPolicyDrops() ([]models.PolicyDropStat, error) {
 	m := a.collection.Maps["policy_drops"]
 	if m == nil {
 		return nil, nil
 	}
-	type key struct {
-		Family    uint8
-		Protocol  uint8
-		Direction uint8
-		Reason    uint8
-		SrcPort   uint16
-		DstPort   uint16
-		SrcAddr   [16]byte
-		DstAddr   [16]byte
-	}
-	type value struct {
-		Packets uint64
-		Bytes   uint64
-		LastNS  uint64
-	}
-	var k key
-	var v value
+	var k [40]byte
+	var v [24]byte
 	out := make([]models.PolicyDropStat, 0, 128)
 	it := m.Iterate()
 	for it.Next(&k, &v) {
-		src, dst := "", ""
-		if k.Family == 4 {
-			src = net.IP(k.SrcAddr[:4]).String()
-			dst = net.IP(k.DstAddr[:4]).String()
-		} else {
-			src = net.IP(k.SrcAddr[:]).String()
-			dst = net.IP(k.DstAddr[:]).String()
-		}
-		out = append(out, models.PolicyDropStat{
-			Family: k.Family, Protocol: k.Protocol, Direction: k.Direction, Reason: k.Reason,
-			SrcAddr: src, DstAddr: dst, SrcPort: k.SrcPort, DstPort: k.DstPort,
-			Packets: v.Packets, Bytes: v.Bytes, LastNS: v.LastNS,
-		})
+		out = append(out, decodePolicyDrop(k, v))
 		if len(out) >= 4096 {
 			break
 		}
@@ -3652,6 +3647,8 @@ func reasonName(v byte) string {
 		return "byte-rate-limit"
 	case 14:
 		return "capability"
+	case 15:
+		return "exehash"
 	default:
 		return ""
 	}

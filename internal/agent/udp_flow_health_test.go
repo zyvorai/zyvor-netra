@@ -10,7 +10,7 @@ import (
 )
 
 func TestDecodeUDPFlowHealthABI(t *testing.T) {
-	// Literal little-endian bytes independently check the C map ABI offsets
+	// Literal bytes independently check the C map ABI offsets
 	// (cgroup_id[0:8], family[8], pad[9:12], local_ip4[12:16], remote_ip4[16:20],
 	// local_ip6[20:36], remote_ip6[36:52], local_port[52:54], remote_port[54:56]).
 	var k [56]byte
@@ -18,8 +18,9 @@ func TestDecodeUDPFlowHealthABI(t *testing.T) {
 	k[8] = 4    // family = IPv4
 	copy(k[12:16], []byte{10, 0, 0, 1})
 	copy(k[16:20], []byte{8, 8, 8, 8})
-	k[52] = 0x35 // local_port low byte
-	k[54] = 0x35 // remote_port low byte
+	// The datapath stores ports as they are in the packet header: network order.
+	k[52], k[53] = 0xc3, 0x50 // local_port 50000
+	k[54], k[55] = 0x00, 0x35 // remote_port 53
 
 	var v [24]byte
 	v[0] = 5   // packets
@@ -30,7 +31,7 @@ func TestDecodeUDPFlowHealthABI(t *testing.T) {
 	if got.CgroupID != 42 || got.Family != "IPv4" || got.LocalIP != "10.0.0.1" || got.RemoteIP != "8.8.8.8" {
 		t.Fatalf("%+v", got)
 	}
-	if got.LocalPort != 0x35 || got.RemotePort != 0x35 || got.Packets != 5 || got.Bytes != 200 || got.LastSeenNS != 9 {
+	if got.LocalPort != 50000 || got.RemotePort != 53 || got.Packets != 5 || got.Bytes != 200 || got.LastSeenNS != 9 {
 		t.Fatalf("%+v", got)
 	}
 }

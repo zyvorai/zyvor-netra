@@ -15,10 +15,10 @@ func TestAttributePolicyDrops(t *testing.T) {
 		{Family: "IPv4", LocalIP: "10.0.0.6", LocalPort: 5001, RemoteIP: "10.0.0.9", RemotePort: 443, PID: 0}, // no PID, never a match
 	}
 	drops := []models.PolicyDropStat{
-		{Family: 4, Protocol: 6, Direction: 0, SrcAddr: "10.0.0.5", SrcPort: 5000, DstAddr: "10.0.0.9", DstPort: 443}, // egress TCP, matches
+		{Family: 4, Protocol: 6, Direction: 2, SrcAddr: "10.0.0.5", SrcPort: 5000, DstAddr: "10.0.0.9", DstPort: 443}, // egress TCP, matches
 		{Family: 4, Protocol: 6, Direction: 1, SrcAddr: "10.0.0.9", SrcPort: 443, DstAddr: "10.0.0.5", DstPort: 5000}, // ingress
-		{Family: 4, Protocol: 17, Direction: 0, SrcAddr: "10.0.0.5", SrcPort: 5000, DstAddr: "10.0.0.9", DstPort: 53}, // UDP
-		{Family: 4, Protocol: 6, Direction: 0, SrcAddr: "10.0.0.7", SrcPort: 6000, DstAddr: "10.0.0.9", DstPort: 443}, // egress TCP, no match
+		{Family: 4, Protocol: 17, Direction: 2, SrcAddr: "10.0.0.5", SrcPort: 5000, DstAddr: "10.0.0.9", DstPort: 53}, // UDP
+		{Family: 4, Protocol: 6, Direction: 2, SrcAddr: "10.0.0.7", SrcPort: 6000, DstAddr: "10.0.0.9", DstPort: 443}, // egress TCP, no match
 	}
 
 	out := a.attributePolicyDrops(drops, tcp)
