@@ -57,3 +57,19 @@ func TestExplainQuestionPrefersExplicitQuestion(t *testing.T) {
 		t.Fatalf("q=%q", q)
 	}
 }
+
+// A finding that names only a subject must match on the subject, not on the
+// empty kind/page strings (which are substrings of every finding).
+func TestRelatedFindingsIgnoreEmptyFields(t *testing.T) {
+	snap := Snapshot{Anomalies: []Finding{
+		{Kind: "dns", Subject: "team-b/pod-b", Message: "unrelated"},
+		{Kind: "drop", Subject: "team-a/pod-a", Message: "wanted"},
+	}}
+	got := relatedFindings(snap, ExplainRequest{Subject: "team-a/pod-a"})
+	if len(got) != 1 || got[0].Subject != "team-a/pod-a" {
+		t.Fatalf("related = %+v, want only the team-a finding", got)
+	}
+	if got := relatedFindings(snap, ExplainRequest{}); len(got) != 0 {
+		t.Fatalf("an empty request matched %+v", got)
+	}
+}
