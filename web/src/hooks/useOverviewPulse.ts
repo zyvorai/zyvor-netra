@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { singleFlight } from '../lib/singleFlight';
 
 export const PULSE_INTERVAL_MS = 5000;
 export const PULSE_SAMPLES = 30;
@@ -67,15 +68,15 @@ export function useOverviewPulse(): OverviewPulse {
 
   useEffect(() => {
     let cancelled = false;
-    const load = () => {
-      if (typeof document !== 'undefined' && document.hidden) return;
+    const load = singleFlight(() => {
+      if (typeof document !== 'undefined' && document.hidden) return Promise.resolve();
       // allSettled, not all: /api/v1/insights/summary answers 502 when the controller cannot reach the
       // Kubernetes API, and with Promise.all that one failure zeroed every board on the landing page
       // (0 agents, no health score) although the agent feeds were healthy. Each feed applies on its
       // own; the first failure is still shown.
       // Soft feeds (409 / optional) never blank the page.
       const soft = <T,>(p: Promise<T>) => p.catch(() => undefined as unknown as T);
-      Promise.allSettled([
+      return Promise.allSettled([
         api('/api/v1/status'),
         api('/api/v1/ebpf/summary'),
         api('/api/v1/ebpf/health?limit=1'),
@@ -124,11 +125,11 @@ export function useOverviewPulse(): OverviewPulse {
           updatedAt: now,
         }));
       });
-    };
-    load();
-    const t = setInterval(load, PULSE_INTERVAL_MS);
+    });
+    void load();
+    const t = setInterval(() => void load(), PULSE_INTERVAL_MS);
     const onVisible = () => {
-      if (!document.hidden) load();
+      if (!document.hidden) void load();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {

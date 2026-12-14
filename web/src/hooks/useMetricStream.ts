@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { singleFlight } from '../lib/singleFlight';
 import { streamMaxWindow, streamSocketURL, type MetricResult, type StreamQuery } from '../lib/metrics';
 
 export function dataURL(q: StreamQuery): string {
@@ -66,7 +67,7 @@ export function useMetricStream(queries: StreamQuery[]): { results: Record<strin
 
     function poll(qs: StreamQuery[], every: number) {
       if (!qs.length) return;
-      const run = () =>
+      const run = singleFlight(() =>
         Promise.all(
           qs.map((q) =>
             api<MetricResult>(dataURL(q))
@@ -81,9 +82,10 @@ export function useMetricStream(queries: StreamQuery[]): { results: Record<strin
           const upd: Record<string, MetricResult> = {};
           for (const r of rs) if (r) upd[r[0]] = r[1];
           setResults((cur) => ({ ...cur, ...upd }));
-        });
-      run();
-      timers.push(setInterval(run, every));
+        })
+      );
+      void run();
+      timers.push(setInterval(() => void run(), every));
     }
 
     poll(polled, polled.some((q) => q.window > 86400) ? 60000 : 10000);
