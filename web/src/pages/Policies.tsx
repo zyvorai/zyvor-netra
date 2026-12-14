@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, authHeaders } from '../api';
 import Reveal from '../components/Reveal';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
 import { confirmAction } from '../lib/confirm';
 import { editorTextAfterApply } from '../lib/policyEditor';
+import { runOnce } from '../lib/runOnce';
 import { useMessage } from '../hooks/useMessage';
 import Time from '../components/ui/Time';
 
@@ -89,6 +90,11 @@ export default function Policies() {
   const [history, setHistory] = useState<Revision[]>([]);
   const [historyTarget, setHistoryTarget] = useState<{ namespace: string; name: string } | null>(null);
   const [builder, setBuilder] = useState({ name: 'payments-egress', selectorKey: 'app', selectorValue: 'payments', kind: 'fqdn', to: 'api.example.com', port: '443', protocol: 'TCP', includeDns: true });
+
+  // One state-changing request at a time: a double click must not send apply, delete, rollback or resync twice.
+  const mutating = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const once = (fn: () => Promise<unknown>) => void runOnce(mutating, fn, setBusy);
 
   const refresh = () =>
     api(`/api/v1/policies?namespace=${encodeURIComponent(ns)}`)
@@ -330,8 +336,8 @@ export default function Policies() {
           <button className="btn-refresh" onClick={refresh}>Refresh</button>
           <button className="btn-secondary" onClick={preflight}>Preflight</button>
           <button className="btn-secondary" onClick={simulate}>Simulate against observed traffic</button>
-          <button className="btn-secondary" onClick={() => apply(true)}>Server dry-run</button>
-          <button className="primary" onClick={() => apply(false)}>Apply CRD</button>
+          <button className="btn-secondary" disabled={busy} onClick={() => once(() => apply(true))}>Server dry-run</button>
+          <button className="primary" disabled={busy} onClick={() => once(() => apply(false))}>Apply CRD</button>
         </div>
         {msg && <p className={msgIsError ? 'warning' : undefined}>{msg}</p>}
       </section>
@@ -397,7 +403,7 @@ export default function Policies() {
                   <span>{m.applied ? 'applied' : m.drifted ? 'drifted' : m.plan?.risk ? `${m.plan.risk} risk` : '—'}</span>
                   <small>{m.error || m.note}</small>
                   {(m.drifted || (m.plan && (m.plan.risk === 'high' || m.plan.risk === 'critical'))) && m.manifest && (
-                    <button className="btn-secondary" onClick={() => gitopsResync(JSON.stringify(m.manifest), m.plan?.risk)}>
+                    <button className="btn-secondary" disabled={busy} onClick={() => once(() => gitopsResync(JSON.stringify(m.manifest), m.plan?.risk))}>
                       Resync{m.plan?.risk ? ` (confirm ${m.plan.risk})` : ''}
                     </button>
                   )}
@@ -442,7 +448,7 @@ export default function Policies() {
                 <b>{x.metadata?.name}</b><span>{x.metadata?.namespace}</span>
               </button>
               <button className="btn-diag" onClick={() => loadHistory(x.metadata?.namespace || ns, x.metadata?.name)}>History</button>
-              <button className="policydelete" onClick={() => removePolicy(x.metadata?.namespace || ns, x.metadata?.name)}>Delete</button>
+              <button className="policydelete" disabled={busy} onClick={() => once(() => removePolicy(x.metadata?.namespace || ns, x.metadata?.name))}>Delete</button>
             </div>
           )) : <p className="empty-state">No policies loaded.</p>}
         </div>
@@ -461,7 +467,7 @@ export default function Policies() {
             <div className="revisionrow" key={r.id}>
               <span>#{r.id}</span><b>{r.action}</b><span><Time value={r.at} /></span><span>{r.actor}</span>
               <button className="btn-secondary" onClick={() => { setText(JSON.stringify(r.manifest, null, 2)); setPlan(null); }}>Load</button>
-              <button className="btn-warn" onClick={() => rollback(r)}>Rollback</button>
+              <button className="btn-warn" disabled={busy} onClick={() => once(() => rollback(r))}>Rollback</button>
             </div>
           ))}
         </div>
