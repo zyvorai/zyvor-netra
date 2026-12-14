@@ -30,7 +30,7 @@ func (s *Server) metricsAnomalies(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, http.StatusBadRequest, "after must be before before")
 		return
 	}
-	if before-after > 31*86400 {
+	if span := before - after; span < 0 || span > 31*86400 { // span < 0: int64 overflow
 		errorJSON(w, http.StatusBadRequest, "window is limited to 31 days")
 		return
 	}
