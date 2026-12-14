@@ -72,7 +72,9 @@ func Build(agents []models.AgentStatus, topN int) models.SysctlAuditResponse {
 		}
 		majorityValue, majorityNodes := "", 0
 		for v, nodes := range counts {
-			if len(nodes) > majorityNodes {
+			// A tie has no majority; take the smallest value so the choice (and so
+			// the outlier list) does not depend on map iteration order.
+			if len(nodes) > majorityNodes || (len(nodes) == majorityNodes && v < majorityValue) {
 				majorityValue, majorityNodes = v, len(nodes)
 			}
 		}
@@ -90,7 +92,14 @@ func Build(agents []models.AgentStatus, topN int) models.SysctlAuditResponse {
 		})
 	}
 	sort.Slice(out.Outliers, func(i, j int) bool {
-		return len(out.Outliers[i].OutlierNodes) > len(out.Outliers[j].OutlierNodes)
+		a, b := out.Outliers[i], out.Outliers[j]
+		if len(a.OutlierNodes) != len(b.OutlierNodes) {
+			return len(a.OutlierNodes) > len(b.OutlierNodes)
+		}
+		if a.Name != b.Name {
+			return a.Name < b.Name
+		}
+		return a.Interface < b.Interface
 	})
 	if len(out.Outliers) > topN {
 		out.Outliers = out.Outliers[:topN]

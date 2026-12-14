@@ -6,6 +6,8 @@
 
 - **A controller stop did not wait for requests already being served.** `netrad` returned from the HTTP server as soon as shutdown began, so the state store could be closed under a request still writing to it. It now waits for in-flight requests (up to the existing 15 second limit) before it exits.
 
+- **The sysctl audit could name a different outlier node on every request.** When nodes split evenly on a value there is no majority, and the winner came from Go map iteration order; groups with equal outlier counts were also ordered at random. A tie now takes the smallest value and equal groups sort by name and interface.
+
 - **The netlink recorder's `missed` count could grow on every report during a change storm.** When the ring had overwritten changes and the oldest retained one was still inside the attribution grace, the report carried no events, its cursor did not move, and the next report counted the same gap again. The cursor now moves past changes counted as missed.
 
 - **The kernel-log snapshot kept the oldest lines of a large ring buffer, not the newest.** `/dev/kmsg` is read from its oldest record and the read stopped at 256 KiB, so on a long-running host whose ring was larger than that the recent OOM kills and network errors the snapshot exists for were never reached. It now reads to the end of the ring and returns the last 256 KiB.

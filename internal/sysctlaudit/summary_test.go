@@ -96,3 +96,50 @@ func TestBuildOutliersToleratesDifferingInterfaceSets(t *testing.T) {
 		t.Fatalf("different interfaces on different nodes should not be compared as outliers, got %#v", got.Outliers)
 	}
 }
+
+// With two nodes that disagree there is no majority. Which value is called the
+// majority (and so which node is the outlier) must not depend on Go's map order,
+// or the same fleet is reported differently on every request.
+func TestBuildOutlierTieIsDeterministic(t *testing.T) {
+	agents := []models.AgentStatus{
+		agentWith("node-a", models.SysctlAuditEntry{Name: "net.ipv4.tcp_fin_timeout", Category: CategoryTCP, Value: "30"}),
+		agentWith("node-b", models.SysctlAuditEntry{Name: "net.ipv4.tcp_fin_timeout", Category: CategoryTCP, Value: "60"}),
+	}
+	first := Build(agents, 0).Outliers
+	if len(first) != 1 {
+		t.Fatalf("outliers = %#v, want one group", first)
+	}
+	for i := 0; i < 200; i++ {
+		got := Build(agents, 0).Outliers
+		if len(got) != 1 || got[0].MajorityValue != first[0].MajorityValue || len(got[0].OutlierNodes) != 1 || got[0].OutlierNodes[0] != first[0].OutlierNodes[0] {
+			t.Fatalf("run %d: %#v differs from the first run %#v", i, got, first)
+		}
+	}
+}
+
+func TestBuildOutlierGroupsWithEqualCountsKeepAStableOrder(t *testing.T) {
+	var agents []models.AgentStatus
+	for _, n := range []string{"node-a", "node-b", "node-c"} {
+		v := "1"
+		if n == "node-c" {
+			v = "0"
+		}
+		agents = append(agents, agentWith(n,
+			models.SysctlAuditEntry{Name: "net.ipv4.tcp_sack", Category: CategoryTCP, Value: v},
+			models.SysctlAuditEntry{Name: "net.ipv4.tcp_timestamps", Category: CategoryTCP, Value: v},
+			models.SysctlAuditEntry{Name: "net.ipv4.tcp_window_scaling", Category: CategoryTCP, Value: v},
+		))
+	}
+	want := Build(agents, 0).Outliers
+	for i := 0; i < 100; i++ {
+		got := Build(agents, 0).Outliers
+		for j := range want {
+			if got[j].Name != want[j].Name {
+				t.Fatalf("run %d: group %d is %s, was %s", i, j, got[j].Name, want[j].Name)
+			}
+		}
+	}
+	if want[0].Name != "net.ipv4.tcp_sack" {
+		t.Fatalf("equal-count groups should sort by name, got %s first", want[0].Name)
+	}
+}
