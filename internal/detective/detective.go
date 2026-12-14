@@ -83,7 +83,17 @@ func Build(agents []models.AgentStatus, cfg models.EBPFFastPathConfig, topN int)
 		if out.Findings[i].Packets != out.Findings[j].Packets {
 			return out.Findings[i].Packets > out.Findings[j].Packets
 		}
-		return out.Findings[i].Code < out.Findings[j].Code
+		a, b := out.Findings[i], out.Findings[j]
+		if a.Code != b.Code {
+			return a.Code < b.Code
+		}
+		if a.Node != b.Node {
+			return a.Node < b.Node
+		}
+		if a.Src != b.Src {
+			return a.Src < b.Src
+		}
+		return a.Dst < b.Dst
 	})
 	if len(out.Findings) > topN {
 		out.Findings = out.Findings[:topN]
