@@ -12,6 +12,7 @@ POST   /api/v1/intel/rollback/{revision}  # restore a retained revision; applies
 GET    /api/v1/intel/hits          # observe-only match against agents (?limit=, default 200, max 500)
 POST   /api/v1/intel/apply         # leased deny import (confirm required)
 POST   /api/v1/intel/preview       # parse only; still applies nothing
+POST   /api/v1/watchlist/match     # same body; parse and observe-only match against agents (?limit=, default 200, max 500); never stores or applies
 ```
 
 ```bash
