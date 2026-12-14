@@ -24,6 +24,8 @@ import (
 const (
 	maxJWKSBytes = 1 << 20
 	minRSABits   = 2048
+
+	jwksFetchTimeout = 30 * time.Second
 )
 
 // ErrKeysUnavailable means signing keys could not be obtained from the IdP
@@ -112,7 +114,11 @@ func (c *jwksCache) lookup(ctx context.Context, kid, alg string) (crypto.PublicK
 		c.lastAttempt = now
 		c.mu.Unlock()
 
-		keys, anon, err := c.fetch(ctx)
+		// The fetch is shared with every waiter, so it must not die with the
+		// leader's request context; it is bounded by its own timeout instead.
+		fetchCtx, cancelFetch := context.WithTimeout(context.WithoutCancel(ctx), jwksFetchTimeout)
+		keys, anon, err := c.fetch(fetchCtx)
+		cancelFetch()
 
 		c.mu.Lock()
 		c.inflight = nil

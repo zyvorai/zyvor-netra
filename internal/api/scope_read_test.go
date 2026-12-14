@@ -347,3 +347,34 @@ func TestInvestigateConnectionScopedAnswerNamesNoNodes(t *testing.T) {
 		}
 	}
 }
+
+// A namespace-scoped caller's row limit applies to the rows it may see, not to
+// the unfiltered newest rows.
+func TestScopedFlowHistoryLimitAppliesAfterScope(t *testing.T) {
+	e := newScopeEnv(t)
+	base := time.Now().UTC().Add(-time.Minute)
+	for i := range 2 {
+		e.srv.store.Report(models.AgentReport{Node: "n1", ObservedAt: base.Add(time.Duration(i) * time.Second),
+			Stats: []models.DestinationStat{{DestinationIP: "192.0.2.1", Port: 80, Protocol: "TCP", Packets: uint64(10 * (i + 1)), Namespace: "team-a"}}})
+	}
+	for i := range 2 {
+		var stats []models.DestinationStat
+		for j := range 5 {
+			stats = append(stats, models.DestinationStat{DestinationIP: "198.51.100." + string(rune('1'+j)), Port: 80, Protocol: "TCP", Packets: uint64(10 * (i + 1)), Namespace: "team-b"})
+		}
+		e.srv.store.Report(models.AgentReport{Node: "n1", ObservedAt: base.Add(10*time.Second + time.Duration(i)*time.Second), Stats: stats})
+	}
+	rec := e.do("GET", "/api/v1/flows/history?limit=3", "team-a", "", nil)
+	var res flowlog.Result
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Records) == 0 {
+		t.Fatalf("scoped caller got no rows although it has some: %s", rec.Body)
+	}
+	for _, r := range res.Records {
+		if r.Namespace != "team-a" {
+			t.Fatalf("leaked %+v", r)
+		}
+	}
+}

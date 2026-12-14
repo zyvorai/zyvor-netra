@@ -39,7 +39,7 @@ func (s *Server) flowHistory(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, 200, s.filterFlowResult(r, s.store.FlowQuery(q)))
+	writeJSON(w, 200, s.scopedFlowQuery(r, q))
 }
 
 // fleetFlowHistory fans out the same filters to NETRA_FLEET_PEERS.
@@ -58,7 +58,7 @@ func (s *Server) fleetFlowHistory(w http.ResponseWriter, r *http.Request) {
 	// A cluster or tenant scope may name peers only, not this controller.
 	var local flowlog.Result
 	if !scoped || (p.allowsDim(p.Clusters, localCluster()) && p.allowsDim(p.Tenants, localTenant())) {
-		local = s.filterFlowResult(r, s.store.FlowQuery(q))
+		local = s.scopedFlowQuery(r, q)
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
@@ -89,6 +89,24 @@ func (s *Server) fleetFlowHistory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, roll)
+}
+
+// scopedFlowQuery runs q for the caller. A namespace-scoped caller is
+// filtered after the query, so the row limit must apply to the rows it may
+// see: query unlimited, filter, then apply the limit.
+func (s *Server) scopedFlowQuery(r *http.Request, q flowlog.Query) flowlog.Result {
+	p, ok := principalFrom(r.Context())
+	if !ok || p.Unrestricted() || len(p.Namespaces) == 0 {
+		return s.store.FlowQuery(q)
+	}
+	limit := q.Limit
+	q.Limit = flowlog.DefaultMax
+	res := s.filterFlowResult(r, s.store.FlowQuery(q))
+	if limit > 0 && len(res.Records) > limit {
+		res.Records = res.Records[:limit]
+		res.Truncated = true
+	}
+	return res
 }
 
 func (s *Server) filterFlowResult(r *http.Request, res flowlog.Result) flowlog.Result {
