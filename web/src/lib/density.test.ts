@@ -18,6 +18,7 @@ vi.stubGlobal('document', {
     setAttribute: (k: string, v: string) => attrs.set(k, v),
     getAttribute: (k: string) => attrs.get(k) ?? null,
   },
+  querySelector: () => null,
 });
 let search = '';
 vi.stubGlobal('location', {
