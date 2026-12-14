@@ -1374,11 +1374,13 @@ func (a *Agent) applyGates(cfg models.EBPFFastPathConfig) error {
 //     never missing.
 func (a *Agent) applyConfigWith(cfg models.EBPFFastPathConfig, gates func(models.EBPFFastPathConfig) error) error {
 	a.enforceUntil = time.Time{}
-	if cfg.Mode == "enforce" && cfg.EnforceUntil != nil {
-		a.enforceUntil = cfg.EnforceUntil.UTC()
-	}
 	mode := uint32(0)
-	if cfg.Mode == "enforce" {
+	// Enforcement is leased: enforce without a lease, or with one that has
+	// already lapsed (controller clock ahead of this node, or a stale
+	// config), stays observe. Writing it anyway enforced forever when there
+	// was no lease, and flapped enforce/observe on every tick otherwise.
+	if cfg.Mode == "enforce" && cfg.EnforceUntil != nil && time.Now().Before(*cfg.EnforceUntil) {
+		a.enforceUntil = cfg.EnforceUntil.UTC()
 		mode = 1
 	}
 	cm := a.setMap("config_map")

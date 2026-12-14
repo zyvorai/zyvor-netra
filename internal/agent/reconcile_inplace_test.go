@@ -6,6 +6,7 @@ package agent
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zyvorai/netra/internal/models"
 )
@@ -107,5 +108,33 @@ func TestApplyConnRateLimitsKeepsWantedCgroupsPresent(t *testing.T) {
 	}
 	if d := delOps(f.log, "conn_rate_limits"); len(d) != 0 {
 		t.Fatalf("wanted limit deleted during re-apply: %v", d)
+	}
+}
+
+func TestApplyConfigEnforceWithoutLiveLeaseStaysObserve(t *testing.T) {
+	past := time.Now().Add(-time.Minute)
+	future := time.Now().Add(time.Hour)
+	for name, until := range map[string]*time.Time{"nil": nil, "expired": &past} {
+		f := newFakeMaps()
+		a := newOrderAgent(f)
+		cfg := models.EBPFFastPathConfig{Mode: "enforce", EnforceUntil: until, BlockedIPv4: []string{"1.1.1.1"}}
+		if err := a.applyConfigWith(cfg, func(models.EBPFFastPathConfig) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.get("config_map").data[uint32(0)]; got != uint32(0) {
+			t.Fatalf("%s lease: enforce was written (%v); a lease-less or lapsed enforce must stay observe", name, got)
+		}
+		if !a.enforceUntil.IsZero() {
+			t.Fatalf("%s lease: enforceUntil must stay unset", name)
+		}
+	}
+	f := newFakeMaps()
+	a := newOrderAgent(f)
+	cfg := models.EBPFFastPathConfig{Mode: "enforce", EnforceUntil: &future}
+	if err := a.applyConfigWith(cfg, func(models.EBPFFastPathConfig) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if f.get("config_map").data[uint32(0)] != uint32(1) {
+		t.Fatal("a live lease must enforce")
 	}
 }
