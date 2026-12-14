@@ -606,9 +606,9 @@ button:disabled,
   gap: 4px;
 }
 .theme-toggle {
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
+  width: var(--hit-min);
+  height: var(--hit-min);
+  min-height: var(--hit-min);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -1635,7 +1635,7 @@ code {
   border-radius: var(--radius-pill);
   padding: 8px 16px;
   font-size: 14px;
-  min-height: 36px;
+  min-height: var(--hit-min);
   color: var(--text-primary);
 }
 .chips button {
@@ -2385,4 +2385,45 @@ code {
   background: var(--success-bg);
   border: 1px solid var(--success-border);
   color: var(--success-text);
+}
+
+/* —— Focus, contrast and motion polish (additive) —— */
+
+/* One ring everywhere: the 2px outline above plus the soft halo, on every
+   control a keyboard can reach, including tabs and cards that act as links or
+   buttons. Only :focus-visible, so a mouse click shows no ring. */
+:root :is(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], .card[tabindex], a.card, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--apple-blue);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+:root[data-theme="dark"] :is(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], .card[tabindex], a.card, [tabindex]:not([tabindex="-1"])):focus-visible,
+:root .terminal :is(button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline-color: #2997ff;
+}
+/* Items inside a clipped or scrolling strip keep the ring inside the box. */
+:root .navlinks :is(button, a):focus-visible,
+:root .theme-menu__panel button:focus-visible { outline-offset: -2px; box-shadow: none; }
+
+/* prefers-contrast: more darkens hairlines and secondary text a step. */
+@media (prefers-contrast: more) {
+  :root {
+    --border: rgba(0, 0, 0, 0.32);
+    --border-strong: rgba(0, 0, 0, 0.5);
+    --hairline-1: rgba(0, 0, 0, 0.3);
+    --border-input: #6e6e73;
+    --text-secondary: #3a3a3d;
+    --text-tertiary: #48484c;
+    --text-faint: #48484c;
+  }
+  :root[data-theme="dark"],
+  .terminal {
+    --border: rgba(255, 255, 255, 0.4);
+    --border-strong: rgba(255, 255, 255, 0.58);
+    --hairline-1: rgba(255, 255, 255, 0.36);
+    --border-input: #98989d;
+    --text-secondary: #d2d2d7;
+    --text-tertiary: #c7c7cc;
+    --text-faint: #c0c0c5;
+  }
 }

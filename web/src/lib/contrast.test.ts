@@ -113,3 +113,57 @@ for (const [name, theme] of Object.entries(themes)) {
     }
   });
 }
+
+describe('prefers-contrast: more', () => {
+  const at = css.indexOf('@media (prefers-contrast: more)');
+  const moreLight = parseTokenBlock(css, '  :root', at);
+  const moreDark = parseTokenBlock(css, '  :root[data-theme="dark"],\n  .terminal', at);
+  const alpha = (v: string) => parseColor(v)!.a;
+
+  it('has a block for each theme', () => {
+    expect(at).toBeGreaterThan(0);
+    expect(Object.keys(moreLight).length).toBeGreaterThan(3);
+    expect(Object.keys(moreDark).length).toBeGreaterThan(3);
+  });
+
+  for (const [name, base, more] of [
+    ['light', light, moreLight],
+    ['dark', dark, moreDark],
+  ] as const) {
+    it(`${name}: hairlines get stronger`, () => {
+      for (const t of ['--border', '--border-strong', '--hairline-1']) {
+        expect(alpha(more[t])).toBeGreaterThan(alpha(base[t]));
+      }
+    });
+    it(`${name}: text and input borders get higher contrast, still >= 7:1 for copy`, () => {
+      const bg = resolve({ ...base, ...more }, '--bg-elevated');
+      for (const t of ['--text-secondary', '--text-tertiary', '--text-faint', '--border-input']) {
+        const before = contrastRatio(resolve(base, t), resolve(base, '--bg-elevated'));
+        const after = contrastRatio(resolve(more, t), bg);
+        expect(after, t).toBeGreaterThan(before);
+      }
+      for (const t of ['--text-secondary', '--text-tertiary', '--text-faint']) {
+        expect(contrastRatio(resolve(more, t), bg), t).toBeGreaterThanOrEqual(7);
+      }
+    });
+  }
+});
+
+describe('motion and focus rules', () => {
+  it('reduced motion zeroes every transition and animation', () => {
+    const m = css.indexOf('@media (prefers-reduced-motion: reduce) {\n  *,');
+    expect(m).toBeGreaterThan(0);
+    const body = css.slice(m, css.indexOf('\n}\n', m));
+    expect(body).toMatch(/animation-duration: 0\.01ms !important/);
+    expect(body).toMatch(/transition-duration: 0\.01ms !important/);
+  });
+  it('compact density changes spacing tokens only', () => {
+    const compact = parseTokenBlock(css, ':root[data-density="compact"]');
+    expect(Object.keys(compact).length).toBeGreaterThan(3);
+    for (const k of Object.keys(compact)) expect(k).toMatch(/pad|gap/);
+    expect(compact['--hit-min']).toBeUndefined();
+  });
+  it('every focus ring uses an outline so it survives forced colours', () => {
+    expect(css).toMatch(/:focus-visible\s*\{\s*outline: 2px solid var\(--apple-blue\)/);
+  });
+});

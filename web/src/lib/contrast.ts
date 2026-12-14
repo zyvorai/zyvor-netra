@@ -44,12 +44,12 @@ export function contrastRatio(fg: Rgba, bg: Rgba): number {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-/** Custom properties declared in the body of one rule, by its exact selector text. */
-export function parseTokenBlock(css: string, selector: string): Record<string, string> {
+/** Custom properties declared in the body of one rule, by its exact selector text, searching from an offset (to reach inside an @media block). */
+export function parseTokenBlock(css: string, selector: string, from = 0): Record<string, string> {
   const out: Record<string, string> = {};
-  const start = css.indexOf(selector + ' {');
+  const start = css.indexOf(selector + ' {', from);
   if (start < 0) return out;
-  const end = css.indexOf('\n}', start);
+  const end = css.indexOf('}', start);
   const body = css.slice(start, end);
   for (const m of body.matchAll(/^\s*(--[\w-]+)\s*:\s*([^;]+);/gm)) out[m[1]] = m[2].trim();
   return out;
