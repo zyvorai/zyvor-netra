@@ -7,9 +7,11 @@ import (
 	"context"
 	"errors"
 	"net"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/zyvorai/netra/internal/models"
 )
@@ -541,5 +543,16 @@ func TestMissedIsNotRecountedWhenAReportCarriesNoEvents(t *testing.T) {
 			t.Fatalf("report %d after commit: missed=%d, want 2 (the loss was already counted)", i, r.Missed)
 		}
 		w.Commit(r)
+	}
+}
+
+func TestOverrunDetailIsTruncatedOnARuneBoundary(t *testing.T) {
+	w := newWatcher(4)
+	// 199 ASCII bytes then a 3-byte rune straddling the 200-byte limit.
+	why := strings.Repeat("a", maxDetail-1) + "€€"
+	w.recordOverrun("route", why)
+	r := w.Report(10)
+	if len(r.Events) != 1 || !utf8.ValidString(r.Events[0].Detail) {
+		t.Fatalf("detail is not valid UTF-8: %q", r.Events[0].Detail)
 	}
 }

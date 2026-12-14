@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/zyvorai/netra/internal/models"
 )
@@ -213,7 +214,12 @@ func (w *Watcher) recordNeighbor(e models.NetlinkEvent) {
 func (w *Watcher) recordOverrun(sensor, why string) (overflow bool) {
 	overflow = strings.Contains(strings.ToLower(why), "no buffer space")
 	if len(why) > maxDetail {
-		why = why[:maxDetail]
+		// Cut on a rune boundary so the detail stays valid UTF-8 (and valid JSON).
+		cut := maxDetail
+		for cut > 0 && !utf8.RuneStart(why[cut]) {
+			cut--
+		}
+		why = why[:cut]
 	}
 	w.mu.Lock()
 	w.resubscribes++

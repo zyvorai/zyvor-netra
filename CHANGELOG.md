@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A long netlink overrun reason could be cut in the middle of a character.** `netlinkwatch` truncated the detail of an overrun event at 200 bytes, so a multi-byte character at the boundary produced invalid UTF-8. It now cuts on a character boundary.
 - **The CPU collector never forgot cores that went offline.** After a CPU hot-unplug its previous counters stayed in memory, and a core that came back later was measured against stale counters, giving one wrong utilisation sample. Counters for cores missing from `/proc/stat` are now dropped.
 - **A restart in the middle of a metrics bucket returned that bucket twice.** `tsdb` wrote the partial rollup on shutdown and another row for the same bucket when it later rolled over, and queries returned both. `Rollups` now merges rows with the same start (min, max, sum, count and anomalous count).
 - **A failed rollup write in `tsdb` Append skipped the later tiers.** When the per-minute rollup could not be written, `Append` returned before updating the hourly tier, so that sample was missing from it. Every tier now sees the sample and the first write error is still returned.
