@@ -266,3 +266,23 @@ func TestParseHeaders(t *testing.T) {
 		t.Fatalf("%v", h)
 	}
 }
+
+func TestLabelsOfDedupesSanitizedNames(t *testing.T) {
+	s := Series{Node: "n1", Series: tsdb.Series{Context: "x.y", Chart: "c", Dimension: "d", Labels: map[string]string{"a.b": "dot", "a_b": "under"}}}
+	for i := 0; i < 50; i++ {
+		seen := map[string]bool{}
+		var got string
+		for _, kv := range labelsOf(s) {
+			if seen[kv[0]] {
+				t.Fatalf("duplicate label name %q in %v", kv[0], labelsOf(s))
+			}
+			seen[kv[0]] = true
+			if kv[0] == "a_b" {
+				got = kv[1]
+			}
+		}
+		if got != "dot" {
+			t.Fatalf("a_b = %q, want deterministic winner %q", got, "dot")
+		}
+	}
+}

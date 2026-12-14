@@ -287,11 +287,21 @@ func labelName(k string) string {
 func labelsOf(s Series) [][2]string {
 	ls := make([][2]string, 0, len(s.Series.Labels)+4)
 	reserved := map[string]bool{"__name__": true, "instance": true, "chart": true, "dimension": true, "family": true}
-	for k, v := range s.Series.Labels {
-		k = labelName(k)
-		if reserved[k] || v == "" {
+	// Walk raw keys in sorted order so that when two keys sanitize to the
+	// same name the same one always wins and the name is never repeated.
+	raw := make([]string, 0, len(s.Series.Labels))
+	for k := range s.Series.Labels {
+		raw = append(raw, k)
+	}
+	sort.Strings(raw)
+	seen := map[string]bool{}
+	for _, rk := range raw {
+		v := s.Series.Labels[rk]
+		k := labelName(rk)
+		if reserved[k] || v == "" || seen[k] {
 			continue
 		}
+		seen[k] = true
 		ls = append(ls, [2]string{k, v})
 	}
 	ls = append(ls, [2]string{"instance", s.Node}, [2]string{"chart", s.Series.Chart}, [2]string{"dimension", s.Series.Dimension})
