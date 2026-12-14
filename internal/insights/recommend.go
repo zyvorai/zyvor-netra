@@ -96,6 +96,8 @@ func Recommendations(graph models.DependencyGraph, agents []models.AgentStatus, 
 			if err != nil {
 				continue
 			}
+			// ::ffff:a.b.c.d would become an IPv6 /128 that matches no IPv4 traffic.
+			addr = addr.Unmap()
 			bits := 128
 			if addr.Is4() {
 				bits = 32

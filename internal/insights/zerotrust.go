@@ -86,6 +86,7 @@ func ZeroTrust(graph models.DependencyGraph, agents []models.AgentStatus, limit 
 		if err != nil {
 			continue
 		}
+		addr = addr.Unmap() // ::ffff:a.b.c.d is IPv4 and needs a /32, not a /128
 		if !e.External && (addr.IsPrivate() || addr.IsLoopback() || addr.IsLinkLocalUnicast() || tgt.Kind == "workload" || tgt.Kind == "pod" || tgt.Kind == "service") {
 			key := "allow|" + e.Source + "|" + addr.String() + "|" + e.Protocol
 			if seen[key] {

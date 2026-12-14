@@ -3,6 +3,7 @@
 package insights
 
 import (
+	"net/netip"
 	"testing"
 
 	"github.com/zyvorai/netra/internal/models"
@@ -186,5 +187,13 @@ func TestSimulateEmptyEgressIsFullDeny(t *testing.T) {
 func TestSimulateRejectsInvalidJSON(t *testing.T) {
 	if _, err := Simulate([]byte("not json"), models.DependencyGraph{}, nil); err == nil {
 		t.Fatal("expected an error for invalid candidate JSON")
+	}
+}
+
+func TestEvaluateEdgeMatchesIPv4MappedTarget(t *testing.T) {
+	rules := parsedEgressRules{cidrs: []netip.Prefix{netip.MustParsePrefix("203.0.113.0/24")}}
+	verdict, _ := evaluateEdge(rules, models.DependencyNode{Kind: "external", IP: "::ffff:203.0.113.10"}, nil)
+	if verdict != "allowed" {
+		t.Fatalf("verdict=%q, want allowed", verdict)
 	}
 }

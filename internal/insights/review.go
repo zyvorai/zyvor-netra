@@ -61,7 +61,7 @@ func PolicyBlastRadius(plan policy.ChangePlan, sourceID string, graph models.Dep
 				continue
 			}
 			addr, err := netip.ParseAddr(tgt.IP)
-			if err != nil || !prefix.Contains(addr) {
+			if err != nil || !prefix.Contains(addr.Unmap()) {
 				continue
 			}
 			item.ActiveTraffic = true
