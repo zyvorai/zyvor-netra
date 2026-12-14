@@ -1926,6 +1926,17 @@ func (a *Agent) replaceByteRates(values []models.EBPFRateLimit) error {
 	return nil
 }
 
+// staleScopeKeys returns the keys present in the map but no longer wanted.
+func staleScopeKeys(have []uint64, want map[uint64]struct{}) []uint64 {
+	var stale []uint64
+	for _, k := range have {
+		if _, ok := want[k]; !ok {
+			stale = append(stale, k)
+		}
+	}
+	return stale
+}
+
 func (a *Agent) applyWorkloadScopes(cfg models.EBPFFastPathConfig) error {
 	mode := strings.ToLower(strings.TrimSpace(cfg.ScopeMode))
 	if mode == "" {
@@ -1944,31 +1955,37 @@ func (a *Agent) applyWorkloadScopes(cfg models.EBPFFastPathConfig) error {
 		return err
 	}
 
-	var key uint64
-	var value uint8
-	var old []uint64
-	it := enforced.Iterate()
-	for it.Next(&key, &value) {
-		old = append(old, key)
-	}
-	if err := mapIterErr(it.Err()); err != nil {
-		return err
-	}
-	for _, k := range old {
-		_ = enforced.Delete(k)
-	}
-
+	// Resolve first, then reconcile the map in place. Clearing it before the
+	// scan (as this used to) left selected-mode enforcement empty for the
+	// length of every sync, and indefinitely when the cgroup scan failed.
 	cgroups, err := a.scanCgroups()
 	if err != nil {
 		return fmt.Errorf("scan cgroup metadata: %w", err)
 	}
 	resolved, selected := workload.Resolve(cgroups, cfg.Workloads, cfg.WorkloadScopes)
+	want := map[uint64]struct{}{}
 	if mode == "selected" {
 		for id := range selected {
-			if err := enforced.Put(id, uint8(1)); err != nil {
-				return err
-			}
+			want[id] = struct{}{}
 		}
+	}
+	for id := range want {
+		if err := enforced.Put(id, uint8(1)); err != nil {
+			return err
+		}
+	}
+	var key uint64
+	var value uint8
+	var have []uint64
+	it := enforced.Iterate()
+	for it.Next(&key, &value) {
+		have = append(have, key)
+	}
+	if err := mapIterErr(it.Err()); err != nil {
+		return err
+	}
+	for _, k := range staleScopeKeys(have, want) {
+		_ = enforced.Delete(k)
 	}
 	a.scopeMode, a.selectedCgroups = mode, len(selected)
 	a.workloadMu.Lock()
