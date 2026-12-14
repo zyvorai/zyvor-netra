@@ -1,7 +1,7 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 import { describe, expect, it } from 'vitest';
-import { count } from './format';
+import { count, fixed } from './format';
 
 describe('count', () => {
   it('groups the digits of a big counter so it can be read', () => {
@@ -35,5 +35,14 @@ describe('unit carry at the boundary', () => {
     expect(bytes(999.6)).toBe('1.0 KB');
     expect(bytes(999_999)).toBe('1.0 MB');
     expect(bytes(999)).toBe('999 B');
+  });
+});
+
+describe('fixed', () => {
+  it('formats a number to the given decimals', () => { expect(fixed(0.5, 2)).toBe('0.50'); });
+  it('never throws on a missing or non-numeric value', () => {
+    expect(fixed(undefined, 2)).toBe('—');
+    expect(fixed(null, 2)).toBe('—');
+    expect(fixed(NaN, 2)).toBe('—');
   });
 });
