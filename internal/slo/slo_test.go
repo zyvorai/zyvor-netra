@@ -188,3 +188,24 @@ func TestObserveOnlyMatchesScopedSLO(t *testing.T) {
 		t.Fatalf("observation from an unrelated namespace/workload matched the SLO: %d obs", n)
 	}
 }
+
+func TestEvaluateOrderIsDeterministic(t *testing.T) {
+	r := New(DefaultConfig())
+	now := time.Now()
+	names := []string{"s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "t0", "t1"}
+	for _, n := range names {
+		r.Register(Definition{Name: n, TargetPct: 99.9, Window: 24 * time.Hour})
+	}
+	for i := 0; i < 3600; i++ {
+		r.Observe(Observation{Timestamp: now.Add(-time.Duration(3599-i) * time.Second), IsError: true})
+	}
+	alerts := r.Evaluate(now)
+	if len(alerts) != len(names) {
+		t.Fatalf("got %d alerts, want %d", len(alerts), len(names))
+	}
+	for i := 1; i < len(alerts); i++ {
+		if alerts[i-1].SLO > alerts[i].SLO {
+			t.Fatalf("alerts not ordered by SLO name: %s before %s", alerts[i-1].SLO, alerts[i].SLO)
+		}
+	}
+}

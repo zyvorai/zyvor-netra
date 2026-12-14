@@ -239,6 +239,8 @@ func (r *Registry) Evaluate(now time.Time) []BurnAlert {
 		st.last = alert
 		out = append(out, alert)
 	}
+	// slos is a map: without this the order of alerts changes from call to call.
+	sort.Slice(out, func(i, j int) bool { return out[i].SLO < out[j].SLO })
 	return out
 }
 
