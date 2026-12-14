@@ -129,6 +129,11 @@ func encodeRule(r models.NodeIsolationRule) (rule, error) {
 	if err != nil {
 		return rule{}, fmt.Errorf("cidr %q: %w", r.CIDR, err)
 	}
+	// Packets of an IPv4-mapped destination arrive as IPv4, so a mapped CIDR of
+	// /96 or longer names the IPv4 CIDR; kept as IPv6 it would never match.
+	if p.Addr().Is4In6() && p.Bits() >= 96 {
+		p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96)
+	}
 	p = p.Masked()
 	proto, err := protocolNumber(r.Protocol)
 	if err != nil {

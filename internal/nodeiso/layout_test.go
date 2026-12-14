@@ -101,3 +101,20 @@ func TestTopDests(t *testing.T) {
 		t.Fatal("v4 dest address")
 	}
 }
+
+func TestEncodeRuleMappedIPv4IsIPv4(t *testing.T) {
+	r, err := encodeRule(models.NodeIsolationRule{CIDR: "::ffff:10.96.0.0/108", Protocol: "tcp", PortFrom: 443})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Family != afInet || r.PrefixLen != 12 || r.Address[0] != 10 || r.Address[1] != 96 || r.Address[4] != 0 {
+		t.Fatalf("a mapped IPv4 CIDR must encode as the IPv4 rule it names, got %+v", r)
+	}
+	r, err = encodeRule(models.NodeIsolationRule{CIDR: "::ffff:0:0/80"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Family != afInet6 || r.PrefixLen != 80 {
+		t.Fatalf("a shorter mapped prefix stays IPv6, got %+v", r)
+	}
+}
