@@ -6,6 +6,8 @@
 
 - **A controller stop did not wait for requests already being served.** `netrad` returned from the HTTP server as soon as shutdown began, so the state store could be closed under a request still writing to it. It now waits for in-flight requests (up to the existing 15 second limit) before it exits.
 
+- **The kernel-log snapshot kept the oldest lines of a large ring buffer, not the newest.** `/dev/kmsg` is read from its oldest record and the read stopped at 256 KiB, so on a long-running host whose ring was larger than that the recent OOM kills and network errors the snapshot exists for were never reached. It now reads to the end of the ring and returns the last 256 KiB.
+
 - **Guaranteed-QoS pods had no pod UID, container ID or QoS class in the process view.** The cgroup parser only matched `kubepods-<qos>-pod<uid>.slice` and `kubepods/<qos>/pod<uid>`, but the kubelet puts guaranteed pods directly under the kubepods root (`kubepods-pod<uid>.slice`, `kubepods/pod<uid>`), so those processes were classed as non-Kubernetes. The QoS directory is now optional and its absence means guaranteed.
 
 - **Insights could show data for the wrong rate window.** Changing the window quickly started overlapping refreshes, and a slow older response could land last and overwrite the newer one while the selector showed the new window. Only the newest refresh now updates the page.
