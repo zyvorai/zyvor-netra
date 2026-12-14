@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Console: usable on phones and tablets (320-1024px) with the desktop layout unchanged above 1024px. Below 900px the top nav collapses behind a Menu button (disclosure with `aria-expanded`, Escape to close, groups as accordions, hover-open disabled on touch); wide tables and terminals get a scroll-edge shadow on the side that has more; metric bands reflow 2-up then 1-up; long addresses and IDs wrap; touch devices get 44px tap targets; safe-area insets are honoured (`viewport-fit=cover`). The new rules live in `web/src/styles/responsive.css`, with the breakpoint logic in `web/src/lib/responsive.ts`.
 - Console: page headers are compact again. The compact `.page-hero` sizes were overridden by a later rule with the same specificity, so every inner page showed a 52px headline and a two-line 19px subtitle above the data. Headlines are now 24-30px with a 14.5px subtitle, the shared type scale is tighter (stat figures 20-26px), cards use less padding and highlight on hover, and metric tiles no longer count up from zero on first load or roll their digits for changes under 2%.
 
 - **A crash mid-write could misalign a metrics rollup segment for good.** A partial record left at the end of a tier segment was kept when the segment was reopened for append, so every later record was read 24-byte-shifted and the segment returned garbage. The torn tail is now truncated to a record boundary on open.
