@@ -122,9 +122,27 @@ func (c *Client) do(ctx context.Context, method, p string, body []byte, contentT
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	b, rerr := readCapped(resp.Body, 8<<20)
 	if resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("kubernetes API %s: %s", resp.Status, string(b))
+	}
+	if rerr != nil {
+		return nil, fmt.Errorf("kubernetes API %s: %w", resp.Status, rerr)
+	}
+	return b, nil
+}
+
+// readCapped reads a response body of at most limit bytes. A read error or a
+// body over the limit is an error, so a caller never parses a silently
+// truncated document as if it were complete; the bytes read so far are still
+// returned for use in an error message.
+func readCapped(r io.Reader, limit int64) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return b, fmt.Errorf("read response body: %w", err)
+	}
+	if int64(len(b)) > limit {
+		return b[:limit], fmt.Errorf("response body exceeds %d bytes", limit)
 	}
 	return b, nil
 }
@@ -148,12 +166,15 @@ func (c *Client) GetPolicy(ctx context.Context, ns, name string) ([]byte, bool, 
 		return nil, false, err
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	b, rerr := readCapped(resp.Body, 8<<20)
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, false, nil
 	}
 	if resp.StatusCode >= 300 {
 		return nil, false, fmt.Errorf("kubernetes API %s: %s", resp.Status, string(b))
+	}
+	if rerr != nil {
+		return nil, false, fmt.Errorf("kubernetes API %s: %w", resp.Status, rerr)
 	}
 	return b, true, nil
 }

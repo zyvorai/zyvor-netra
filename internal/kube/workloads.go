@@ -307,6 +307,9 @@ func (c *Client) doRaw(ctx context.Context, method, p string, body []byte, conte
 		return nil, 0, err
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	b, rerr := readCapped(resp.Body, 8<<20)
+	if rerr != nil && resp.StatusCode < 300 {
+		return nil, resp.StatusCode, rerr
+	}
 	return b, resp.StatusCode, nil
 }
