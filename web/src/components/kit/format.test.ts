@@ -22,3 +22,18 @@ describe('count', () => {
     expect(count(Number.NaN)).toBe('0');
   });
 });
+
+import { bytes, compact } from './format';
+
+describe('unit carry at the boundary', () => {
+  it('compact rolls a value that rounds to 1000 into the next unit', () => {
+    expect(compact(999_999)).toBe('1.0M');
+    expect(compact(999_950_000)).toBe('1.0B');
+    expect(compact(999_940)).toBe('999.9K');
+  });
+  it('bytes rolls a value that rounds to 1000 into the next unit', () => {
+    expect(bytes(999.6)).toBe('1.0 KB');
+    expect(bytes(999_999)).toBe('1.0 MB');
+    expect(bytes(999)).toBe('999 B');
+  });
+});

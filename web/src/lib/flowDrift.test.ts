@@ -52,3 +52,14 @@ describe('flow drift helpers', () => {
     expect(driftQuery('1h; drop', 'x', false)).toBe('');
   });
 });
+
+describe('boundary rounding', () => {
+  it('humanSpan does not print 60m or 48h', () => {
+    expect(humanSpan(3599)).toBe('1h');
+    expect(humanSpan(172799)).toBe('2d');
+    expect(humanSpan(3000)).toBe('50m');
+  });
+  it('humanBytes does not print 1024 KiB', () => {
+    expect(humanBytes(1048575)).toBe('1.0 MiB');
+  });
+});
