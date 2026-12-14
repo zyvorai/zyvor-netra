@@ -5,6 +5,7 @@ package procmeta
 import (
 	"errors"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -161,5 +162,26 @@ func TestCgroupIsKubernetes(t *testing.T) {
 	}
 	if !(&CgroupInfo{PodUID: "x"}).IsKubernetes() {
 		t.Error("Populated PodUID should report IsKubernetes")
+	}
+}
+
+// Guaranteed pods have no QoS directory: the kubelet puts them directly under the
+// kubepods root (kubepods.slice/kubepods-pod<uid>.slice with the systemd driver,
+// kubepods/pod<uid> with cgroupfs). Only burstable and besteffort get one.
+func TestParseCgroupGuaranteedPodHasNoQoSDirectory(t *testing.T) {
+	cid := strings.Repeat("a", 64)
+	uid := "12345678-1234-1234-1234-123456789abc"
+	cases := map[string]string{
+		"systemd":  "0::/kubepods.slice/kubepods-pod12345678_1234_1234_1234_123456789abc.slice/cri-containerd-" + cid + ".scope\n",
+		"cgroupfs": "0::/kubepods/pod" + uid + "/" + cid + "\n",
+	}
+	for name, in := range cases {
+		got, err := parseCgroup([]byte(in))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got.PodUID != uid || got.QoSClass != QoSGuaranteed || got.ContainerID != cid {
+			t.Errorf("%s: got %+v, want pod %s guaranteed container %s", name, got, uid, cid)
+		}
 	}
 }

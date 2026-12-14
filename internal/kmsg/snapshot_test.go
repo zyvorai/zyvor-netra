@@ -84,3 +84,24 @@ func TestSnapshotOfTheRealKernelLogReturns(t *testing.T) {
 	got := snapshotWithin(t, "/dev/kmsg", 5*time.Second)
 	t.Logf("read %d bytes of the kernel log", len(got))
 }
+
+// /dev/kmsg is read from its oldest record. When the ring buffer holds more than
+// the cap (a long-running host with a large log_buf_len) the newest lines, the
+// OOM kill and the network errors the snapshot exists for, must be the ones kept.
+func TestSnapshotKeepsTheNewestBytesWhenTheLogExceedsTheCap(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "big")
+	body := "OLDEST-RECORD\n" + strings.Repeat("x", 3*maxBytes) + "\nNEWEST-RECORD\n"
+	if err := os.WriteFile(f, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := snapshotWithin(t, f, 3*time.Second)
+	if !strings.HasSuffix(got, "NEWEST-RECORD\n") {
+		t.Fatalf("the newest record was dropped; snapshot ends %q", got[len(got)-20:])
+	}
+	if strings.Contains(got, "OLDEST-RECORD") {
+		t.Fatal("the oldest record was kept instead of the newest")
+	}
+	if len(got) < maxBytes || len(got) > maxBytes+recordBuf {
+		t.Fatalf("read %d bytes, want about the %d cap", len(got), maxBytes)
+	}
+}

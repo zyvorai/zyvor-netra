@@ -6,6 +6,14 @@
 
 - **A controller stop did not wait for requests already being served.** `netrad` returned from the HTTP server as soon as shutdown began, so the state store could be closed under a request still writing to it. It now waits for in-flight requests (up to the existing 15 second limit) before it exits.
 
+- **The sysctl audit could name a different outlier node on every request.** When nodes split evenly on a value there is no majority, and the winner came from Go map iteration order; groups with equal outlier counts were also ordered at random. A tie now takes the smallest value and equal groups sort by name and interface.
+
+- **The netlink recorder's `missed` count could grow on every report during a change storm.** When the ring had overwritten changes and the oldest retained one was still inside the attribution grace, the report carried no events, its cursor did not move, and the next report counted the same gap again. The cursor now moves past changes counted as missed.
+
+- **The kernel-log snapshot kept the oldest lines of a large ring buffer, not the newest.** `/dev/kmsg` is read from its oldest record and the read stopped at 256 KiB, so on a long-running host whose ring was larger than that the recent OOM kills and network errors the snapshot exists for were never reached. It now reads to the end of the ring and returns the last 256 KiB.
+
+- **Guaranteed-QoS pods had no pod UID, container ID or QoS class in the process view.** The cgroup parser only matched `kubepods-<qos>-pod<uid>.slice` and `kubepods/<qos>/pod<uid>`, but the kubelet puts guaranteed pods directly under the kubepods root (`kubepods-pod<uid>.slice`, `kubepods/pod<uid>`), so those processes were classed as non-Kubernetes. The QoS directory is now optional and its absence means guaranteed.
+
 - **Insights could show data for the wrong rate window.** Changing the window quickly started overlapping refreshes, and a slow older response could land last and overwrite the newer one while the selector showed the new window. Only the newest refresh now updates the page.
 
 - **An Investigate evidence link could send the browser to another site.** The "open" links on timeline events and gaps accepted any value starting with `/`, which includes `//host` (protocol-relative). They now accept only `#...` and single-slash paths.
