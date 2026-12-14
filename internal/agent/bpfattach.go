@@ -44,7 +44,7 @@ func (a *Agent) readBPFAttach(now time.Time) (*models.BPFAttachReport, func()) {
 		return nil, noop
 	}
 	if a.bpfLastAt.IsZero() || now.Sub(a.bpfLastAt) >= bpfAttachEvery {
-		a.bpfLast = bpfattach.Collect(a.bpfSource, now)
+		a.bpfLast = bpfattach.Collect(a.bpfSource, now, append(append([]string(nil), a.interfaces...), a.xdpInterfaces...)...)
 		a.bpfLastAt = now
 	}
 	rep := a.bpfLast

@@ -188,3 +188,22 @@ func TestAnomaliesUseTheNodeAsSubjectAndValidSeverities(t *testing.T) {
 		}
 	}
 }
+
+// An agent hooked to loopback only: once the inventory lists lo, its hooks are
+// judged like any other interface's (present is quiet, detached is a finding).
+func TestLoopbackHooksAreJudgedWhenInventoried(t *testing.T) {
+	hooks := []string{"capture-tcx-ingress:lo", "capture-tcx-egress:lo"}
+	lo := func(in, eg []models.BPFProgram) models.BPFInterfaceAttach {
+		return models.BPFInterfaceAttach{Name: "lo", Index: 1, TCXIngress: in, TCXEgress: eg}
+	}
+	ok := Build([]models.AgentStatus{agent("n1", hooks, []string{"lo"}, inventory(lo(
+		[]models.BPFProgram{prog("netra_capture_ingress")}, []models.BPFProgram{prog("netra_capture_egress")})))}, now)
+	if len(ok.Findings) != 0 {
+		t.Fatalf("attached loopback hooks must be quiet: %v", kinds(ok))
+	}
+	gone := Build([]models.AgentStatus{agent("n1", hooks, []string{"lo"}, inventory(lo(
+		[]models.BPFProgram{prog("netra_capture_ingress")}, nil)))}, now)
+	if got := kinds(gone); len(got) != 1 || got[0] != "warning:bpf-netra-hook-missing" {
+		t.Fatalf("a detached loopback hook must be reported: %v", got)
+	}
+}
