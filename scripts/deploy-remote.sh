@@ -374,8 +374,10 @@ EOF
 )
 
 if $DRY_RUN; then
-  log "dry-run remote script:"
-  echo "$remote_script"
+  log "dry-run remote script, keys redacted:"
+  redacted="${remote_script//"${API_KEY_LOCAL}"/<redacted>}"
+  redacted="${redacted//"${AGENT_KEY_LOCAL}"/<redacted>}"
+  echo "$redacted"
   exit 0
 fi
 

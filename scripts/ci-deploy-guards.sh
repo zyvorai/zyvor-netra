@@ -187,6 +187,14 @@ check "the fragile 180 s rollout status command is gone" bash -c '! grep -q "kub
 check "interface lists and keys are passed with --set-string" bash -c '
   ! grep -qE -- "--set \"?(agent\.(xdpI|i)nterfaces|auth\.(apiKey|agentKey))=" "$0"' "$rendered"
 
+# --dry-run must not print the generated (or supplied) API and agent keys.
+dry_all="$(NETRA_API_KEY=sekritApiKey123 NETRA_AGENT_KEY=sekritAgentKey456 "$ROOT/scripts/deploy-remote.sh" testuser@testhost --dry-run 2>&1)"
+check "--dry-run does not print the API key" bash -c '! grep -q sekritApiKey123 <<<"$0"' "$dry_all"
+check "--dry-run does not print the agent key" bash -c '! grep -q sekritAgentKey456 <<<"$0"' "$dry_all"
+dry_gen="$("$ROOT/scripts/deploy-remote.sh" testuser@testhost --dry-run 2>&1)"
+check "--dry-run redacts minted keys too" bash -c 'grep -qE "^(API|AGENT)_KEY=\"[^\"]*<redacted>" <<<"$0"' "$dry_gen"
+check "the redacted dry-run script still parses" bash -c 'sed 1d <<<"$0" | bash -n' "$dry_gen"
+
 echo
 echo "deploy guards: ${pass} passed, ${fail} failed"
 [[ "$fail" -eq 0 ]] || exit 1
