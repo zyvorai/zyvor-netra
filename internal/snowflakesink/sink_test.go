@@ -389,3 +389,26 @@ func TestAuditMessage(t *testing.T) {
 		})
 	}
 }
+
+// Events with the same timestamp must land in one insert: the watermark is
+// "strictly after", so a failure right after a batch that ended mid-tie would
+// lose the rest of the tie.
+func TestDrainKeepsEqualTimestampsInOneBatch(t *testing.T) {
+	base := time.Now().UTC()
+	events := []models.AuditEvent{
+		auditAt(1*time.Second, base, "alice"),
+		auditAt(1*time.Second, base, "bob"),
+		auditAt(1*time.Second, base, "carol"),
+	}
+	sink, mock := newTestSink(t, Config{BatchSize: 2})
+	mock.ExpectExec(`INSERT INTO NETRA_AUDIT .*\), \(.*\), \(`).WillReturnResult(sqlmock.NewResult(0, 3)) // three rows in one statement
+
+	sink.drain(context.Background(), func() []models.AuditEvent { return newestFirst(events) })
+
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
+	}
+	if !sink.lastAt.Equal(events[0].At) {
+		t.Fatalf("lastAt = %v, want %v", sink.lastAt, events[0].At)
+	}
+}
