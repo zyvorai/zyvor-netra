@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Console: loading, warming and empty states are unified. Fleet shows a loading state instead of "Coverage unknown" until the first fetch lands, cards reserve their size with a reduced-motion-safe skeleton, one page-level "Collecting data" banner replaces per-card "warming up" lines on L7, Insights and Congestion Map, and empty cards say what they show, why they are empty and the one setting that fills them.
+
 - Console: page headers are compact again. The compact `.page-hero` sizes were overridden by a later rule with the same specificity, so every inner page showed a 52px headline and a two-line 19px subtitle above the data. Headlines are now 24-30px with a 14.5px subtitle, the shared type scale is tighter (stat figures 20-26px), cards use less padding and highlight on hover, and metric tiles no longer count up from zero on first load or roll their digits for changes under 2%.
 
 - **A crash mid-write could misalign a metrics rollup segment for good.** A partial record left at the end of a tier segment was kept when the segment was reopened for append, so every later record was read 24-byte-shifted and the segment returned garbage. The torn tail is now truncated to a record boundary on open.
