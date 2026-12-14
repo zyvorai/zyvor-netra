@@ -193,3 +193,42 @@ func TestGateKeepsFlushWorkingForStreamingHandlers(t *testing.T) {
 		t.Fatalf("body = %q", b)
 	}
 }
+
+// A handler that hijacks only after Demote has already looked for connections to
+// close (it was busy past the first drain window) must not keep a session on a
+// demoted leader: the connection is closed as soon as it is hijacked.
+func TestHijackAfterDemoteClosesTheConnection(t *testing.T) {
+	g := NewGate("pod-a", "v")
+	g.SetDrainTimeout(100 * time.Millisecond)
+	ended := make(chan struct{})
+	g.Promote(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+		time.Sleep(500 * time.Millisecond) // past both drain windows
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			close(ended)
+			return
+		}
+		defer conn.Close()
+		buf := make([]byte, 1)
+		_, _ = conn.Read(buf)
+		close(ended)
+	}))
+	srv := httptest.NewServer(g)
+	defer srv.Close()
+	c, err := net.Dial("tcp", srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_, _ = c.Write([]byte("GET /api/v1/pods/ns/p/exec HTTP/1.1\r\nHost: x\r\n\r\n"))
+	time.Sleep(50 * time.Millisecond) // let the request become a flight
+	if _, returned := demoteWithin(t, g, 3*time.Second); !returned {
+		t.Fatal("Demote is stuck")
+	}
+	select {
+	case <-ended:
+	case <-time.After(2 * time.Second):
+		t.Fatal("a session hijacked after Demote is still open on a demoted leader")
+	}
+}

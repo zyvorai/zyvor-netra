@@ -213,6 +213,8 @@ func namespaceEvidence(p principal, in investigate.Input) investigate.Input {
 	}
 	in.Detective = hits
 	in.Captures, in.DNSRows, in.PathNotes, in.DropNotes, in.NetlinkEvents = nil, nil, nil, nil, nil
+	// The confidence scorecard names every stale agent and unattached program.
+	in.Agents, in.Coverage = nil, coverage.Matrix{}
 	in.FlowLimitations = append(slices.Clone(in.FlowLimitations),
 		"Namespace-scoped credential: node-wide DNS, path, kernel drop, netlink and capture evidence is not included.")
 	return in

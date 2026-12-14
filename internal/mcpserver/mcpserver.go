@@ -255,12 +255,33 @@ func (s *Server) handleToolsCall(ctx context.Context, w io.Writer, writeMu *sync
 		return
 	}
 
-	result, isError, err := tool.Handler(ctx, params.Arguments)
+	result, isError, err := callTool(ctx, tool, params.Arguments)
 	if err != nil {
 		s.respond(w, writeMu, msg, toolCallResult(err.Error(), true), nil)
 		return
 	}
 	s.respond(w, writeMu, msg, toolCallResult(toText(result), isError), nil)
+}
+
+// callTool runs a handler, turning a panic into an error so one bad call
+// cannot take the whole stdio server (and every later call) down with it.
+func callTool(ctx context.Context, tool Tool, args json.RawMessage) (result any, isError bool, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			result, isError, err = nil, true, fmt.Errorf("tool %s failed: %v", tool.Name, r)
+		}
+	}()
+	return tool.Handler(ctx, args)
+}
+
+// readResource is callTool for resources.
+func readResource(ctx context.Context, res Resource) (text string, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			text, err = "", fmt.Errorf("resource %s failed: %v", res.URI, r)
+		}
+	}()
+	return res.Read(ctx)
 }
 
 func toolCallResult(text string, isError bool) map[string]any {
@@ -359,7 +380,7 @@ func (s *Server) handleResourcesRead(ctx context.Context, w io.Writer, writeMu *
 	}
 	text := ""
 	if res.Read != nil {
-		out, err := res.Read(ctx)
+		out, err := readResource(ctx, res)
 		if err != nil {
 			s.respond(w, writeMu, msg, toolCallResult(err.Error(), true), nil)
 			return

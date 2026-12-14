@@ -159,23 +159,32 @@ func explainNextSteps(req ExplainRequest) []string {
 }
 
 func relatedFindings(snap Snapshot, req ExplainRequest) []Finding {
-	needle := strings.ToLower(strings.Join([]string{req.Kind, req.Subject, req.Message, req.Page}, " "))
-	pools := [][]Finding{snap.Anomalies, snap.Drift, snap.Exposure, snap.Metrics}
+	// An empty field is a substring of every finding, so it must not match.
+	needles := make([]string, 0, 3)
+	for _, n := range []string{req.Kind, req.Subject, req.Page} {
+		if n = strings.ToLower(strings.TrimSpace(n)); n != "" {
+			needles = append(needles, n)
+		}
+	}
 	out := make([]Finding, 0, 4)
+	if len(needles) == 0 {
+		return out
+	}
+	pools := [][]Finding{snap.Anomalies, snap.Drift, snap.Exposure, snap.Metrics}
 	for _, pool := range pools {
 		for _, f := range pool {
 			hay := strings.ToLower(f.Kind + " " + f.Subject + " " + f.Message)
-			if needle != "" && (strings.Contains(hay, strings.ToLower(req.Kind)) ||
-				(req.Subject != "" && strings.Contains(hay, strings.ToLower(req.Subject))) ||
-				strings.Contains(hay, strings.ToLower(req.Page))) {
-				out = append(out, f)
-				if len(out) >= 4 {
-					return out
+			for _, n := range needles {
+				if strings.Contains(hay, n) {
+					out = append(out, f)
+					break
 				}
+			}
+			if len(out) >= 4 {
+				return out
 			}
 		}
 	}
-	_ = needle
 	return out
 }
 

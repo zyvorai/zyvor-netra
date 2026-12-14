@@ -327,3 +327,23 @@ func TestFleetFlowHistoryStaysInScope(t *testing.T) {
 		t.Errorf("local-only cluster scope: %s", body)
 	}
 }
+
+// A namespace-scoped answer must not name nodes: the stale-agent and
+// sensor-availability notes of the confidence scorecard list every node.
+func TestInvestigateConnectionScopedAnswerNamesNoNodes(t *testing.T) {
+	e := newScopeEnv(t)
+	e.srv.store.Report(models.AgentReport{Node: "secret-node-7", ObservedAt: time.Now().UTC().Add(-time.Hour)})
+	for _, key := range []string{"team-a", "fleet"} {
+		rec := e.do("GET", "/api/v1/investigate/connection?namespace=team-a", key, "", nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", key, rec.Code, rec.Body)
+		}
+		leaks := strings.Contains(rec.Body.String(), "secret-node-7")
+		if key == "team-a" && leaks {
+			t.Errorf("namespace-scoped answer names a node: %s", rec.Body)
+		}
+		if key == "fleet" && !leaks {
+			t.Errorf("unscoped answer lost its stale-agent note (test setup): %s", rec.Body)
+		}
+	}
+}

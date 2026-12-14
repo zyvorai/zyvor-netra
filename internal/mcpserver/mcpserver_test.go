@@ -301,3 +301,44 @@ func TestResourcesListAndRead(t *testing.T) {
 		t.Fatalf("read=%s", got.Result)
 	}
 }
+
+// A tool handler that panics on odd arguments must cost one error result, not
+// the whole stdio server: every later call from the same client would die with it.
+func TestPanickingHandlerDoesNotKillServer(t *testing.T) {
+	srv := New("netra-mcp", "0.1.0")
+	if err := srv.Register(Tool{Name: "boom", Handler: func(context.Context, json.RawMessage) (any, bool, error) {
+		panic("bad arguments")
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.Register(Tool{Name: "ok", Handler: func(context.Context, json.RawMessage) (any, bool, error) {
+		return "fine", false, nil
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.RegisterResource(Resource{URI: "x://r", Read: func(context.Context) (string, error) { panic("bad resource") }}); err != nil {
+		t.Fatal(err)
+	}
+	in := strings.NewReader(
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"boom","arguments":{}}}` + "\n" +
+			`{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"x://r"}}` + "\n" +
+			`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ok","arguments":{}}}` + "\n")
+	var out bytes.Buffer
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Fatalf("server panicked: %v", r)
+			}
+		}()
+		if err := srv.Serve(context.Background(), in, &out); err != nil {
+			t.Fatalf("serve: %v", err)
+		}
+	}()
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("want 3 responses, got %d: %q", len(lines), out.String())
+	}
+	if !strings.Contains(lines[0], `"isError":true`) || !strings.Contains(lines[2], "fine") {
+		t.Fatalf("unexpected responses: %q", out.String())
+	}
+}

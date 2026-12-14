@@ -34,6 +34,9 @@ type flight struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	conn   net.Conn // set when the handler hijacked the connection (websocket)
+	// demoted is set once Demote has gone looking for connections to close; a
+	// connection hijacked after that is closed on the spot.
+	demoted bool
 }
 
 func NewGate(identity, version string) *Gate {
@@ -78,6 +81,7 @@ func (g *Gate) Demote() (drained bool) {
 	}
 	g.mu.Lock()
 	for _, f := range live {
+		f.demoted = true
 		if f.conn != nil {
 			_ = f.conn.Close()
 		}
@@ -172,7 +176,11 @@ func (w *flightWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	if err == nil {
 		w.g.mu.Lock()
 		w.f.conn = c
+		demoted := w.f.demoted
 		w.g.mu.Unlock()
+		if demoted {
+			_ = c.Close()
+		}
 	}
 	return c, rw, err
 }
