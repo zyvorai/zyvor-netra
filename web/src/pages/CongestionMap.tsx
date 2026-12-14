@@ -1,3 +1,4 @@
+import { listenQueueRows, type ListenQueueRow, type ListenQueuesResp } from '../lib/listenQueues';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import ExplainFinding from '../components/ExplainFinding';
@@ -313,14 +314,13 @@ export function conntrackCeiling(nodes: KernelNode[]): string | null {
 type Brief = { headline: string; severity: string; summary: string };
 
 function ListenQueuesStrip() {
-  const [rows, setRows] = useState<Array<{ node?: string; listen?: number; synRecv?: number; backlog?: number; address?: string }>>([]);
+  const [rows, setRows] = useState<ListenQueueRow[]>([]);
   const [err, setErr] = useState('');
   useEffect(() => {
     const load = () =>
-      api<any>('/api/v1/listen-queues')
+      api<ListenQueuesResp>('/api/v1/listen-queues')
         .then((d) => {
-          const list = d?.top || d?.queues || d?.items || d?.nodes || [];
-          setRows(Array.isArray(list) ? list.slice(0, 12) : []);
+          setRows(listenQueueRows(d));
           setErr('');
         })
         .catch((e) => setErr(String(e.message || e)));
@@ -338,12 +338,8 @@ function ListenQueuesStrip() {
       <div className="list">
         {rows.map((r, i) => (
           <div className="agent wide" key={i}>
-            <b>{r.node || r.address || `queue ${i + 1}`}</b>
-            <small>
-              {[r.address, r.listen != null ? `listen ${r.listen}` : '', r.synRecv != null ? `synRecv ${r.synRecv}` : '', r.backlog != null ? `backlog ${r.backlog}` : '']
-                .filter(Boolean)
-                .join(' · ')}
-            </small>
+            <b>{r.title || `queue ${i + 1}`}</b>
+            <small>{r.detail}</small>
           </div>
         ))}
       </div>

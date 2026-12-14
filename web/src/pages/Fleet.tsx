@@ -117,7 +117,7 @@ export default function Fleet() {
             <div className="agent wide" key={c.name || c.id || i}>
               <b>{c.name || c.id || `cluster ${i + 1}`}</b>
               <small>
-                {[c.tenant, c.agentCount != null ? `${c.agentCount} agents` : '', c.staleAgents != null ? `${c.staleAgents} stale` : '', c.reachable === false ? 'unreachable' : '']
+                {[c.tenant, c.agentCount != null ? `${c.agentCount} agents` : '', c.staleAgents != null ? `${c.staleAgents} stale` : '', c.ok === false ? 'unreachable' : '']
                   .filter(Boolean)
                   .join(' · ')}
               </small>

@@ -1,3 +1,4 @@
+import { rateRows } from '../lib/rates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { latestTicket } from '../lib/latest';
 import { api } from '../api';
@@ -146,8 +147,8 @@ export default function Insights() {
     <section className="card span2">
       <p className="eyebrow">RATE WINDOW</p><h2 className="card-title">Current deltas</h2>
       {rates?.warming && <p className="warning">Warming up — waiting for consecutive agent reports.</p>}
-      <div className="list">{(rates?.metrics || []).slice(0, 12).map((m:any, i:number) => { const src = m.source || m.workload || '—'; return <div className="insightrow" key={`${m.source}-${m.metric}-${i}`}><b>{m.metric || m.name || 'rate'}</b><span className="truncate" title={src} aria-label={src}>{src}</span><small>{Number(m.rate ?? m.value ?? 0).toFixed(2)}/s</small></div>; })}</div>
-      {!rates?.warming && !(rates?.metrics || []).length && <p className="empty-state">No rate samples in this window yet.</p>}
+      <div className="list">{rateRows(rates?.metrics).map((m, i) => <div className="insightrow" key={`${m.source}-${i}`}><b>{m.source}</b><small>{m.detail}</small></div>)}</div>
+      {!rates?.warming && !rateRows(rates?.metrics).length && <p className="empty-state">No rate samples in this window yet.</p>}
     </section>
 
     <section className="card">

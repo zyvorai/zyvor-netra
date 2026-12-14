@@ -6,6 +6,7 @@ import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { navigate } from '../hooks/useInvestigation';
 import ErrorNote from '../components/ui/ErrorNote';
+import { summarizeDrift } from '../lib/processDrift';
 
 type Finding = {
   severity?: string;
@@ -18,11 +19,11 @@ type Finding = {
   kind?: string;
   note?: string;
   message?: string;
+  subject?: string;
 };
 
 function FindingsList({ title, empty, data }: { title: string; empty: string; data: any }) {
-  const rows: Finding[] = data?.findings || data?.items || data?.changes || [];
-  const gap = data?.coverageGap || data?.coverageGaps;
+  const { rows, coverageGap: gap } = summarizeDrift(data);
   return (
     <section className="card span3">
       <p className="eyebrow">{title}</p>
@@ -33,24 +34,27 @@ function FindingsList({ title, empty, data }: { title: string; empty: string; da
       {gap && <p className="warning">Coverage gap after agent restart — in-memory diffs reset.</p>}
       <div className="list">
         {rows.length === 0 && <p className="empty-state">{empty}</p>}
-        {rows.slice(0, 80).map((f, i) => (
+        {rows.slice(0, 80).map((raw, i) => {
+          const f: Finding = raw;
+          return (
           <div className="agent wide" key={i}>
             <b>
               {f.comm || f.kind || 'process'}
               {f.pid != null ? ` · pid ${f.pid}` : ''}
             </b>
             {f.severity && (
-              <span className={`severity-badge ${f.severity === 'high' || f.severity === 'critical' ? 'warning' : 'info'}`}>
+              <span className={`severity-badge ${f.severity === 'high' || f.severity === 'warning' || f.severity === 'critical' ? 'warning' : 'info'}`}>
                 {f.severity}
               </span>
             )}
             <small>
-              {[f.node, f.namespace && f.pod ? `${f.namespace}/${f.pod}` : '', f.change, f.message || f.note]
+              {[f.subject, f.node, f.namespace && f.pod ? `${f.namespace}/${f.pod}` : '', f.change, f.message || f.note]
                 .filter(Boolean)
                 .join(' · ')}
             </small>
           </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
@@ -83,9 +87,9 @@ export default function ProcessIntegrity() {
     return () => clearInterval(t);
   }, []);
 
-  const capN = (cap?.findings || cap?.items || []).length;
-  const nsN = (ns?.findings || ns?.items || []).length;
-  const exeN = (exe?.findings || exe?.items || []).length;
+  const capN = summarizeDrift(cap).rows.length;
+  const nsN = summarizeDrift(ns).rows.length;
+  const exeN = summarizeDrift(exe).rows.length;
 
   return (
     <div className="grid">

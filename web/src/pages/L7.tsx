@@ -1,3 +1,4 @@
+import { l7SampleRows, l7SampleTotal } from '../lib/l7Sample';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import ExplainFinding from '../components/ExplainFinding';
@@ -136,20 +137,20 @@ export default function L7() {
 
     <section className="card span3">
       <p className="eyebrow">SAMPLED HTTP &amp; SNI</p>
-      <h2 className="card-title">{(sampled?.items || sampled?.ops || sampled?.samples || []).length} recent samples</h2>
+      <h2 className="card-title">{l7SampleRows(sampled).length} sampled aggregates</h2>
       <p>GET /api/v1/l7/sampled — cleartext HTTP / TLS SNI samples. No payloads.</p>
       <div className="list">
-        {!(sampled?.items || sampled?.ops || sampled?.samples || []).length && <p className="empty-state">No sampled HTTP or SNI events yet.</p>}
-        {(sampled?.items || sampled?.ops || sampled?.samples || []).slice(0, 12).map((s: any, i: number) => (
+        {!l7SampleRows(sampled).length && <p className="empty-state">No sampled HTTP or SNI events yet.</p>}
+        {l7SampleRows(sampled).slice(0, 12).map((s, i) => (
           <div className="agent wide" key={i}>
-            <b>{s.method || s.kind || s.sni || s.host || 'sample'}</b>
-            <small>{[s.host || s.sni, s.node, s.namespace && s.pod ? `${s.namespace}/${s.pod}` : ''].filter(Boolean).join(' · ')}</small>
+            <b>{s.title}</b>
+            <small>{s.detail}</small>
           </div>
         ))}
       </div>
-      {(l7tls?.items || l7tls?.fingerprints || l7tls?.samples || []).length > 0 && (
+      {l7SampleTotal(l7tls) > 0 && (
         <p className="kit-caption" style={{ marginTop: '0.5rem' }}>
-          l7/tls samples: {(l7tls?.items || l7tls?.fingerprints || l7tls?.samples || []).length} (observe-only ClientHello metadata)
+          l7/tls sampled requests: {l7SampleTotal(l7tls)} (observe-only plaintext at OpenSSL, no payloads)
         </p>
       )}
     </section>
