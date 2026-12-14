@@ -38,10 +38,23 @@ func Topology(agents []models.AgentStatus, limit int) []models.NetworkEdge {
 		out = append(out, e)
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if out[i].Packets == out[j].Packets {
-			return out[i].Destination < out[j].Destination
+		a, b := out[i], out[j]
+		if a.Packets != b.Packets {
+			return a.Packets > b.Packets
 		}
-		return out[i].Packets > out[j].Packets
+		if a.Destination != b.Destination {
+			return a.Destination < b.Destination
+		}
+		// Edges tied on packets and destination came from a map; break the tie
+		// on the rest of the key so the list and its cut do not change per call.
+		ka := [...]string{a.Node, a.Namespace, a.Pod, a.WorkloadKind, a.WorkloadName, a.Protocol}
+		kb := [...]string{b.Node, b.Namespace, b.Pod, b.WorkloadKind, b.WorkloadName, b.Protocol}
+		for n := range ka {
+			if ka[n] != kb[n] {
+				return ka[n] < kb[n]
+			}
+		}
+		return false
 	})
 	if len(out) > limit {
 		out = out[:limit]

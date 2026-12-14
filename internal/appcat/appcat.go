@@ -227,12 +227,12 @@ func Match(agents []models.AgentStatus, catalog []Entry, limit int) Result {
 		Note: "Heuristic hostname categories from metadata only — not DPI / app signatures.",
 	}
 	add := func(host, kind, node, ns, pod string, pkts uint64) {
-		if len(out.Hits) >= limit {
-			out.Capped = true
-			return
-		}
 		e, ok := lookup(catalog, host)
 		if !ok {
+			return
+		}
+		if len(out.Hits) >= limit {
+			out.Capped = true
 			return
 		}
 		out.Hits = append(out.Hits, Hit{

@@ -132,10 +132,10 @@ func Format(w io.Writer, rep Report) {
 	fmt.Fprintf(w, "%s\n\n", rep.Note)
 	fmt.Fprintf(w, "%d filled · %d empty · %d total entries\n\n", rep.FilledMaps, rep.EmptyMaps, rep.TotalEntries)
 
-	groups := []string{"deny", "allow", "rate", "syn-drop", "capability", "policy", "scope"}
+	groups := []string{"deny", "allow", "rate", "syn-drop", "capability", "exehash", "policy", "scope"}
 	titles := map[string]string{
 		"deny": "DENY", "allow": "ALLOW", "rate": "RATE LIMITS",
-		"syn-drop": "SYN-DROP FLAGS", "capability": "CAPABILITY GATE",
+		"syn-drop": "SYN-DROP FLAGS", "capability": "CAPABILITY GATE", "exehash": "EXE-HASH DENY",
 		"policy": "NETWORK POLICY", "scope": "SCOPE",
 	}
 	byGroup := map[string][]MapView{}

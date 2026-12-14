@@ -71,7 +71,16 @@ func Build(r models.BuildPolicyRequest) ([]byte, error) {
 		}
 		rule["toCIDR"] = arr
 	case "entity":
-		rule["toEntities"] = r.To
+		arr := []string{}
+		for _, d := range r.To {
+			if d = strings.TrimSpace(d); d != "" {
+				arr = append(arr, d)
+			}
+		}
+		if len(arr) == 0 {
+			return nil, fmt.Errorf("no valid entity destination")
+		}
+		rule["toEntities"] = arr
 	default:
 		return nil, fmt.Errorf("kind must be fqdn, cidr, or entity")
 	}

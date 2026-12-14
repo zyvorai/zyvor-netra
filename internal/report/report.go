@@ -161,13 +161,13 @@ func attention(in Input) []string {
 		anoms = anoms[:5]
 	}
 	for _, a := range anoms {
-		out = append(out, fmt.Sprintf("%s %s: %s", strings.ToLower(a.Severity), a.Kind, a.Message))
+		out = append(out, oneLine(fmt.Sprintf("%s %s: %s", strings.ToLower(a.Severity), a.Kind, a.Message)))
 	}
 	for i, c := range in.IncidentSamples {
 		if i >= 3 {
 			break
 		}
-		out = append(out, fmt.Sprintf("incident %s (%s, %d signals)", c.SourceKey, c.Severity, len(c.Findings)))
+		out = append(out, oneLine(fmt.Sprintf("incident %s (%s, %d signals)", c.SourceKey, c.Severity, len(c.Findings))))
 	}
 	return out
 }
@@ -184,9 +184,16 @@ func auditLines(events []models.AuditEvent, n int) []string {
 		if e.Target != "" {
 			line += " " + e.Target
 		}
+		line = oneLine(line)
 		out = append(out, line)
 	}
 	return out
+}
+
+// oneLine makes operator-supplied text safe for a markdown list item and its
+// code span: line breaks become spaces and backticks become apostrophes.
+func oneLine(s string) string {
+	return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "`", "'").Replace(s)
 }
 
 func sevRank(s string) int {

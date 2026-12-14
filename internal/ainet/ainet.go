@@ -139,55 +139,38 @@ func Match(agents []models.AgentStatus, catalog []CatalogEntry, limit int) Resul
 		catalog = DefaultCatalog()
 	}
 	out := Result{Hits: []Hit{}, Catalog: len(catalog)}
+	// add records a match, or notes that one was dropped once limit is reached.
+	// Capped means a matching host was left out, not merely that the limit was
+	// reached or that more (non-matching) metadata followed.
+	add := func(host, kind, node, ns, pod string, packets, blocked uint64) {
+		e, ok := lookup(catalog, host)
+		if !ok {
+			return
+		}
+		if len(out.Hits) >= limit {
+			out.Capped = true
+			return
+		}
+		out.Hits = append(out.Hits, Hit{
+			Category: e.Category, Label: e.Label, Host: host, Kind: kind,
+			Node: node, Namespace: ns, Pod: pod, Packets: packets, Blocked: blocked,
+		})
+	}
 	for _, a := range agents {
 		if a.Stale {
 			continue
 		}
 		for _, t := range a.TLSMetadata {
-			if len(out.Hits) >= limit {
-				out.Capped = true
-				out.Count = len(out.Hits)
-				return out
-			}
-			if e, ok := lookup(catalog, t.SNI); ok {
-				out.Hits = append(out.Hits, Hit{
-					Category: e.Category, Label: e.Label, Host: t.SNI, Kind: "sni",
-					Node: a.Node, Namespace: t.Namespace, Pod: t.Pod,
-					Packets: t.Handshakes, Blocked: t.Blocked,
-				})
-			}
+			add(t.SNI, "sni", a.Node, t.Namespace, t.Pod, t.Handshakes, t.Blocked)
 		}
 		for _, h := range a.HTTPMetadata {
-			if len(out.Hits) >= limit {
-				out.Capped = true
-				out.Count = len(out.Hits)
-				return out
-			}
-			if e, ok := lookup(catalog, h.Host); ok {
-				out.Hits = append(out.Hits, Hit{
-					Category: e.Category, Label: e.Label, Host: h.Host, Kind: "http-host",
-					Node: a.Node, Namespace: h.Namespace, Pod: h.Pod,
-					Packets: h.Requests,
-				})
-			}
+			add(h.Host, "http-host", a.Node, h.Namespace, h.Pod, h.Requests, 0)
 		}
 		for _, d := range a.DNSHealth {
-			if len(out.Hits) >= limit {
-				out.Capped = true
-				out.Count = len(out.Hits)
-				return out
-			}
-			if e, ok := lookup(catalog, d.Name); ok {
-				out.Hits = append(out.Hits, Hit{
-					Category: e.Category, Label: e.Label, Host: d.Name, Kind: "dns",
-					Node: a.Node, Namespace: d.Namespace, Pod: d.Pod,
-					Packets: d.Queries, Blocked: d.Failures,
-				})
-			}
+			add(d.Name, "dns", a.Node, d.Namespace, d.Pod, d.Queries, d.Failures)
 		}
 	}
 	out.Count = len(out.Hits)
-	out.Capped = out.Count >= limit
 	return out
 }
 
