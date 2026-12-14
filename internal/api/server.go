@@ -722,9 +722,8 @@ func (s *Server) buildPolicy(w http.ResponseWriter, r *http.Request) {
 	writeRawJSON(w, 200, b)
 }
 func (s *Server) planPolicy(w http.ResponseWriter, r *http.Request) {
-	b, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
-	if err != nil {
-		errorJSON(w, 400, err.Error())
+	b, ok := readBody(w, r, 2<<20)
+	if !ok {
 		return
 	}
 	ns, name, err := kube.ExtractIdentity(b)
@@ -780,9 +779,8 @@ func (s *Server) planPolicy(w http.ResponseWriter, r *http.Request) {
 // integration to be enabled; a candidate manifest can be simulated as
 // evidence for review whether or not Netra can apply it here.
 func (s *Server) simulatePolicy(w http.ResponseWriter, r *http.Request) {
-	b, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
-	if err != nil {
-		errorJSON(w, 400, err.Error())
+	b, ok := readBody(w, r, 2<<20)
+	if !ok {
 		return
 	}
 	graph, err := s.dependencyGraph(r, 5000)
@@ -799,9 +797,8 @@ func (s *Server) simulatePolicy(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) applyPolicy(w http.ResponseWriter, r *http.Request) {
-	b, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
-	if err != nil {
-		errorJSON(w, 400, err.Error())
+	b, ok := readBody(w, r, 2<<20)
+	if !ok {
 		return
 	}
 	ns, name, err := kube.ExtractIdentity(b)
@@ -890,9 +887,8 @@ func (s *Server) gitopsResync(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, http.StatusConflict, errGitOpsDisabled.Error())
 		return
 	}
-	b, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
-	if err != nil {
-		errorJSON(w, 400, err.Error())
+	b, ok := readBody(w, r, 2<<20)
+	if !ok {
 		return
 	}
 	confirmedRisk := strings.TrimSpace(r.Header.Get("X-Netra-Confirm-Risk"))
@@ -3114,6 +3110,24 @@ func decodeJSON(r *http.Request, v any, max int64) error {
 	d.DisallowUnknownFields()
 	return d.Decode(v)
 }
+
+// readBody reads a request body of at most max bytes. A longer one is refused
+// with 413 rather than cut at max: a truncated manifest can still parse (YAML
+// cut at a line boundary) and would be acted on as a smaller document.
+func readBody(w http.ResponseWriter, r *http.Request, max int64) ([]byte, bool) {
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, max))
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			errorJSON(w, http.StatusRequestEntityTooLarge, "request body exceeds "+strconv.FormatInt(max, 10)+" bytes")
+		} else {
+			errorJSON(w, 400, err.Error())
+		}
+		return nil, false
+	}
+	return b, true
+}
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
