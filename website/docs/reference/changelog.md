@@ -11,6 +11,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 ## Unreleased
 
 - **A crash mid-write could misalign a metrics rollup segment for good.** A partial record left at the end of a tier segment was kept when the segment was reopened for append, so every later record was read 24-byte-shifted and the segment returned garbage. The torn tail is now truncated to a record boundary on open.
+- fix(counterfactual): a workload-scoped history query applies the row limit after the workload filter, so a busy neighbour no longer crowds the workload out of the replay window.
 - fix(flowlog): a flow whose TCP-health row dropped out of one agent report no longer emits its whole cumulative retransmission/RTO counter as a one-interval spike when the row returns.
 - **The DNS detector counted expired findings as active.** `Snapshot().ActiveFindings` included findings past their TTL until the next periodic sweep, while `Findings()` already hid them, so the counter and the list disagreed. The snapshot now applies the TTL like the list does.
 - **An SLO that breached again soon after recovering raised no new alert, and the reported burn rate could be the lowest.** The duplicate-suppression state was kept after an SLO stopped breaching, so a re-breach within ten sweep periods was swallowed. With several matching windows the last one set the reported burn rate instead of the highest. The state is now cleared on recovery and the highest rate is reported.
