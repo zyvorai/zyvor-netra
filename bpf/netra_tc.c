@@ -2710,7 +2710,12 @@ int netra_xdp_shield(struct xdp_md *ctx)
         if (!protected) return XDP_PASS;
         if (ip6->nexthdr == IPPROTO_UDP) class_id = 2;
         else if (ip6->nexthdr == IPPROTO_ICMPV6) class_id = 3;
-        else if (ip6->nexthdr == IPPROTO_TCP) class_id = 1;
+        else if (ip6->nexthdr == IPPROTO_TCP) {
+            /* Only a bare SYN is the "syn" class, exactly as for IPv4; any other
+             * TCP segment (ACK/data of an established flow) is "other". */
+            struct tcphdr *tcp = (void *)(ip6 + 1);
+            if ((void *)(tcp + 1) <= end && tcp->syn && !tcp->ack) class_id = 1;
+        }
     } else return XDP_PASS;
     __u32 pps = cfg->other_pps;
     if (class_id == 1) pps = cfg->syn_pps;

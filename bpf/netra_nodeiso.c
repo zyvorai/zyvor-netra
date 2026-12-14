@@ -309,6 +309,17 @@ static __always_inline int nodeiso_parse(struct __sk_buff *skb, struct nodeiso_f
             f->evaluate = 0;
             return 1;
         }
+        // No extension-header walk here, so an extension header would leave
+        // protocol/ports unparsed and the packet would be judged against the
+        // allow-list as a portless "other" protocol (dropped in enforce even
+        // when its destination is allowed). Fail open instead, like the IPv4
+        // non-first-fragment case: Hop-by-Hop, Routing, Fragment, ESP, AH,
+        // Destination Options.
+        if (ip6->nexthdr == 0 || ip6->nexthdr == 43 || ip6->nexthdr == 44 ||
+            ip6->nexthdr == 50 || ip6->nexthdr == 51 || ip6->nexthdr == 60) {
+            f->evaluate = 0;
+            return 1;
+        }
         return nodeiso_l4(ip6 + 1, data_end, ip6->nexthdr, f);
     }
     return 0;
