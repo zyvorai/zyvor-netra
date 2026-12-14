@@ -73,7 +73,7 @@ func (a *Agent) observeTLS(e sslprobe.Event) {
 // rescanTLS looks for libssl files that appeared since the last scan: a container
 // started later brings its own copy of the library.
 func (a *Agent) rescanTLS(ctx context.Context) {
-	t := time.NewTicker(envDuration("NETRA_TLS_UPROBES_RESCAN", 30*time.Second))
+	t := time.NewTicker(envPositiveDuration("NETRA_TLS_UPROBES_RESCAN", 30*time.Second))
 	defer t.Stop()
 	for {
 		select {

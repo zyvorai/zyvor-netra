@@ -3674,10 +3674,19 @@ func envDuration(key string, fallback time.Duration) time.Duration {
 		return fallback
 	}
 	d, err := time.ParseDuration(raw)
-	if err != nil {
+	if err != nil || d < 0 {
 		return fallback
 	}
 	return d
+}
+
+// envPositiveDuration is envDuration for intervals that feed a ticker, where
+// zero would panic (time.NewTicker) or spin.
+func envPositiveDuration(key string, fallback time.Duration) time.Duration {
+	if d := envDuration(key, fallback); d > 0 {
+		return d
+	}
+	return fallback
 }
 
 // attachTCPEvents loads bpf/netra_tcpevents.c and attaches its four tracepoint
