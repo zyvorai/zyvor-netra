@@ -373,3 +373,59 @@ func TestSaveIndexKeepsDirtyForSeriesCreatedDuringSave(t *testing.T) {
 		t.Fatalf("restored %d series, want %d", got, want)
 	}
 }
+
+type failTier struct {
+	tierStore
+	fail bool
+}
+
+func (f *failTier) write(id uint32, r Rollup) error {
+	if f.fail {
+		return errors.New("disk full")
+	}
+	return f.tierStore.write(id, r)
+}
+
+func TestAppendTier1WriteFailureStillFeedsTier2(t *testing.T) {
+	db, _ := Open(Options{})
+	ft := &failTier{tierStore: db.tiers[0], fail: true}
+	db.tiers[0] = ft
+	s := cpuSeries("user")
+	base := int64(1_700_000_000) - int64(1_700_000_000)%3600
+	// The second sample is in a new minute and a new hour, so both tiers
+	// flush their previous bucket; tier 1 fails first.
+	_ = db.Append(Sample{Series: s, T: base + 10, V: 1})
+	_ = db.Append(Sample{Series: s, T: base + 3600 + 10, V: 2})
+	r2, _ := db.Rollups(2, []string{s.Key()}, base, base+7200)
+	rows := r2[s.Key()]
+	if len(rows) != 2 || rows[0].Count != 1 || rows[1].Count != 1 {
+		t.Fatalf("tier2 rows = %+v", rows)
+	}
+}
+func TestRollupsMergeDuplicateStartAfterRestart(t *testing.T) {
+	dir := t.TempDir()
+	db, _ := Open(Options{Dir: dir})
+	s := cpuSeries("user")
+	base := int64(1_700_000_000) - int64(1_700_000_000)%3600
+	_ = db.Append(Sample{Series: s, T: base + 1, V: 1})
+	_ = db.Append(Sample{Series: s, T: base + 2, V: 3})
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db2, _ := Open(Options{Dir: dir})
+	defer db2.Close()
+	_ = db2.Append(Sample{Series: s, T: base + 3, V: 8})
+	if err := db2.Maintain(time.Unix(base+4, 0)); err != nil {
+		t.Fatal(err)
+	}
+	// Move to a later bucket so the restarted bucket is flushed to disk too.
+	_ = db2.Append(Sample{Series: s, T: base + 7200, V: 5})
+	if err := db2.Maintain(time.Unix(base+7201, 0)); err != nil {
+		t.Fatal(err)
+	}
+	r, _ := db2.Rollups(1, []string{s.Key()}, base, base+60)
+	rows := r[s.Key()]
+	if len(rows) != 1 || rows[0].Count != 3 || rows[0].Min != 1 || rows[0].Max != 8 || rows[0].Sum != 12 {
+		t.Fatalf("want one merged row, got %+v", rows)
+	}
+}

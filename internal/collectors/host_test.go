@@ -207,3 +207,21 @@ func TestOperstateChartedOnlyAfterUp(t *testing.T) {
 	set("down")
 	run(2).want(t, "net_operstate.eth0/up", 0)
 }
+
+func TestCPUPrunesOfflineCores(t *testing.T) {
+	dir := t.TempDir()
+	stat := filepath.Join(dir, "stat")
+	write := func(s string) {
+		if err := os.WriteFile(stat, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := &CPU{fs: fsys{proc: dir}}
+	write("cpu  1 0 1 1 0 0 0 0 0 0\ncpu0 1 0 1 1 0 0 0 0 0 0\ncpu1 1 0 1 1 0 0 0 0 0 0\n")
+	_ = c.Collect(time.Unix(1, 0), NewEmitter())
+	write("cpu  2 0 2 2 0 0 0 0 0 0\ncpu0 2 0 2 2 0 0 0 0 0 0\n")
+	_ = c.Collect(time.Unix(2, 0), NewEmitter())
+	if _, ok := c.prev["cpu1"]; ok {
+		t.Fatalf("offline cpu1 still tracked: %v", c.prev)
+	}
+}
