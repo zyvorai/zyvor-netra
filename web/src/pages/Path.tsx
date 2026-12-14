@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { groupDigits } from '../lib/groupDigits';
 import ExplainFinding from '../components/ExplainFinding';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
@@ -51,7 +52,7 @@ export default function Path(){
       ]}
     />
     {err && <section className="card span3"><ErrorNote error={err} /></section>}
-    <section className="card span3"><p className="eyebrow">PATH SIGNALS</p><h2 className="card-title">Transport-pressure findings</h2><p>Threshold-based diagnostics only. Netra does not infer router/interface drop reasons from these counters.</p><div className="list">{anomalies.length===0&&<p className="empty-state">No current path-pressure thresholds triggered.</p>}{anomalies.slice(0,25).map((a:any,i:number)=><div className="agent wide" key={i}><b>{a.kind}</b><span className={`severity-badge ${a.severity}`}>{a.severity}</span><span>{a.subject}</span><small>{a.message}</small><ExplainFinding page="path" kind={a.kind} subject={a.subject} message={a.message} severity={a.severity} /></div>)}{anomalies.length>25&&<p className="empty-state">+{anomalies.length-25} more not shown.</p>}</div></section>
+    <section className="card span3"><p className="eyebrow">PATH SIGNALS</p><h2 className="card-title">Transport-pressure findings</h2><p>Threshold-based diagnostics only. Netra does not infer router/interface drop reasons from these counters.</p><div className="list">{anomalies.length===0&&<p className="empty-state">No current path-pressure thresholds triggered.</p>}{anomalies.slice(0,25).map((a:any,i:number)=><div className="agent wide" key={i}><b>{a.kind}</b><span className={`severity-badge ${a.severity}`}>{a.severity}</span><span>{a.subject}</span><small>{groupDigits(a.message)}</small><ExplainFinding page="path" kind={a.kind} subject={a.subject} message={a.message} severity={a.severity} /></div>)}{anomalies.length>25&&<p className="empty-state">+{anomalies.length-25} more not shown.</p>}</div></section>
     <section className="card span3">
       <p className="eyebrow">TCP PRESSURE</p><h2 className="card-title">Exact sockops transport state</h2>
       {pressure.length===0 && <p className="empty-state">No TCP pressure samples yet.</p>}

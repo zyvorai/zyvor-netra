@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { groupDigits } from '../lib/groupDigits';
 import DNSDiagnostics from '../components/DNSDiagnostics';
 import ICMPDiagnostics from '../components/ICMPDiagnostics';
 import ExplainFinding from '../components/ExplainFinding';
@@ -158,7 +159,7 @@ export default function Health() {
         {(capDrift?.anomalies || []).length === 0 && <p className="empty-state">No capability drift observed yet.</p>}
         {(capDrift?.anomalies || []).slice(0, 25).map((a: any, i: number) => (
           <div className="agent wide" key={i}>
-            <b>{a.kind}</b><span className={`severity-badge ${a.severity}`}>{a.severity}</span><span>{a.subject}</span><small>{a.message}</small>
+            <b>{a.kind}</b><span className={`severity-badge ${a.severity}`}>{a.severity}</span><span>{a.subject}</span><small>{groupDigits(a.message)}</small>
           </div>
         ))}
       </div>
@@ -187,7 +188,7 @@ export default function Health() {
       <p>These are deterministic operational thresholds, not ML/statistical anomaly claims.</p>
       <div className="list">
         {anomalies.length === 0 && <p className="empty-state">No threshold-based network health signals in the latest reports.</p>}
-        {anomalies.slice(0, 25).map((a:any, i:number) => <div className="agent wide" key={i}><b>{a.kind}</b><span className={`severity-badge ${a.severity}`}>{a.severity}</span><span>{a.subject}</span><small>{a.message}</small><ExplainFinding page="health" kind={a.kind} subject={a.subject} message={a.message} severity={a.severity} /></div>)}
+        {anomalies.slice(0, 25).map((a:any, i:number) => <div className="agent wide" key={i}><b>{a.kind}</b><span className={`severity-badge ${a.severity}`}>{a.severity}</span><span>{a.subject}</span><small>{groupDigits(a.message)}</small><ExplainFinding page="health" kind={a.kind} subject={a.subject} message={a.message} severity={a.severity} /></div>)}
         {anomalies.length > 25 && <p className="empty-state">+{anomalies.length - 25} more not shown.</p>}
       </div>
     </section>
