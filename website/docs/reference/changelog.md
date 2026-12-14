@@ -14,6 +14,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 - **A controller stop did not wait for requests already being served.** `netrad` returned from the HTTP server as soon as shutdown began, so the state store could be closed under a request still writing to it. It now waits for in-flight requests (up to the existing 15 second limit) before it exits.
 
+- **Guaranteed-QoS pods had no pod UID, container ID or QoS class in the process view.** The cgroup parser only matched `kubepods-<qos>-pod<uid>.slice` and `kubepods/<qos>/pod<uid>`, but the kubelet puts guaranteed pods directly under the kubepods root (`kubepods-pod<uid>.slice`, `kubepods/pod<uid>`), so those processes were classed as non-Kubernetes. The QoS directory is now optional and its absence means guaranteed.
+
 - **Insights could show data for the wrong rate window.** Changing the window quickly started overlapping refreshes, and a slow older response could land last and overwrite the newer one while the selector showed the new window. Only the newest refresh now updates the page.
 
 - **An Investigate evidence link could send the browser to another site.** The "open" links on timeline events and gaps accepted any value starting with `/`, which includes `//host` (protocol-relative). They now accept only `#...` and single-slash paths.

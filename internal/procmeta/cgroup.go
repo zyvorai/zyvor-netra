@@ -54,6 +54,9 @@ type CgroupInfo struct {
 //	  0::/kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-pod<UID>.slice/crio-<CID>.scope
 //	legacy docker:
 //	  0::/kubepods/burstable/pod<UID>/<CID>
+//	guaranteed pods have no QoS directory (systemd, then cgroupfs):
+//	  0::/kubepods.slice/kubepods-pod<UID>.slice/cri-containerd-<CID>.scope
+//	  0::/kubepods/pod<UID>/<CID>
 //	best-effort without runtime prefix:
 //	  0::/kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-pod<UID>.slice/<CID>
 //
@@ -61,10 +64,10 @@ type CgroupInfo struct {
 // a non-systemd path keeps the dashes.
 var (
 	rePodUIDSystemd = regexp.MustCompile(
-		`kubepods-(guaranteed|burstable|besteffort)-pod([0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12})`,
+		`kubepods(?:-(guaranteed|burstable|besteffort))?-pod([0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12})`,
 	)
 	rePodUIDPlain = regexp.MustCompile(
-		`(?:^|/)kubepods/(guaranteed|burstable|besteffort)/pod([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`,
+		`(?:^|/)kubepods(?:/(guaranteed|burstable|besteffort))?/pod([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`,
 	)
 	reContainerID = regexp.MustCompile(
 		`(?:cri-containerd|crio|docker|cri-dockerd)-([0-9a-f]{64})\.scope$|/([0-9a-f]{64})$`,
@@ -117,10 +120,10 @@ func parseCgroupPath(path string) *CgroupInfo {
 	info := &CgroupInfo{Raw: path}
 
 	if m := rePodUIDSystemd.FindStringSubmatch(path); m != nil {
-		info.QoSClass = m[1]
+		info.QoSClass = qosOrGuaranteed(m[1])
 		info.PodUID = strings.ReplaceAll(m[2], "_", "-")
 	} else if m := rePodUIDPlain.FindStringSubmatch(path); m != nil {
-		info.QoSClass = m[1]
+		info.QoSClass = qosOrGuaranteed(m[1])
 		info.PodUID = m[2]
 	} else {
 		return info
@@ -134,6 +137,16 @@ func parseCgroupPath(path string) *CgroupInfo {
 		}
 	}
 	return info
+}
+
+// qosOrGuaranteed names the QoS class a pod path carries. Guaranteed pods have no
+// QoS directory: the kubelet puts them directly under the kubepods root
+// (kubepods-pod<uid>.slice, kubepods/pod<uid>), so an absent group is guaranteed.
+func qosOrGuaranteed(group string) string {
+	if group == "" {
+		return QoSGuaranteed
+	}
+	return group
 }
 
 // IsKubernetes reports whether the process is inside a kubepods cgroup. A
