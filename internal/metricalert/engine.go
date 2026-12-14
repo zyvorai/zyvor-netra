@@ -274,13 +274,13 @@ func reduce(fn string, vals []float64) float64 {
 	case "last":
 		return vals[len(vals)-1]
 	case "p50":
-		return tsdb.Percentile(vals, 50)
+		return tsdb.Percentile(vals, 0.5)
 	case "p90":
-		return tsdb.Percentile(vals, 90)
+		return tsdb.Percentile(vals, 0.9)
 	case "p95":
-		return tsdb.Percentile(vals, 95)
+		return tsdb.Percentile(vals, 0.95)
 	case "p99":
-		return tsdb.Percentile(vals, 99)
+		return tsdb.Percentile(vals, 0.99)
 	}
 	var s float64
 	for _, v := range vals {
