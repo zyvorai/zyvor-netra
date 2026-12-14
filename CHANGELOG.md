@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Console: page headers are compact again. The compact `.page-hero` sizes were overridden by a later rule with the same specificity, so every inner page showed a 52px headline and a two-line 19px subtitle above the data. Headlines are now 24-30px with a 14.5px subtitle, the shared type scale is tighter (stat figures 20-26px), cards use less padding and highlight on hover, and metric tiles no longer count up from zero on first load or roll their digits for changes under 2%.
+
 - **A crash mid-write could misalign a metrics rollup segment for good.** A partial record left at the end of a tier segment was kept when the segment was reopened for append, so every later record was read 24-byte-shifted and the segment returned garbage. The torn tail is now truncated to a record boundary on open.
 - fix(counterfactual): a workload-scoped history query applies the row limit after the workload filter, so a busy neighbour no longer crowds the workload out of the replay window.
 - fix(flowlog): a flow whose TCP-health row dropped out of one agent report no longer emits its whole cumulative retransmission/RTO counter as a one-interval spike when the row returns.
