@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
 import { ruleTypeClass } from '../lib/ebpfRules';
 import { parseUID } from '../lib/parseUID';
+import { latestTicket } from '../lib/latest';
+import { runOnce } from '../lib/runOnce';
 import Reveal from '../components/Reveal';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
@@ -130,7 +132,10 @@ export default function EBPF() {
   // Promise.all its failure left the whole page unpopulated (no rules, no lease state) on a
   // controller that had lost the API server. Each feed applies on its own; the first failure is
   // still shown, and a failed config load is reported as such.
-  const load = (silent?: boolean) => Promise.allSettled([
+  // Only the newest load applies: a 5s poll that was already in flight when a rule was added or removed
+  // would otherwise land afterwards and put the old rule list back on screen.
+  const nextLoad = useRef(latestTicket()).current;
+  const load = (silent?: boolean) => { const current = nextLoad(); return Promise.allSettled([
     api<any>('/api/v1/ebpf/config'),
     api<any>('/api/v1/agents'),
     api<any>('/api/v1/ebpf/capabilities'),
@@ -141,6 +146,7 @@ export default function EBPF() {
     api<any>('/api/v1/ebpf/ipv6?limit=50'),
     api<any>('/api/v1/ebpf/interfaces?limit=10'),
   ]).then((rs) => {
+    if (!current()) return;
     const val = (i: number): any => (rs[i].status === 'fulfilled' ? (rs[i] as PromiseFulfilledResult<any>).value : undefined);
     if (val(0) !== undefined) setCfg(val(0));
     if (val(1) !== undefined) setAgents(val(1).items || []);
@@ -153,7 +159,7 @@ export default function EBPF() {
     if (val(8) !== undefined) setIfaceFlows(val(8).nodes || []);
     const failed = rs.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
     if (!silent) setErr(failed.length ? String(failed[0].reason) : '');
-  });
+  }); };
 
   useEffect(() => { load(); const t = setInterval(() => load(true), 5000); return () => clearInterval(t); }, []);
 
@@ -171,11 +177,16 @@ export default function EBPF() {
     setShieldBurst(String(cfg.shield.burstSeconds || 0));
   }, [cfg?.shield?.generation]);
 
+  // One state-changing request at a time: a double click must not send an add/remove twice (a plan
+  // token, for instance, is one-shot, and the second refusal would hide the first one's success).
+  const mutating = useRef(false);
   async function call(path: string, method: string, body?: any) {
-    try {
-      await api(path, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
-      await load();
-    } catch (e) { setErr(String(e)); }
+    await runOnce(mutating, async () => {
+      try {
+        await api(path, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+        void load(); // not awaited: the flag covers the request, not the refresh behind it
+      } catch (e) { setErr(String(e)); }
+    });
   }
 
   // An empty UID box must not become uid 0 (root): parseUID refuses it.
@@ -187,6 +198,7 @@ export default function EBPF() {
 
   async function mode(m: string, breakGlass?: string) {
     if (m === 'enforce' && !breakGlass && !confirm(`Enable standalone eBPF enforcement for ${lease}? It automatically returns to observe mode when the lease or controller failsafe expires.`)) return;
+    await runOnce(mutating, async () => {
     try {
       await api(`/api/v1/ebpf/mode${m === 'enforce' ? `?lease=${encodeURIComponent(lease)}` : ''}`, {
         method: 'PUT',
@@ -207,6 +219,7 @@ export default function EBPF() {
       setGate(null);
       setErr(String(e));
     }
+    });
   }
 
   const gateReasonOk = breakGlassReasonOk(gateReason);
@@ -321,6 +334,7 @@ export default function EBPF() {
   async function applyDefaultDeny() {
     if (!ddPlan) return;
     if ((ddPlan.risk === 'high' || ddPlan.risk === 'critical') && !confirm(`Preflight risk is ${String(ddPlan.risk).toUpperCase()}. Apply this default-deny change anyway?`)) return;
+    await runOnce(mutating, async () => {
     try {
       // Re-send the exact body object plan hashed — never rebuild it —
       // since the preflight token is bound to that exact byte sequence.
@@ -332,6 +346,7 @@ export default function EBPF() {
       setDdPlan(null);
       await load();
     } catch (e) { setErr(String(e)); }
+    });
   }
   async function deactivateDefaultDeny(selector: any) {
     if (!confirm('Deactivate default-deny for this selector? Traffic reverts to fail-open immediately.')) return;
@@ -339,6 +354,7 @@ export default function EBPF() {
     // but the API still requires a fresh preflight token for every
     // default-deny mutation — plan then immediately apply with it.
     const body = { selector, enabled: false };
+    await runOnce(mutating, async () => {
     try {
       const res = await api<any>('/api/v1/ebpf/netpol/default-deny/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       await api('/api/v1/ebpf/netpol/default-deny', {
@@ -348,6 +364,7 @@ export default function EBPF() {
       });
       await load();
     } catch (e) { setErr(String(e)); }
+    });
   }
 
   function startEdit(r: any) {
