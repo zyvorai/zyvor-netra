@@ -235,6 +235,13 @@ func (s *ArtifactStore) WriteFrame(node string, raw []byte) {
 	}
 	before := rec.bytes
 	if err := WritePCAPRecord(rec.file, f); err != nil {
+		// The write may have stored part of the record. Cut the file back to
+		// the last whole record; if that fails, account for what is on disk.
+		if terr := rec.file.Truncate(before); terr != nil {
+			if st, serr := rec.file.Stat(); serr == nil {
+				rec.bytes = st.Size()
+			}
+		}
 		return
 	}
 	// approximate: record header 16 + data
