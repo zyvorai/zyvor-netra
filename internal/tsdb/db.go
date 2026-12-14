@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/zyvorai/netra/internal/fsutil"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -389,7 +390,8 @@ func (db *DB) Rollups(tier int, keys []string, after, before int64) (map[string]
 	}
 	for k := range out {
 		rows := out[k]
-		sort.Slice(rows, func(i, j int) bool { return rows[i].Start < rows[j].Start })
+		sort.SliceStable(rows, func(i, j int) bool { return rows[i].Start < rows[j].Start })
+		out[k] = mergeSameStart(rows)
 	}
 	return out, nil
 }
@@ -572,4 +574,24 @@ func (db *DB) Close() error {
 	db.mu.Unlock()
 	errs = append(errs, db.saveIndex(), db.tiers[0].close(), db.tiers[1].close())
 	return errors.Join(errs...)
+}
+
+// mergeSameStart folds rows with an equal Start into one. A restart in the
+// middle of a bucket leaves two on-disk rows for it (the one flushed by Close
+// and the one written when the bucket later rolls over). rows must be sorted.
+func mergeSameStart(rows []Rollup) []Rollup {
+	out := rows[:0]
+	for _, r := range rows {
+		if n := len(out); n > 0 && out[n-1].Start == r.Start {
+			p := &out[n-1]
+			p.Min = math.Min(p.Min, r.Min)
+			p.Max = math.Max(p.Max, r.Max)
+			p.Sum += r.Sum
+			p.Count += r.Count
+			p.Anomalous += r.Anomalous
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
 }
