@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Silencing or acknowledging a metric alert left no audit event.** `POST /api/v1/metrics/alerts/silences`, `DELETE .../silences/{id}` and `POST .../alerts/{id}/ack` changed what the alert board shows without a trace in the audit log (a deleted silence left no record at all). They now append `metrics.silence.create`, `metrics.silence.delete` and `metrics.alert.ack` events with the caller and the silence or alert id.
+
 - **A page on a sibling host or port could change state with the signed-in user's session cookie.** The session cookie is `SameSite=Strict`, which excludes other sites but not another host or port of the same site, and the handlers decode a JSON body sent as `text/plain`, which a browser sends without a preflight. A state-changing request authenticated by the cookie alone is now refused unless its `Origin` is the console's own (or listed in `NETRA_WS_ALLOWED_ORIGINS`), or, with no `Origin`, its `Sec-Fetch-Site` is not `same-site` or `cross-site`. Bearer-token callers are unaffected.
 
 - **The controller accepted the same value for the API key and the agent key.** The agent key is stored on every node, so reusing the admin API key as the agent key handed admin access to anything that could read a node. `netrad` now refuses to start when the two are equal (after trimming); the chart already generates distinct keys.
