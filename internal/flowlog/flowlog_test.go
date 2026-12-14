@@ -181,3 +181,21 @@ func TestQueryPortFiltersBeforeTheLimit(t *testing.T) {
 		t.Fatalf("port 443 with limit 3: %+v", res)
 	}
 }
+
+// A flow whose TCP-health join disappears for one report and then returns must
+// not emit the whole cumulative retransmission counter as a one-interval spike.
+func TestIngestRetransJoinDropoutNoSpike(t *testing.T) {
+	l := NewLimited(48*time.Hour, 100)
+	base := time.Now().UTC().Add(-time.Minute)
+	l.Ingest(base, report(100, 42, "x")) // retrans 10
+	noJoin := report(110, 42, "x")
+	noJoin.TCPHealth = nil
+	l.Ingest(base.Add(time.Second), noJoin)
+	l.Ingest(base.Add(2*time.Second), report(120, 42, "x")) // retrans 12
+	res := l.Query(Query{Limit: 10})
+	for _, r := range res.Records {
+		if r.Retrans > 2 {
+			t.Fatalf("retransmission spike %d after join dropout (want <=2)", r.Retrans)
+		}
+	}
+}

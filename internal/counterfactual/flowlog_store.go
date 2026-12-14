@@ -33,10 +33,18 @@ func (s FlowLogStore) Query(_ context.Context, q Query) ([]Flow, error) {
 	if limit <= 0 {
 		limit = flowlog.DefaultMax
 	}
+	// The workload filter runs here, after the flowlog query, so the flowlog
+	// row limit must not apply first: it would keep the newest rows of every
+	// workload and then discard them all. Fetch the full window when filtering
+	// and cap after.
+	fetch := limit
+	if q.Workload != "" {
+		fetch = flowlog.DefaultMax
+	}
 	res := s.Log.Query(flowlog.Query{
 		Since: q.Start,
 		Until: q.End,
-		Limit: limit,
+		Limit: fetch,
 	})
 	out := make([]Flow, 0, len(res.Records))
 	for _, rec := range res.Records {
@@ -48,6 +56,9 @@ func (s FlowLogStore) Query(_ context.Context, q Query) ([]Flow, error) {
 			continue
 		}
 		out = append(out, f)
+		if len(out) >= limit { // records arrive newest first: keep the newest
+			break
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Timestamp.Before(out[j].Timestamp) })
 	return out, nil
