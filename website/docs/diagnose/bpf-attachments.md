@@ -37,7 +37,7 @@ program. The owner classes are `netra` (`netra_*`), `cilium` (`cil_*`) or
 attaches, detaches or replaces anything**. Cilium's programs are listed and left
 alone, so the Cilium coexistence rules are unchanged.
 
-Only interfaces with at least one program are listed, capped at 200 with `total`
+Loopback is skipped unless the agent itself hooks it (`agent.interfaces=lo`, as on a single-node demo), in which case it is listed and its hooks are judged like any other interface's. Only interfaces with at least one program are listed, capped at 200 with `total`
 and `truncated` saying how many there were. The kernel is read every 30 s; the
 list is sent to the controller only when it changed (or every 5 minutes, so a
 restarted controller recovers) and as a small summary otherwise.

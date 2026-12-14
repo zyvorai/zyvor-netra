@@ -173,3 +173,18 @@ func TestHashIgnoresTimeButNotContent(t *testing.T) {
 		t.Fatal("hash did not change when a program was attached")
 	}
 }
+
+func TestCollectIncludesLoopbackOnlyWhenTheAgentHooksIt(t *testing.T) {
+	k := &fakeKernel{
+		links: []LinkInfo{{Index: 1, Name: "lo", Loopback: true}, {Index: 2, Name: "eth0", Type: "device", State: "up"}},
+		tcx:   map[string][]uint32{key(1, false): {10}, key(1, true): {11}},
+		names: map[uint32]string{10: "netra_capture_ingress", 11: "netra_capture_egress"},
+	}
+	if r := Collect(k, now); r.Total != 0 {
+		t.Fatalf("loopback stays out by default: %+v", r.Interfaces)
+	}
+	r := Collect(k, now, "lo")
+	if r.Total != 1 || r.Interfaces[0].Name != "lo" || len(r.Interfaces[0].TCXIngress) != 1 || len(r.Interfaces[0].TCXEgress) != 1 {
+		t.Fatalf("a loopback interface the agent hooks must be inventoried: %+v", r.Interfaces)
+	}
+}

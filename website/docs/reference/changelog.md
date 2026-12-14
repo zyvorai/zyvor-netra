@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **An agent hooked to loopback had an empty BPF attachment inventory.** The inventory skipped every loopback interface, so with `agent.interfaces=lo` the page showed no Netra programs even though six were attached, and drift on those hooks could not be judged. A loopback interface the agent itself hooks is now inventoried and checked; loopback is still skipped otherwise.
+
 - **TLS server names near the end of a packet were missed.** The ClientHello SNI parser required 95 bytes after the extension header even for a short name, so an SNI in the last ~100 bytes of the captured payload (a short hello, or a late extension) ended the search with no name. It now needs only the bytes the declared name occupies, and a name cut off by the end of the copied payload is rejected instead of reading stale buffer bytes. Covered by new cases in `bpf/tests/l7_parse_test.c`.
 - **Inbound packets were attributed to, and judged against, the wrong cgroup.** The cgroup_skb ingress programs (flow accounting, per-workload policy and scope, TCP signals, HTTP status counts) read the cgroup of the task running when the packet arrived. Ingress runs in softirq, where that is whatever the CPU interrupted, not the receiving workload. They now use the receiving socket's cgroup (`bpf_skb_cgroup_id`); when the packet has no full socket (request or time-wait) it is left unattributed instead of charged to an unrelated cgroup. Egress is unchanged. Not covered by a `BPF_PROG_TEST_RUN` test: test run for cgroup_skb has no real receiving socket or interrupted task to tell the two apart.
 

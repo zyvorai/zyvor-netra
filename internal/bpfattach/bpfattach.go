@@ -105,9 +105,16 @@ func Same(expected, reported string) bool {
 }
 
 // Collect inventories every non-loopback interface that has at least one
-// program. A query that fails for one interface (it vanished, or the kernel
-// refused) is recorded in Error and does not hide the others.
-func Collect(src Source, now time.Time) models.BPFAttachReport {
+// program, plus any loopback interface named in withLoopback (the interfaces
+// the agent itself hooks: an agent attached to lo only would otherwise have
+// nothing to inventory and no hook drift judged). A query that fails for one
+// interface (it vanished, or the kernel refused) is recorded in Error and does
+// not hide the others.
+func Collect(src Source, now time.Time, withLoopback ...string) models.BPFAttachReport {
+	loopOK := map[string]bool{}
+	for _, n := range withLoopback {
+		loopOK[n] = true
+	}
 	rep := models.BPFAttachReport{Available: true, TCXSupported: true, ObservedAt: now.UTC()}
 	links, err := src.Links()
 	if err != nil {
@@ -136,7 +143,7 @@ func Collect(src Source, now time.Time) models.BPFAttachReport {
 	}
 	var out []models.BPFInterfaceAttach
 	for _, l := range links {
-		if l.Loopback {
+		if l.Loopback && !loopOK[l.Name] {
 			continue
 		}
 		current = l.Name
