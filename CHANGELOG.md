@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Console: Appearance menu gains a Compact density toggle (also `?density=compact`; stored in the browser) that tightens card padding, grid gaps and row heights while leaving type sizes and 44px hit targets alone. Focus rings are now one consistent outline-plus-halo on every button, link, field, tab and interactive card, `prefers-contrast: more` darkens hairlines and secondary text, and a new test checks the light and dark colour tokens against WCAG AA (the dark secondary-button hover is lifted to 4.5:1).
+
 - Console: page headers are compact again. The compact `.page-hero` sizes were overridden by a later rule with the same specificity, so every inner page showed a 52px headline and a two-line 19px subtitle above the data. Headlines are now 24-30px with a 14.5px subtitle, the shared type scale is tighter (stat figures 20-26px), cards use less padding and highlight on hover, and metric tiles no longer count up from zero on first load or roll their digits for changes under 2%.
 
 - **A crash mid-write could misalign a metrics rollup segment for good.** A partial record left at the end of a tier segment was kept when the segment was reopened for append, so every later record was read 24-byte-shifted and the segment returned garbage. The torn tail is now truncated to a record boundary on open.
