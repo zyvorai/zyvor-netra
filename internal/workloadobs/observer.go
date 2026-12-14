@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -182,7 +183,7 @@ func ParseDefinitions(raw string) ([]slo.Definition, error) {
 		if !validSLIs[d.SLI] {
 			return nil, fmt.Errorf("%s: sli must be %s or %s", where, SLIHTTP5xx, SLIDNSFailure)
 		}
-		if d.TargetPct < 50 || d.TargetPct >= 100 {
+		if math.IsNaN(float64(d.TargetPct)) || d.TargetPct < 50 || d.TargetPct >= 100 {
 			return nil, fmt.Errorf("%s: targetPct must be at least 50 and below 100, got %v", where, float64(d.TargetPct))
 		}
 		win, err := parseWindow(d.Window)
