@@ -103,7 +103,15 @@ helm upgrade --install netra ./helm/netra \
 
 `cilium.enabled=true` renders CiliumNetworkPolicy RBAC. `hubble.enabled=true` makes the controller connect to `hubble-relay.kube-system.svc:80` unless `hubble.address` is overridden.
 
+A relay that requires TLS is configured on the controller with `NETRA_HUBBLE_CA` (PEM file path), `NETRA_HUBBLE_CERT` and `NETRA_HUBBLE_KEY` (client certificate and key paths, for mTLS) and `NETRA_HUBBLE_SERVER_NAME` (name to verify). Setting any of the first three switches the connection from plaintext to TLS 1.2+. The chart does not template these; mount the files and add the variables to the controller Deployment yourself.
+
+The controller serves the web console from the directory in `NETRA_WEB_DIR` (the container images set it to the bundled UI; when unset, `/` returns a small JSON stub and other non-API paths return 404).
+
 For plain manifests, see `deploy/README.md`. `deploy/rbac-cilium.yaml` is intentionally separate and optional.
+
+### Agent BPF object paths
+
+The agent loads its compiled objects from `/opt/netra/bpf/` inside the image and pins maps under `NETRA_BPF_PIN` (default `/sys/fs/bpf/netra`). The core objects can be redirected with `NETRA_BPF_OBJECT` (`netra_tc.o`), `NETRA_BPF_EDGE_OBJECT` (`netra_edge_intel.o`), `NETRA_BPF_CAPTURE_OBJECT` (`netra_capture.o`) and `NETRA_BPF_TLSFP_OBJECT` (`netra_tlsfp.o`); the optional sensors have their own variables in their docs. This is for custom builds and tests; the images need no override.
 
 ## eBPF CLI examples
 

@@ -32,6 +32,7 @@ Both backends produce the exact same wire format (`internal/capture.Frame`) stre
 ```text
 PUT /api/v1/vms/{node}/capture
   {"backend": "afpacket", "protocol": "tcp", "host": "10.0.0.5", "durationSeconds": 60}
+GET /api/v1/vms/{node}/capture/ws    # WebSocket: live frames to the browser (listen-only)
 
 netractl capture start node-1 --backend afpacket --protocol tcp --host 10.0.0.5
 netractl capture status

@@ -171,8 +171,8 @@ The RATE CONTROL card's per-destination cap was PPS-only until this
 release. `EBPFRateLimit` (the existing "rate" flat rule type — no new type,
 no new endpoint, no new stable-ID namespace) gained an independent `bps`
 field alongside `pps`: a destination rule can set either, both, or neither
-(all-zero is refused as a no-op). `PUT`/`PATCH /api/v1/ebpf/rate[/{id}]`
-accept both fields; the unified rules table's rate rows and the RATE
+(all-zero is refused as a no-op). `PUT /api/v1/ebpf/rate` (there is no PATCH)
+accepts both fields; the unified rules table's rate rows and the RATE
 CONTROL card's chips show both when set (`500pps · 5000000Bps`).
 
 This is the first Tier-3-class change in this project's "tons of eBPF
@@ -198,7 +198,7 @@ The CONNECTION-RATE LIMIT card caps new TCP connection attempts per second
 for every workload matching a selector — the same compound
 namespace/pod/kind/name/labels shape NetPol v2 rules use, not a scalar key,
 so it has its own dedicated add/delete endpoints
-(`POST`/`DELETE /api/v1/ebpf/conn-rate-limit[/{id}]`) rather than living in
+(`POST /api/v1/ebpf/conn-rate-limit`, `DELETE /api/v1/ebpf/conn-rate-limit/{id}`) rather than living in
 the unified rules table above. **Not part of NetPol** — it's a separate
 enforcement primitive, checked on TCP `connect()` attempts only
 (`cgroup/connect4`/`cgroup/connect6`); UDP `sendmsg()` is connectionless and

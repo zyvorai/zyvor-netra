@@ -11,6 +11,7 @@ interface, qdisc and eBPF drop evidence.
 
 ```text
 GET /api/v1/ebpf/kernel-network?window=5m
+GET /api/v1/ebpf/kernel-network/sparkline?node=NODE&points=30   # consecutive per-node delta windows, oldest first (node required; capped at 60 points)
 netractl ebpf kernel-network 5m
 # alias
 netractl ebpf sysctl

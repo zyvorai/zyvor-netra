@@ -91,6 +91,8 @@ These point-in-time anomalies are also what `internal/alert`'s poller republishe
 
 When `NETRA_AUTO_CAPTURE=true`, a **critical** `softnet-drop` (≥1000) or critical drop-rate spike also starts a filtered, time-bounded packet capture and persists a PCAP plus a drop-incident context JSON — see `docs/capture.md` (Auto-capture), `docs/alerting.md`, and the walkthrough in `docs/tutorials/drop-incident-context.md`.
 
+`GET /api/v1/ebpf/reasons` rolls the agents' blocked/dropped events up into a histogram by action and reason (observe-only, no payloads). `GET /api/v1/scorecard` collapses health, coverage, fleet and these drop reasons into one 0-100 operator board.
+
 ## Scope and attribution
 
 Kernel drop reasons (`kfree_skb`) remain **node-level**. The tracepoint does not expose a trustworthy Kubernetes workload/cgroup identity, so Netra does not label a kernel reason as a specific Pod. Workload-specific TCP transport pressure remains available in Path Diagnostics through cgroup sockops.
