@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math"
 	"math/rand"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -427,5 +428,43 @@ func TestRollupsMergeDuplicateStartAfterRestart(t *testing.T) {
 	rows := r[s.Key()]
 	if len(rows) != 1 || rows[0].Count != 3 || rows[0].Min != 1 || rows[0].Max != 8 || rows[0].Sum != 12 {
 		t.Fatalf("want one merged row, got %+v", rows)
+	}
+}
+
+// A crash can leave a segment ending in a partial record. New appends must
+// not land after the torn tail, or every later record is read misaligned.
+func TestDiskTierTornTailDoesNotMisalignAppends(t *testing.T) {
+	dir := t.TempDir()
+	d, err := newDiskTier(dir, 86400)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seg := int64(86400 * 10)
+	if err := d.write(1, Rollup{Start: seg + 60, Min: 1, Max: 1, Sum: 1, Count: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.close(); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(d.segPath(seg), os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.Write([]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}) // torn record
+	_ = f.Close()
+
+	d2, err := newDiskTier(dir, 86400)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d2.write(1, Rollup{Start: seg + 120, Min: 2, Max: 2, Sum: 2, Count: 1}); err != nil {
+		t.Fatal(err)
+	}
+	var got []Rollup
+	if err := d2.read(map[uint32]bool{1: true}, 0, seg+86400, func(_ uint32, r Rollup) { got = append(got, r) }); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Start != seg+60 || got[1].Start != seg+120 || got[1].Max != 2 {
+		t.Fatalf("records misaligned after torn tail: %+v", got)
 	}
 }
