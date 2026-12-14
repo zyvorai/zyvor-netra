@@ -14,6 +14,8 @@
 
 - **Guaranteed-QoS pods had no pod UID, container ID or QoS class in the process view.** The cgroup parser only matched `kubepods-<qos>-pod<uid>.slice` and `kubepods/<qos>/pod<uid>`, but the kubelet puts guaranteed pods directly under the kubepods root (`kubepods-pod<uid>.slice`, `kubepods/pod<uid>`), so those processes were classed as non-Kubernetes. The QoS directory is now optional and its absence means guaranteed.
 
+- **Shadow-SaaS reported a sanctioned host as unknown when its HTTP Host carried a port.** The Host value the agent records keeps `:8080`, so `github.com:8080` never matched the sanctioned suffix `github.com` and appeared as an unknown destination, and one host could appear as several rows (`example.net` and `example.net:8080`). The port is now stripped before matching and aggregation.
+
 - **A flood source in 100.64.0.0/10 was offered as an edge deny.** The suggestion refuses private, loopback and link-local sources, but the standard private-range check leaves out the shared (carrier-grade NAT) range that cluster, node and overlay networks use, so such a source got a deny preview request as if it were a public address. It is now refused with the same "investigate the workload or node" reason as other internal addresses.
 
 - **Exfil fan-out counted `::ffff:203.0.113.5` and `203.0.113.5` as two destinations.** Both spellings of one host raised the unique and external destination counts, which could push a workload over a fan-out threshold. Destinations are now keyed in their unmapped canonical form.
