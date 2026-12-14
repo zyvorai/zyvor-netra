@@ -24,8 +24,10 @@ const CSV_COLUMNS: (keyof ExportRow)[] = [
 ];
 
 function csvCell(v: unknown): string {
-  const s = v === undefined || v === null ? '' : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = v === undefined || v === null ? '' : String(v);
+  // Text that starts like a formula would be run by a spreadsheet (workload names come from the cluster).
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export function toCSV(rows: ExportRow[]): string {
