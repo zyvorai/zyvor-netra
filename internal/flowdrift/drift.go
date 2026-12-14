@@ -143,6 +143,10 @@ func workloadOf(r flowlog.Record) string {
 	return "(unattributed)"
 }
 
+// sharedAddressSpace is 100.64.0.0/10 (RFC 6598, carrier-grade NAT). Cluster,
+// node and overlay networks use it, and netip.Addr.IsPrivate does not cover it.
+var sharedAddressSpace = netip.MustParsePrefix("100.64.0.0/10")
+
 // PeerClass classifies a recorded peer.
 func PeerClass(peer string) string {
 	a, err := netip.ParseAddr(strings.TrimSpace(peer))
@@ -150,7 +154,7 @@ func PeerClass(peer string) string {
 		return "name"
 	}
 	a = a.Unmap()
-	if a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() || a.IsMulticast() || a.IsUnspecified() || a.IsInterfaceLocalMulticast() {
+	if sharedAddressSpace.Contains(a) || a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() || a.IsMulticast() || a.IsUnspecified() || a.IsInterfaceLocalMulticast() {
 		return "private"
 	}
 	return "public"

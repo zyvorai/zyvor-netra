@@ -157,3 +157,18 @@ func TestShiftBadFactorFallsBack(t *testing.T) {
 		t.Fatal(rep.Factor)
 	}
 }
+
+// 100.64.0.0/10 is shared (carrier-grade NAT) address space: cluster, node and
+// overlay networks use it, so it is not a public internet destination.
+func TestPeerClassSharedAddressSpaceIsNotPublic(t *testing.T) {
+	for _, p := range []string{"100.64.0.1", "100.127.255.254", "::ffff:100.64.3.4"} {
+		if got := PeerClass(p); got != "private" {
+			t.Errorf("PeerClass(%q) = %q, want private", p, got)
+		}
+	}
+	for _, p := range []string{"100.63.255.255", "100.128.0.0", "8.8.8.8"} {
+		if got := PeerClass(p); got != "public" {
+			t.Errorf("PeerClass(%q) = %q, want public", p, got)
+		}
+	}
+}
