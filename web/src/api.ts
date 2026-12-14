@@ -156,7 +156,14 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
     const text = await r.text();
     throw new ApiError(r.status, errorMessage(text) || r.statusText, errorBody(text));
   }
-  return r.json();
+  const body = await r.text();
+  if (!body.trim()) return undefined as T;
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    // A 200 that is not JSON is usually a proxy or login page in front of the controller.
+    throw new ApiError(r.status, 'The controller answered with a page that is not an API reply.');
+  }
 }
 
 export function streamURL(path: string) {
