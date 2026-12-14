@@ -93,3 +93,29 @@ func setSessionCookie(w http.ResponseWriter, r *http.Request, value string, maxA
 		MaxAge:   maxAge,
 	})
 }
+
+// cookieCSRF reports a state-changing request that the session cookie alone
+// authenticates and that did not come from the console's own origin. The cookie
+// is SameSite=Strict, which does not exclude a page on a sibling host or port
+// of the same site, and the handlers accept a JSON body sent as text/plain,
+// which needs no preflight. A bearer token is not ambient, so it is never
+// refused here. Browsers send Origin on every non-GET request and
+// Sec-Fetch-Site on every request; a caller that sends neither (netractl,
+// scripts) is not a browser carrying someone's cookie.
+func (s *Server) cookieCSRF(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
+	}
+	if bearer(r) != "" || !s.sessionValid(r) {
+		return false
+	}
+	if r.Header.Get("Origin") != "" {
+		return !sameOriginOrListed(r)
+	}
+	switch strings.ToLower(r.Header.Get("Sec-Fetch-Site")) {
+	case "same-site", "cross-site":
+		return true
+	}
+	return false
+}

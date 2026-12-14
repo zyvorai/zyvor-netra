@@ -11,6 +11,7 @@ import (
 
 	"github.com/zyvorai/netra/internal/metricalert"
 	"github.com/zyvorai/netra/internal/metricexport"
+	"github.com/zyvorai/netra/internal/models"
 )
 
 // WithMetricAlerts exposes the metric alert engine (see docs/metric-alerts.md).
@@ -62,6 +63,14 @@ func requestActor(r *http.Request) string {
 	return "anonymous"
 }
 
+// auditMetricAlert records who silenced, unsilenced or acknowledged an alert.
+func (s *Server) auditMetricAlert(r *http.Request, action, target string, details map[string]any) {
+	if s.store == nil {
+		return
+	}
+	_ = s.store.AddAudit(models.AuditEvent{At: time.Now().UTC(), Actor: requestActor(r), Action: action, Target: target, Details: details})
+}
+
 type silenceRequest struct {
 	Rule     string    `json:"rule"`
 	Node     string    `json:"node"`
@@ -98,6 +107,7 @@ func (s *Server) metricsAlertSilence(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.auditMetricAlert(r, "metrics.silence.create", sil.ID, map[string]any{"rule": sil.Rule, "node": sil.Node, "chart": sil.Chart, "until": sil.Until})
 	writeJSON(w, http.StatusCreated, sil)
 }
 
@@ -109,6 +119,7 @@ func (s *Server) metricsAlertUnsilence(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, http.StatusNotFound, "silence not found")
 		return
 	}
+	s.auditMetricAlert(r, "metrics.silence.delete", r.PathValue("id"), nil)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -124,5 +135,6 @@ func (s *Server) metricsAlertAck(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.auditMetricAlert(r, "metrics.alert.ack", r.PathValue("id"), nil)
 	writeJSON(w, http.StatusOK, map[string]string{"status": "acknowledged"})
 }

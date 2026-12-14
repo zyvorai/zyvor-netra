@@ -10,6 +10,12 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **A forced GitOps resync was audited only as the fixed actor `gitops`.** `POST /api/v1/policies/gitops/resync` applies a policy through the GitOps pipeline, which records the apply under `gitops`, so the audit log did not say which operator forced it. The handler now also appends a `policy.gitops.resync` event naming the caller, the policy and the risk.
+
+- **Silencing or acknowledging a metric alert left no audit event.** `POST /api/v1/metrics/alerts/silences`, `DELETE .../silences/{id}` and `POST .../alerts/{id}/ack` changed what the alert board shows without a trace in the audit log (a deleted silence left no record at all). They now append `metrics.silence.create`, `metrics.silence.delete` and `metrics.alert.ack` events with the caller and the silence or alert id.
+
+- **A page on a sibling host or port could change state with the signed-in user's session cookie.** The session cookie is `SameSite=Strict`, which excludes other sites but not another host or port of the same site, and the handlers decode a JSON body sent as `text/plain`, which a browser sends without a preflight. A state-changing request authenticated by the cookie alone is now refused unless its `Origin` is the console's own (or listed in `NETRA_WS_ALLOWED_ORIGINS`), or, with no `Origin`, its `Sec-Fetch-Site` is not `same-site` or `cross-site`. Bearer-token callers are unaffected.
+
 - **The controller accepted the same value for the API key and the agent key.** The agent key is stored on every node, so reusing the admin API key as the agent key handed admin access to anything that could read a node. `netrad` now refuses to start when the two are equal (after trimming); the chart already generates distinct keys.
 
 - **A controller stop did not wait for requests already being served.** `netrad` returned from the HTTP server as soon as shutdown began, so the state store could be closed under a request still writing to it. It now waits for in-flight requests (up to the existing 15 second limit) before it exits.

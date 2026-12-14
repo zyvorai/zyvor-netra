@@ -546,6 +546,11 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			errorJSON(w, http.StatusForbidden, "role "+p.role.String()+" cannot perform this action; "+need.String()+" required")
 			return
 		}
+		if s.cookieCSRF(r) {
+			s.metricsData.rbacDenied.Add(1)
+			errorJSON(w, http.StatusForbidden, "a state-changing request authenticated by the session cookie must come from the console's own origin")
+			return
+		}
 		pattern := r.Pattern
 		if pattern == "" {
 			pattern = r.Method + " " + r.URL.Path
@@ -890,6 +895,11 @@ func (s *Server) gitopsResync(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 409, err.Error())
 		return
 	}
+	// The pipeline records the apply under the fixed actor "gitops"; say who forced it.
+	_ = s.store.AddAudit(models.AuditEvent{
+		At: time.Now().UTC(), Actor: actor(r), Action: "policy.gitops.resync", Target: plan.Namespace + "/" + plan.Name,
+		Details: map[string]any{"risk": plan.Risk, "applied": !plan.Exists || plan.SpecChanged},
+	})
 	writeJSON(w, 200, plan)
 }
 
