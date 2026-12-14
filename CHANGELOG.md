@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`!=` on missing data raised a metric alert.** `NaN != x` evaluated true in the alert expression language although the documented rule is that every comparison with NaN is false, so a rule over a missing metric could fire. It now evaluates false.
 - **A capture record that failed to write partway left a torn pcap record and wrong accounting.** `ArtifactStore.WriteFrame` returned without updating the recorded size, so the artifact's byte count and the session size cap drifted from the file. It now cuts the file back to the last whole record, or records the real size if that fails.
 - **A long netlink overrun reason could be cut in the middle of a character.** `netlinkwatch` truncated the detail of an overrun event at 200 bytes, so a multi-byte character at the boundary produced invalid UTF-8. It now cuts on a character boundary.
 - **The CPU collector never forgot cores that went offline.** After a CPU hot-unplug its previous counters stayed in memory, and a core that came back later was measured against stale counters, giving one wrong utilisation sample. Counters for cores missing from `/proc/stat` are now dropped.

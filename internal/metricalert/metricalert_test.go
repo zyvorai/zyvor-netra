@@ -55,6 +55,18 @@ func TestExprEval(t *testing.T) {
 	}
 }
 
+func TestNaNNotEqualIsFalse(t *testing.T) {
+	for _, src := range []string{"$m != 1", "1 != $m", "$m != $m", "$m == 1", "$m < 1"} {
+		e, err := Compile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := e.Eval(func(string) float64 { return math.NaN() }); got != 0 {
+			t.Errorf("%s over NaN = %v, want 0", src, got)
+		}
+	}
+}
+
 func TestDefaultRulesCompile(t *testing.T) {
 	rs := DefaultRules()
 	if len(rs) < 40 {
