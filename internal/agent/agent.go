@@ -167,6 +167,9 @@ type Agent struct {
 	scans         map[string]models.MapScanStat
 	activeCapture *models.CaptureSpec
 	captureCancel context.CancelFunc
+	// captureDone closes when the running stream goroutine exits, so applyCapture
+	// can restart a stream that died (dial/write failure) under an unchanged spec.
+	captureDone chan struct{}
 	// captureBackendErr records why the most recent applyCapture failed to
 	// start the requested backend (e.g. "afpacket:CAP_NET_RAW", "ebpf:
 	// capture_spec map unavailable"), or "" when the active/most recent
@@ -3283,7 +3286,7 @@ func (a *Agent) applyCapture(ctx context.Context, desired *models.CaptureSpec) e
 		}
 		return nil
 	}
-	if a.activeCapture != nil && *a.activeCapture == *desired {
+	if a.activeCapture != nil && *a.activeCapture == *desired && !a.captureStreamEnded() {
 		return nil
 	}
 	value, err := buildCaptureSpecValue(*desired)
@@ -3428,8 +3431,27 @@ func (a *Agent) startCaptureStream(parentCtx context.Context, desired models.Cap
 	}
 	a.captureBackendErr = ""
 	a.captureCancel = cancel
-	go a.runCaptureStream(ctx, be)
+	done := make(chan struct{})
+	a.captureDone = done
+	go func() {
+		defer close(done)
+		a.runCaptureStream(ctx, be)
+	}()
 	return nil
+}
+
+// captureStreamEnded reports whether the stream goroutine started for the
+// active capture has already exited.
+func (a *Agent) captureStreamEnded() bool {
+	if a.captureDone == nil {
+		return false
+	}
+	select {
+	case <-a.captureDone:
+		return true
+	default:
+		return false
+	}
 }
 
 func (a *Agent) stopCaptureStream() {
