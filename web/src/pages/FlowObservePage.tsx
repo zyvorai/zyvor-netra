@@ -1,11 +1,12 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { copyText } from '../lib/toast';
 import { navigate, useRoute } from '../hooks/useInvestigation';
 import ErrorNote from '../components/ui/ErrorNote';
+import { latestTicket } from '../lib/latest';
 
 type HistoryRec = {
   observedAt?: string;
@@ -60,7 +61,10 @@ export default function FlowObservePage() {
   const [tick, setTick] = useState(0);
   const [copied, setCopied] = useState(false);
 
+  // Each filter keystroke starts a load; only the newest answer may update the boards.
+  const nextLoad = useRef(latestTicket()).current;
   const load = useCallback(() => {
+    const current = nextLoad();
     const hq = new URLSearchParams({ since, limit: String(limit) });
     if (namespace) hq.set('namespace', namespace);
     if (pod) hq.set('pod', pod);
@@ -83,6 +87,7 @@ export default function FlowObservePage() {
       api<WorkloadEvents>(`/api/v1/insights/workload-events${weq.toString() ? `?${weq}` : ''}`).catch(() => ({ events: [] })),
     ])
       .then(([h, r, t, p, k, w]) => {
+        if (!current()) return;
         setHistory(h);
         setRed(r);
         setTraces(t);
@@ -92,7 +97,7 @@ export default function FlowObservePage() {
         setErr('');
         setTick((n) => n + 1);
       })
-      .catch((e) => setErr(String(e.message || e)));
+      .catch((e) => { if (current()) setErr(String(e.message || e)); });
   }, [since, limit, namespace, pod, peer, protocol, app, node]);
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { groupDigits } from '../lib/groupDigits';
 import { navigate } from '../hooks/useInvestigation';
@@ -10,6 +10,7 @@ import { monoAgeLabels } from '../lib/monoAge';
 import { countTone } from '../components/kit/tone';
 import { useSeries } from '../components/kit/useSeries';
 import ErrorNote from '../components/ui/ErrorNote';
+import { latestTicket } from '../lib/latest';
 
 // Pairs each kfree_skb row with its age against the newest row of the same node (the stamp is the kernel monotonic clock).
 const withAges = (rows: any[]) => { const ages = monoAgeLabels(rows.map((r) => r.lastSeenNs)); return rows.map((d, i) => ({ d, age: ages[i] })); };
@@ -22,8 +23,11 @@ export default function Drops() {
   const [tcpEvents, setTcpEvents] = useState<any>();
   const [kernelWindow, setKernelWindow] = useState('5m');
   const [err, setErr] = useState('');
-  const load = () =>
-    Promise.all([
+  // Changing the diagnostic window starts a new load; an older window's slower answer must not overwrite it.
+  const nextLoad = useRef(latestTicket()).current;
+  const load = () => {
+    const current = nextLoad();
+    return Promise.all([
       api<any>('/api/v1/ebpf/drops?limit=100'),
       api<any>('/api/v1/ebpf/diagnose?limit=50'),
       api<any>(`/api/v1/ebpf/kernel-network?window=${encodeURIComponent(kernelWindow)}`),
@@ -31,6 +35,7 @@ export default function Drops() {
       api<any>('/api/v1/ebpf/tcp-events').catch(() => null),
     ])
     .then(([d, x, k, di, te]) => {
+      if (!current()) return;
       setData(d);
       setDiag(x);
       setKernel(k);
@@ -38,7 +43,8 @@ export default function Drops() {
       setTcpEvents(te);
       setErr('');
     })
-    .catch((e) => setErr(String(e)));
+    .catch((e) => { if (current()) setErr(String(e)); });
+  };
   useEffect(() => {
     load();
     const t = setInterval(load, 5000);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { navigate } from '../hooks/useInvestigation';
 import LiveFlowTerminal from '../components/LiveFlowTerminal';
@@ -12,6 +12,8 @@ import { ToneDot } from '../components/kit/tone';
 import { Boxes, MousePointerClick } from 'lucide-react';
 import ErrorNote from '../components/ui/ErrorNote';
 import { useMessage } from '../hooks/useMessage';
+import { runOnceSafe } from '../lib/runOnce';
+import { latestTicket } from '../lib/latest';
 
 type Kind = 'pod' | 'vm';
 type Detail = {
@@ -49,6 +51,12 @@ export default function Workloads({ kind }: { kind: Kind }) {
   const [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(50);
   const [consoleEnabled, setConsoleEnabled] = useState(false);
   const title = kind === 'pod' ? 'Pods' : 'VMs';
+  // One state-changing request at a time, and any failure shown (these used to reject unhandled and the page stayed silent).
+  const mutating = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const once = (fn: () => Promise<unknown>) => void runOnceSafe(mutating, fn, failMsg, setBusy);
+  const nextOpen = useRef(latestTicket()).current;
+  const nextList = useRef(latestTicket()).current;
 
   const nsTrim = ns.trim();
   const nsIsGlob = hasGlob(nsTrim);
@@ -64,7 +72,9 @@ export default function Workloads({ kind }: { kind: Kind }) {
     try {
       const qs = apiNs ? `?namespace=${encodeURIComponent(apiNs)}` : '';
       const path = kind === 'pod' ? `/api/v1/pods${qs}` : `/api/v1/vms${qs}`;
+      const current = nextList();
       const x = await api<any>(path);
+      if (!current()) return;
       setItems(x.items || []);
       setLoaded(x);
     } catch (e) {
@@ -86,13 +96,14 @@ export default function Workloads({ kind }: { kind: Kind }) {
     setCandidate('');
     setReceipt(null);
     setMsg('');
+    const current = nextOpen();
     try {
-      setDetail(
-        await api<Detail>(
-          `/api/v1/workloads/${kind}/${encodeURIComponent(x.namespace)}/${encodeURIComponent(x.name)}`
-        )
+      const d = await api<Detail>(
+        `/api/v1/workloads/${kind}/${encodeURIComponent(x.namespace)}/${encodeURIComponent(x.name)}`
       );
+      if (current()) setDetail(d);
     } catch (e) {
+      if (!current()) return;
       failMsg(e);
     }
   }
@@ -301,16 +312,16 @@ export default function Workloads({ kind }: { kind: Kind }) {
             </p>
             {detail.policyNote && <p className="kit-caption">{detail.policyNote}</p>}
             <div className="toolbar">
-              <button className="danger" onClick={lockdown} disabled={detail.lockedDown}>
+              <button className="danger" onClick={() => once(lockdown)} disabled={detail.lockedDown || busy}>
                 Lock down
               </button>
-              <button className="btn-success" onClick={unlock} disabled={!detail.lockedDown}>
+              <button className="btn-success" onClick={() => once(unlock)} disabled={!detail.lockedDown || busy}>
                 Unlock
               </button>
-              <button className="btn-secondary" onClick={preflight} disabled={!candidate}>
+              <button className="btn-secondary" onClick={() => once(preflight)} disabled={!candidate || busy}>
                 Preflight
               </button>
-              <button className="primary" onClick={apply} disabled={!receipt?.receipt?.token}>
+              <button className="primary" onClick={() => once(apply)} disabled={!receipt?.receipt?.token || busy}>
                 Apply
               </button>
             </div>

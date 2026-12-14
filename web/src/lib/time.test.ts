@@ -37,3 +37,21 @@ describe('absoluteTime', () => {
     expect(toDate(0)?.getTime()).toBe(0);
   });
 });
+
+describe('relativeTime unit boundaries', () => {
+  it('never rounds up into a unit that is not reached yet', () => {
+    expect(relativeTime(now - 3599 * 1000, now)).toBe('59m ago');
+    expect(relativeTime(now - 86399 * 1000, now)).toBe('23h ago');
+    expect(relativeTime(now - 59 * 1000, now)).toBe('59s ago');
+  });
+});
+
+import { shortDuration } from './time';
+describe('shortDuration', () => {
+  it('rounds down at every unit boundary', () => {
+    expect(shortDuration(59.9)).toBe('59s');
+    expect(shortDuration(3599)).toBe('59m');
+    expect(shortDuration(5400)).toBe('1.5h');
+    expect(shortDuration(NaN)).toBe('—');
+  });
+});

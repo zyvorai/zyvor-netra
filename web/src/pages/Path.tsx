@@ -6,6 +6,7 @@ import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
 import { useSeries } from '../components/kit/useSeries';
 import ErrorNote from '../components/ui/ErrorNote';
+import { hasEdgeIntel } from '../lib/edgeIntel';
 
 const ms = (us:number|undefined) => ((us||0)/1000).toFixed((us||0)>=100000?0:1);
 const pct = (n:number,d:number) => d ? `${(n*100/d).toFixed(0)}%` : '0%';
@@ -78,8 +79,8 @@ export default function Path(){
     <section className="card span3">
       <p className="eyebrow">EDGE TCP INTEL</p><h2 className="card-title">Edge-observed handshake &amp; RTT (TCX, pre-NAT-visible)</h2>
       <p>Distinct from the socket-observed TCP pressure/connect data above (sockops, post-NAT): this comes from a passive TCX observer that also sees forwarded/NAT'd flows the local socket layer never attaches to. Off unless the agent's edge-intel BPF object attached (<code>NETRA_EDGE_INTEL</code>).</p>
-      {!data?.edgeIntel && <p className="empty-state">No edge-intel data reported — likely off or unattached on every node.</p>}
-      {data?.edgeIntel && <div className="metrics">
+      {data && !hasEdgeIntel(data.edgeIntel) && <p className="empty-state">No edge-intel data reported — likely off or unattached on every node.</p>}
+      {data && hasEdgeIntel(data.edgeIntel) && <div className="metrics">
         <div><b>{edgeHandshake.count}</b><span>handshakes timed</span></div>
         <div><b>{nsToMs(edgeHandshake.avgNs)} ms</b><span>avg handshake</span></div>
         <div><b>{nsToMs(edgeHandshake.maxNs)} ms</b><span>max handshake</span></div>

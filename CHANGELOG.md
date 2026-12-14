@@ -10,6 +10,29 @@
 - **A NetworkPolicy rule with protocol ANY (the default) never matched any packet.** The datapath looks a rule up by the packet's real protocol number and has no wildcard step for protocol, but the agent wrote protocol ANY as protocol 0. A deny rule with no protocol did nothing, and an allow rule with no protocol did nothing, so a workload in default-deny stayed fully blocked despite its allow rules. ANY is now written once for TCP and once for UDP, for both the legacy peer deny and the v2 rules. ICMP and other protocols are not matched by a NetworkPolicy rule.
 
 - **A per-port NetworkPolicy peer deny never matched.** The datapath compares the key's port bytes against the packet's big-endian port, but the legacy deny writer stored the port in host order, so a deny for port 443 was keyed as 0xBB01 and only ports whose two bytes are equal could ever match. The v2 rule writer already converted; the legacy writer now does too. Denies with no port were unaffected.
+- **Network health said "No agent is reporting" and hid the error when only the agent list failed.** The page polls a light set of calls every 5s and the heavy agent list every 30s, but both wrote one shared error that the next light success cleared, and an unread (failed) agent list looked like an empty one. Each loader now keeps its own error, and the no-agent headline appears only after the list was read and is empty.
+
+- **Policies, Drop diagnostics and Flow observe could show the answer for an older filter.** Typing a namespace (Policies, Flow observe filters) or changing the diagnostic window (Drops) started overlapping requests, and a slow older response could arrive last and replace the newer one while the controls showed the new value. Policy history had the same race when clicking through policies. Only the newest response now updates the page.
+
+- **A background poll could put a just-removed firewall rule back on screen.** The 5s refresh and the refresh after an add/remove ran side by side, and a poll that started before the change could finish after it and overwrite the new rule list with the old one, so the operator saw the deleted rule still present. Only the newest refresh now applies.
+
+- **Double-clicking a Firewall action sent it twice.** Add/remove buttons, the enforcement lease, and default-deny activation could be submitted repeatedly; default-deny uses a one-shot plan token, so the second refusal replaced the first one's success. These now run one request at a time.
+
+- **The Lease clock, Deny census and the two drift boards on the Firewall and Health pages showed their all-clear wording when the controller did not answer.** A failed request was swallowed, so the cards read "No enforce lease", "0 deny entries" or "No namespace drift observed yet" — a claim about enforcement state the page did not know. They now say they are loading, or could not be loaded.
+
+- **Switching Live counters / Flow history after a preview made the headline claim there were no matches.** The match count and the result tables were chosen by the selector, so after running a live preview with hits and flipping the selector, the headline read "No retained or live matches for this proposal" and the hits disappeared until the next run. They now follow the result that was actually fetched.
+
+- **The Connect latency page's Edge TCP intel card showed "0 handshakes timed, 0.0 ms avg RTT" on installs where edge intel is off.** The controller always sends an `edgeIntel` object (empty when no agent attached it), and the page treated its presence as data, so the "likely off or unattached" note never appeared. The card now shows measurements only when a bucket or counter has samples.
+
+- **Lock down, Unlock, Preflight and Apply on Workloads failed silently.** The four actions had no error handling, so a refused request (expired receipt, permission, controller error) became an unhandled rejection and the page showed nothing, or stayed on an older message. Failures are now shown, and the buttons run one request at a time.
+
+- **Clicking through workloads quickly could show the wrong one.** Each click fetched its detail, and a slow older answer could land after a newer click and replace the entity panel (with its Lock down / Unlock buttons) for a different workload. The same applied to the list when the namespace filter changed. Only the newest response is applied.
+
+- **A double click on Apply CRD sent the apply twice and showed the failure.** The preflight receipt is one-shot, so the second request was refused and its error replaced the first one's "Policy applied" message although the policy had been applied. Apply, Server dry-run, Delete, Rollback and GitOps Resync now run one at a time and their buttons are disabled while one is running.
+
+- **Running "Server dry-run" after Preflight made the next Apply fail.** The Policies editor was replaced with the server's re-serialised object, but the preflight receipt is bound to the exact bytes it was issued for, so Apply answered "preflight receipt ... does not match this exact policy body". A dry-run now leaves the editor text alone.
+
+- **Times just under a minute/hour/day boundary read one unit too high.** A 59m59s-old alert showed "60m", a 23h59m event "24h ago", and an alert with a missing start time showed "NaNd". Relative and short durations now round down, and a missing time shows a dash.
 
 - **The controller accepted the same value for the API key and the agent key.** The agent key is stored on every node, so reusing the admin API key as the agent key handed admin access to anything that could read a node. `netrad` now refuses to start when the two are equal (after trimming); the chart already generates distinct keys.
 
