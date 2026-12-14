@@ -182,6 +182,11 @@ check "the agent is waited for until its rollout completes too" \
   grep -q 'deploy_wait_ready daemonset/netra-agent "app.kubernetes.io/name=netra-agent" "$AGENT_IMAGE"' "$rendered"
 check "the fragile 180 s rollout status command is gone" bash -c '! grep -q "kubectl .*rollout status" "$0"' "$rendered"
 
+# Free-text values go to helm with --set-string: --set splits on commas ("eth0,eth1"
+# fails with `key "eth1" has no value`) and turns "1e3" or "true" into a number or bool.
+check "interface lists and keys are passed with --set-string" bash -c '
+  ! grep -qE -- "--set \"?(agent\.(xdpI|i)nterfaces|auth\.(apiKey|agentKey))=" "$0"' "$rendered"
+
 echo
 echo "deploy guards: ${pass} passed, ${fail} failed"
 [[ "$fail" -eq 0 ]] || exit 1

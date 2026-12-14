@@ -280,9 +280,9 @@ if [[ "\$PROFILE" != "quick" ]]; then
   fi
 fi
 
-HELM_AUTH=(--set "auth.apiKey=\$API_KEY" --set "auth.agentKey=\$AGENT_KEY")
+HELM_AUTH=(--set-string "auth.apiKey=\$API_KEY" --set-string "auth.agentKey=\$AGENT_KEY")
 if [[ "\$ALLOW_UNAUTH" == "true" ]]; then
-  HELM_AUTH=(--set auth.allowUnauthenticated=true --set auth.apiKey="" --set auth.agentKey="")
+  HELM_AUTH=(--set auth.allowUnauthenticated=true --set-string auth.apiKey="" --set-string auth.agentKey="")
 fi
 
 AGENT_SET=(--set agent.enabled=false)
@@ -297,10 +297,10 @@ fi
 
 IFACE_SET=()
 if [[ -n "\$AGENT_INTERFACES" ]]; then
-  IFACE_SET+=(--set "agent.interfaces=\$AGENT_INTERFACES")
+  IFACE_SET+=(--set-string "agent.interfaces=\$AGENT_INTERFACES")
 fi
 if [[ -n "\$AGENT_XDP_INTERFACES" ]]; then
-  IFACE_SET+=(--set "agent.xdpInterfaces=\$AGENT_XDP_INTERFACES")
+  IFACE_SET+=(--set-string "agent.xdpInterfaces=\$AGENT_XDP_INTERFACES")
 fi
 
 # Serve one self-signed cert across controller restarts so API clients can pin it
