@@ -75,11 +75,11 @@ func Match(agents []models.AgentStatus, limit int) Result {
 			continue
 		}
 		for _, st := range a.Stats {
-			if out.Count >= limit {
-				out.Capped = true
-				return finalize(out)
-			}
 			if st.Port == 853 {
+				if out.Count >= limit {
+					out.Capped = true
+					return finalize(out)
+				}
 				out.Hits = append(out.Hits, Hit{
 					Kind: KindDoT, DestIP: st.DestinationIP, Port: 853, Protocol: st.Protocol,
 					Node: a.Node, Namespace: st.Namespace, Pod: st.Pod, Packets: st.Packets,
@@ -90,11 +90,11 @@ func Match(agents []models.AgentStatus, limit int) Result {
 			}
 		}
 		for _, c := range a.ConnectionAttempts {
-			if out.Count >= limit {
-				out.Capped = true
-				return finalize(out)
-			}
 			if c.RemotePort == 853 {
+				if out.Count >= limit {
+					out.Capped = true
+					return finalize(out)
+				}
 				out.Hits = append(out.Hits, Hit{
 					Kind: KindDoT, DestIP: c.RemoteIP, Port: 853, Protocol: c.Protocol,
 					Node: a.Node, Namespace: c.Namespace, Pod: c.Pod, Packets: c.Attempts,
@@ -105,10 +105,11 @@ func Match(agents []models.AgentStatus, limit int) Result {
 			}
 		}
 		scanHosts := func(host, kind, ns, pod string, pkts uint64) {
-			if out.Count >= limit {
-				return
-			}
 			if label, ok := lookupDoH(catalog, host); ok {
+				if out.Count >= limit {
+					out.Capped = true
+					return
+				}
 				out.Hits = append(out.Hits, Hit{
 					Kind: KindDoH, Host: host, Node: a.Node, Namespace: ns, Pod: pod,
 					Packets: pkts, Label: label + " (" + kind + ")",
