@@ -64,21 +64,16 @@ func Build(agents []models.AgentStatus, feed []intel.Entry, limit int) Result {
 	}
 
 	seen := map[string]bool{}
+	// Every hit is collected, then ranked, and only then cut to the limit:
+	// cutting in arrival order would drop a threat-intel hit read from a later
+	// agent in favour of earlier medium-severity heuristic rows.
 	add := func(h Hit) {
 		key := h.Kind + "|" + h.Host + "|" + h.Namespace + "|" + h.Pod
-		if seen[key] || len(out.Hits) >= limit {
-			if len(out.Hits) >= limit {
-				out.Capped = true
-			}
+		if seen[key] {
 			return
 		}
 		seen[key] = true
 		out.Hits = append(out.Hits, h)
-		if strings.HasPrefix(h.Kind, "intel") {
-			out.Intel++
-		} else {
-			out.Heuristic++
-		}
 	}
 
 	for _, a := range agents {
@@ -135,12 +130,23 @@ func Build(agents []models.AgentStatus, feed []intel.Entry, limit int) Result {
 		}
 	}
 
-	sort.Slice(out.Hits, func(i, j int) bool {
+	sort.SliceStable(out.Hits, func(i, j int) bool {
 		if out.Hits[i].Severity != out.Hits[j].Severity {
 			return sev(out.Hits[i].Severity) > sev(out.Hits[j].Severity)
 		}
 		return out.Hits[i].Host < out.Hits[j].Host
 	})
+	if len(out.Hits) > limit {
+		out.Hits = out.Hits[:limit]
+		out.Capped = true
+	}
+	for _, h := range out.Hits {
+		if strings.HasPrefix(h.Kind, "intel") {
+			out.Intel++
+		} else {
+			out.Heuristic++
+		}
+	}
 	out.Count = len(out.Hits)
 	return out
 }

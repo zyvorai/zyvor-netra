@@ -22,6 +22,10 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 - **Guaranteed-QoS pods had no pod UID, container ID or QoS class in the process view.** The cgroup parser only matched `kubepods-<qos>-pod<uid>.slice` and `kubepods/<qos>/pod<uid>`, but the kubelet puts guaranteed pods directly under the kubepods root (`kubepods-pod<uid>.slice`, `kubepods/pod<uid>`), so those processes were classed as non-Kubernetes. The QoS directory is now optional and its absence means guaranteed.
 
+- **IPv4-mapped destinations (`::ffff:203.0.113.5`) were handled as IPv6 in policy drafts, simulation and blast radius.** Recommended CiliumNetworkPolicy and zero-trust drafts wrote them as an IPv6 `/128` that matches no IPv4 traffic, the policy simulator answered "denied" for an edge that a matching IPv4 `toCIDR` allows, and the policy blast radius said there was no observed traffic to a CIDR that the same host was using. Addresses are now unmapped before building the CIDR or testing membership.
+
+- **The DNS intel board dropped threat-intel hits in favour of earlier heuristic rows when it hit its limit.** Hits were cut in the order agents were read and sorted afterwards, so with more than the limit of failure-ratio or DGA-looking rows from one node, a high-severity feed match from a later node was left out (and the list was marked capped). All hits are now ranked first and the most severe kept.
+
 - **The encrypted-DNS board mis-reported its cap.** It set `capped` as soon as it looked at another row after reaching the limit, even when that row was not a match, and never set it when a DoH match was dropped at the limit, so a truncated list looked complete and a complete one looked truncated. `capped` is now set exactly when a match is left out.
 
 - **Shadow-SaaS reported a sanctioned host as unknown when its HTTP Host carried a port.** The Host value the agent records keeps `:8080`, so `github.com:8080` never matched the sanctioned suffix `github.com` and appeared as an unknown destination, and one host could appear as several rows (`example.net` and `example.net:8080`). The port is now stripped before matching and aggregation.
