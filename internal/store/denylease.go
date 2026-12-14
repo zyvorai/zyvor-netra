@@ -128,8 +128,11 @@ func (s *Store) LeaseHistory(owner string, since time.Time, limit int) []models.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.normalizeLocked(time.Now())
-	if limit <= 0 || limit > maxLeaseEvents {
+	if limit <= 0 {
 		limit = 200
+	}
+	if limit > maxLeaseEvents {
+		limit = maxLeaseEvents
 	}
 	out := []models.LeaseEvent{}
 	for i := len(s.leaseEvents) - 1; i >= 0 && len(out) < limit; i-- {

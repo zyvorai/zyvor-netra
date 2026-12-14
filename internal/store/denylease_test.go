@@ -308,3 +308,18 @@ func TestDenysetRejectedRequestKeepsRateBudget(t *testing.T) {
 		t.Fatalf("rejected request consumed rate budget: %v", err)
 	}
 }
+
+func TestLeaseHistoryClampsLimit(t *testing.T) {
+	s := New()
+	s.mu.Lock()
+	for i := 0; i < 500; i++ {
+		s.leaseEvents = append(s.leaseEvents, models.LeaseEvent{At: time.Now(), Action: "create", Owner: "o"})
+	}
+	s.mu.Unlock()
+	if n := len(s.LeaseHistory("o", time.Time{}, maxLeaseEvents+50)); n != 500 {
+		t.Fatalf("limit above max returned %d, want 500", n)
+	}
+	if n := len(s.LeaseHistory("o", time.Time{}, 0)); n != 200 {
+		t.Fatalf("default limit returned %d, want 200", n)
+	}
+}
