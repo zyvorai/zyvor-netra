@@ -8,6 +8,8 @@ import (
 	"unicode/utf8"
 )
 
+var oneLine = strings.NewReplacer("\r", " ", "\n", " ")
+
 // Title builds a short one-line subject suitable for email/SMS headers.
 func Title(ev Event) string {
 	sev := strings.ToUpper(ev.Severity)
@@ -22,7 +24,9 @@ func Title(ev Event) string {
 	if subj == "" {
 		subj = ev.Source
 	}
-	return fmt.Sprintf("[Netra][%s] %s · %s", sev, kind, subj)
+	// Subject and kind come from cluster object names and rule text; a line
+	// break would end the email header and let the rest add headers (Bcc).
+	return oneLine.Replace(fmt.Sprintf("[Netra][%s] %s · %s", sev, kind, subj))
 }
 
 // Plain builds a multi-line human-readable body for email, SMS, WhatsApp.

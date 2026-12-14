@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **An alert subject could add headers to the notification email, and a stalled mail server hung the worker.** The email subject is built from the event's subject and kind, which come from cluster object names and rule text, and was written into the SMTP headers unescaped, so a line break in it could add a `Bcc:` header. Line breaks are now replaced with spaces in the title. The SMTP session also had no I/O deadline (only the dial honoured the context), so a server that accepted the connection and never answered blocked its dispatcher worker forever; the session is now bounded by the send's deadline.
+
 - **The chat-ops client could forward its API key to another origin on a redirect.** `chatops.Client` followed redirects, and Go strips `Authorization` only when the host name changes, so a redirect to another port on the controller's host carried `NETRA_CHATOPS_API_KEY` (and replayed a 307 body). A redirect is now returned as a plain 3xx response, which the chat commands already report as a failure.
 
 - **The capture limit now holds under simultaneous starts, and `maxPps` has a ceiling.** The cluster-wide limit of 25 sessions was checked in one store call and set in another, so a burst of starts could each see a free slot and exceed it (the new test overshot the limit in about half of 30 runs on the old code). Both start paths now check and set under one lock (`Store.TrySetCapture`), expiring finished sessions first; replacing a node's own capture is still always allowed. A `maxPps` above 100000 is refused with 400 instead of being passed to the limiter as a near-unlimited rate.
