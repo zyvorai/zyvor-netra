@@ -13,7 +13,15 @@ const PREFERS_REDUCED_MOTION =
  * would skip the animation and leave the half-way figure up for good.
  */
 export function countUpStart(displayed: number, target: number): number | null {
-  return displayed === target || !Number.isFinite(displayed) ? null : displayed;
+  if (displayed === target || !Number.isFinite(displayed)) return null;
+  // First real value after a loading zero: show it, do not count up from 0
+  // (that flashed half-way figures like 6.2 for a tile that settles at 17).
+  if (displayed === 0) return null;
+  // A live number that moved by under 2% just ticks to the new value; rolling
+  // every digit on each refresh makes a busy dashboard shimmer.
+  const scale = Math.max(Math.abs(displayed), Math.abs(target));
+  if (Math.abs(target - displayed) / scale < 0.02) return null;
+  return displayed;
 }
 
 /**

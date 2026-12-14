@@ -93,12 +93,14 @@
   /* Type scale. Headings and figures read from these so every page shrinks or
      grows together. System fonts only: nothing is downloaded. */
   --fs-body: 15px;
-  --fs-lede: clamp(16px, 1.4vw, 19px);
+  --fs-lede: clamp(15px, 1.2vw, 17px);
+  --fs-lede-page: 14.5px;
   --fs-link: 15px;
-  --fs-h1: clamp(34px, 4.4vw, 52px);
+  --fs-h1: clamp(30px, 3.8vw, 44px);
+  --fs-h1-page: clamp(24px, 2.4vw, 30px);
   --fs-h2: clamp(21px, 1.9vw, 26px);
   --fs-h3: 18px;
-  --fs-figure: clamp(21px, 2vw, 30px);
+  --fs-figure: clamp(20px, 1.7vw, 26px);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Display", "Inter", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
@@ -654,11 +656,6 @@ main {
 }
 .hero { max-width: 900px; }
 .page-hero { animation: fadeRise 0.45s var(--ease-apple) both; }
-/* Inner pages: a compact header so the data starts in the first screen.
-   The Overview keeps the large .hero. */
-.page-hero { margin: 8px 0 20px; }
-.page-hero h1 { font-size: clamp(28px, 3.2vw, 38px); margin: 4px 0 8px; max-width: 28ch; }
-.page-hero p { font-size: 16px; max-width: 76ch; }
 .hero h1,
 .page-hero h1 {
   text-wrap: balance;
@@ -680,6 +677,18 @@ main {
   margin: 0;
   max-width: 68ch;
 }
+/* Inner pages: a compact header so the data starts in the first screen.
+   The Overview keeps the large .hero. These rules sit after the shared
+   .hero/.page-hero rules on purpose: same specificity, later wins. */
+.page-hero { margin: 4px 0 16px; }
+.page-hero h1 {
+  font-size: var(--fs-h1-page);
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+  margin: 2px 0 6px;
+  max-width: 34ch;
+}
+.page-hero p { font-size: var(--fs-lede-page); line-height: 1.4; max-width: 84ch; }
 
 .eyebrow {
   font-size: 12px !important;
@@ -864,11 +873,16 @@ main {
   background: var(--bg-elevated);
   border: 1px solid var(--hairline-1);
   border-radius: var(--radius-xl);
-  padding: 28px;
+  padding: 22px 24px;
   box-shadow: var(--card-shadow);
   position: relative;
   /* visible so metric/toolbar labels are not clipped at the card edge */
   overflow: visible;
+  transition: border-color 0.2s var(--ease-apple), box-shadow 0.2s var(--ease-apple);
+}
+/* A quiet lift so the card under the pointer reads as the focus. */
+.card:hover {
+  border-color: color-mix(in srgb, var(--apple-link) 28%, var(--hairline-1));
 }
 .card h2 {
   font-size: var(--fs-h2);
