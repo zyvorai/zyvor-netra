@@ -367,10 +367,17 @@ func (d *Detector) Snapshot() Snapshot {
 	for k, v := range d.findingsTotal {
 		counts[k] = v
 	}
+	var active uint64
+	cutoff := time.Now().Add(-d.cfg.FindingsTTL)
+	for _, f := range d.findings {
+		if !f.LastSeen.Before(cutoff) { // expired: Findings() does not list it either
+			active++
+		}
+	}
 	return Snapshot{
 		QueriesSeen:    d.queriesSeen,
 		DomainsTracked: uint64(d.states.len()),
-		ActiveFindings: uint64(len(d.findings)),
+		ActiveFindings: active,
 		FindingsTotal:  counts,
 	}
 }

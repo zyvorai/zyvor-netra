@@ -294,3 +294,21 @@ func TestFindingsOrderIsDeterministic(t *testing.T) {
 		}
 	}
 }
+
+func TestSnapshotActiveFindingsAppliesTTL(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.NXDomainMinCount = 3
+	cfg.NXDomainRatio = 0.5
+	cfg.FindingsTTL = time.Millisecond
+	d := New(cfg)
+	base := time.Now().Add(-time.Hour)
+	for i := 0; i < 5; i++ {
+		d.Observe(Query{Name: "stale.example.com", RCode: RCodeNXDomain, Timestamp: base.Add(time.Duration(i) * time.Second)})
+	}
+	if n := len(d.Findings()); n != 0 {
+		t.Fatalf("Findings() = %d, want 0", n)
+	}
+	if got := d.Snapshot().ActiveFindings; got != 0 {
+		t.Fatalf("ActiveFindings = %d for expired findings, want 0", got)
+	}
+}

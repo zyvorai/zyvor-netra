@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The DNS detector counted expired findings as active.** `Snapshot().ActiveFindings` included findings past their TTL until the next periodic sweep, while `Findings()` already hid them, so the counter and the list disagreed. The snapshot now applies the TTL like the list does.
 - **An SLO that breached again soon after recovering raised no new alert, and the reported burn rate could be the lowest.** The duplicate-suppression state was kept after an SLO stopped breaching, so a re-breach within ten sweep periods was swallowed. With several matching windows the last one set the reported burn rate instead of the highest. The state is now cleared on recovery and the highest rate is reported.
 - **Metric alert notifications and the saved silence file came out in random order.** `Evaluate` published events in Go map order and `saveSilences` wrote silences in map order, so the same input produced a different notification order and a different file on every run. Both are now sorted (events by node, chart and dimension; silences by ID).
 - **`!=` on missing data raised a metric alert.** `NaN != x` evaluated true in the alert expression language although the documented rule is that every comparison with NaN is false, so a rule over a missing metric could fire. It now evaluates false.
