@@ -131,6 +131,16 @@ func Build(agents []models.AgentStatus, limit int) Result {
 		}
 	}
 
+	// Identities in one namespace that share a ServiceAccount (common: "default")
+	// would all be named netra-id-<sa>, and applying one drafted policy would
+	// overwrite another. Disambiguate only where names actually collide.
+	nameUse := map[string]int{}
+	for _, g := range by {
+		if len(g.sni) > 0 {
+			nameUse[g.ns+"/"+sanitize(g.sa)]++
+		}
+	}
+
 	var drafts []insights.ZeroTrustDraft
 	for _, g := range by {
 		if len(g.sni) == 0 {
@@ -163,7 +173,7 @@ func Build(agents []models.AgentStatus, limit int) Result {
 			"apiVersion": "cilium.io/v2",
 			"kind":       "CiliumNetworkPolicy",
 			"metadata": map[string]any{
-				"name":      "netra-id-" + sanitize(g.sa),
+				"name":      policyName(g.sa, g.sel, nameUse[g.ns+"/"+sanitize(g.sa)] > 1),
 				"namespace": g.ns,
 				"labels": map[string]string{
 					"app.kubernetes.io/managed-by": "netra",
@@ -206,7 +216,10 @@ func Build(agents []models.AgentStatus, limit int) Result {
 		if drafts[i].Namespace != drafts[j].Namespace {
 			return drafts[i].Namespace < drafts[j].Namespace
 		}
-		return drafts[i].Title < drafts[j].Title
+		if drafts[i].Title != drafts[j].Title {
+			return drafts[i].Title < drafts[j].Title
+		}
+		return drafts[i].ID < drafts[j].ID
 	})
 	capped := false
 	if len(drafts) > limit {
@@ -248,7 +261,16 @@ func sanitize(s string) string {
 		out = "sa"
 	}
 	if len(out) > 40 {
-		out = out[:40]
+		out = strings.TrimRight(out[:40], "-")
 	}
 	return out
+}
+
+func policyName(sa string, sel map[string]string, collides bool) string {
+	name := "netra-id-" + sanitize(sa)
+	if collides {
+		sum := sha256.Sum256([]byte(selectorKey(sel)))
+		name += "-" + hex.EncodeToString(sum[:3])
+	}
+	return name
 }
