@@ -11,6 +11,7 @@ package scandetect
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"net/netip"
 	"slices"
 	"strconv"
 	"sync"
@@ -188,6 +189,10 @@ func (d *Detector) SetConfig(cfg Config) {
 func (d *Detector) Observe(e Event) {
 	if e.DstIP == "" || e.Timestamp.IsZero() {
 		return
+	}
+	// ::ffff:a.b.c.d and a.b.c.d are one host: count it once.
+	if a, err := netip.ParseAddr(e.DstIP); err == nil {
+		e.DstIP = a.Unmap().String()
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()

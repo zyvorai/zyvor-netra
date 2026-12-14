@@ -251,3 +251,17 @@ func TestEvictionOrderStaysBounded(t *testing.T) {
 		t.Fatalf("eviction order holds %d keys for %d tracked workloads: it leaks one entry per workload ever seen", len(d.order), len(d.states))
 	}
 }
+
+// An IPv4-mapped IPv6 spelling is the same host as the plain IPv4 address.
+func TestIPv4MappedDestinationIsOneHost(t *testing.T) {
+	d := New(DefaultConfig())
+	base := time.Now()
+	d.Observe(Event{Timestamp: base, Namespace: "ns", Pod: "p", DstIP: "10.0.0.1", DstPort: 80})
+	d.Observe(Event{Timestamp: base.Add(time.Millisecond), Namespace: "ns", Pod: "p", DstIP: "::ffff:10.0.0.1", DstPort: 80})
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	st := d.states[workloadKey{namespace: "ns", pod: "p"}]
+	if len(st.dstIPs) != 1 {
+		t.Fatalf("unique destinations = %d (%v), want 1", len(st.dstIPs), st.dstIPs)
+	}
+}

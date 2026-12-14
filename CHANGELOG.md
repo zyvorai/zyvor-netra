@@ -14,6 +14,8 @@
 
 - **Guaranteed-QoS pods had no pod UID, container ID or QoS class in the process view.** The cgroup parser only matched `kubepods-<qos>-pod<uid>.slice` and `kubepods/<qos>/pod<uid>`, but the kubelet puts guaranteed pods directly under the kubepods root (`kubepods-pod<uid>.slice`, `kubepods/pod<uid>`), so those processes were classed as non-Kubernetes. The QoS directory is now optional and its absence means guaranteed.
 
+- **The scan detector counted `::ffff:10.0.0.1` and `10.0.0.1` as two destinations.** The same host reported in both spellings inflated the unique-destination count that drives the fan-out and lateral-movement findings. Destinations are now normalised to their unmapped form before they are counted.
+
 - **The scan detector's eviction queue grew by one entry for every workload ever seen.** Once the tracked set reached its cap, the queue of insertion order was only compacted when it was completely consumed, which cannot happen while live workloads sit at its tail, so each new pod added a key (and kept its namespace and pod name strings alive) for the life of the process. The consumed prefix is now dropped once it is half the queue.
 
 - **DGA detection skipped registered domains under multi-label public suffixes.** The label tested for the registered domain was the second-to-last label of `example.co.uk`, which is `co`, far below the minimum label length, so a generated name like `q7z8x9k1v2j3hgf.co.uk` (also `.com.au`, `.org.uk`) never produced a DGA finding on its own label. The registered domain's first label is now used.
