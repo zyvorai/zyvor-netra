@@ -215,3 +215,33 @@ func TestReasonDescribe(t *testing.T) {
 		t.Fatalf("expected non-default description, got %q", got)
 	}
 }
+
+// A flow recorded with an IPv4-mapped IPv6 address is the same host as its
+// IPv4 form, and a mapped CIDR names an IPv4 range; neither may slip past a
+// rule because the address families differ.
+func TestCIDRRuleMatchesIPv4MappedForms(t *testing.T) {
+	cases := []struct {
+		name string
+		cidr string
+		dst  string
+		want bool
+	}{
+		{"mapped flow vs v4 rule", "10.0.0.0/8", "::ffff:10.1.2.3", true},
+		{"v4 flow vs mapped rule", "::ffff:10.0.0.0/104", "10.1.2.3", true},
+		{"mapped flow vs mapped rule", "::ffff:10.0.0.0/104", "::ffff:10.1.2.3", true},
+		{"mapped flow outside v4 rule", "10.0.0.0/8", "::ffff:11.1.2.3", false},
+		{"mapped /128 host rule", "::ffff:10.1.2.3/128", "10.1.2.3", true},
+		{"short mapped prefix stays v6", "::ffff:0:0/80", "10.1.2.3", false},
+	}
+	for _, tc := range cases {
+		p := &Policy{Name: tc.name, Deny: []Rule{{Kind: RuleCIDR, CIDRs: []string{tc.cidr}}}}
+		cp, err := p.Validate()
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, _ := cp.Evaluate(Flow{Direction: DirectionEgress, DstIP: netip.MustParseAddr(tc.dst)})
+		if (v == VerdictDeny) != tc.want {
+			t.Errorf("%s: cidr %s dst %s: denied=%v, want %v", tc.name, tc.cidr, tc.dst, v == VerdictDeny, tc.want)
+		}
+	}
+}

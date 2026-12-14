@@ -114,6 +114,10 @@ func compileRule(r Rule) (compiled, error) {
 			if err != nil {
 				return c, fmt.Errorf("parse cidr %q: %w", s, err)
 			}
+			// ::ffff:a.b.c.d/N (N >= 96) names the IPv4 range a.b.c.d/(N-96).
+			if a := pfx.Addr(); a.Is4In6() && pfx.Bits() >= 96 {
+				pfx = netip.PrefixFrom(a.Unmap(), pfx.Bits()-96)
+			}
 			c.cidrs = append(c.cidrs, pfx.Masked())
 		}
 	case RulePort:
@@ -257,7 +261,7 @@ func matchesCompiled(c compiled, f Flow) bool {
 
 	switch c.rule.Kind {
 	case RuleCIDR:
-		ip := f.RemoteIP()
+		ip := f.RemoteIP().Unmap()
 		if !ip.IsValid() {
 			return false
 		}
