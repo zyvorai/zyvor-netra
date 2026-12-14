@@ -4,6 +4,7 @@
 package policypack
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/zyvorai/netra/internal/models"
@@ -50,5 +51,42 @@ func TestBuildSkipsUnsanctioned(t *testing.T) {
 	res := Build(agents, []string{"github.com"}, 10)
 	if res.Count != 0 {
 		t.Fatalf("expected empty, got %+v", res)
+	}
+}
+
+func TestBuildSkipsHostThatIsNotAHostname(t *testing.T) {
+	agents := []models.AgentStatus{{
+		AgentReport: models.AgentReport{
+			Workloads: []models.WorkloadIdentity{{
+				Namespace: "prod", Pod: "api-1", Labels: map[string]string{"app": "api"}, CgroupID: 1,
+			}},
+			TLSMetadata: []models.TLSMetadataStat{
+				{CgroupID: 1, SNI: "x y\n.github.com", Namespace: "prod", Pod: "api-1"},
+				{CgroupID: 1, SNI: "$(id).github.com", Namespace: "prod", Pod: "api-1"},
+				{CgroupID: 1, SNI: "github.com", Namespace: "prod", Pod: "api-1"},
+			},
+		},
+	}}
+	res := Build(agents, []string{"github.com"}, 10)
+	if len(res.Packs) != 1 || len(res.Packs[0].FQDNs) != 1 || res.Packs[0].FQDNs[0] != "github.com" {
+		t.Fatalf("%+v", res.Packs)
+	}
+}
+
+func TestPackNameIsValidAndStable(t *testing.T) {
+	long := map[string]string{"app": strings.Repeat("a", 39) + "-bbbbb"}
+	n := packName(long)
+	if strings.HasSuffix(n, "-") || len(n) > 63 {
+		t.Fatalf("invalid DNS-1123 name %q", n)
+	}
+}
+
+func TestPackNameIsStableWithoutWellKnownKey(t *testing.T) {
+	sel := map[string]string{"tier": "web", "zone": "a", "role": "edge", "x": "y"}
+	first := packName(sel)
+	for i := 0; i < 50; i++ {
+		if got := packName(sel); got != first {
+			t.Fatalf("name changes between calls: %q vs %q", first, got)
+		}
 	}
 }

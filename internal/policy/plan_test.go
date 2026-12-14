@@ -65,3 +65,27 @@ func TestAnalyzeChangeSupportsSpecsAndExpressions(t *testing.T) {
 		t.Fatalf("unexpected plan: %#v", p)
 	}
 }
+
+// An endpointSelector whose matchLabels is empty still selects every endpoint
+// in the namespace, exactly like {}.
+func TestAnalyzeChangeFlagsEmptyMatchLabelsSelector(t *testing.T) {
+	for _, sel := range []string{
+		`{"matchLabels":{}}`,
+		`{"matchLabels":null}`,
+		`{"matchExpressions":[]}`,
+		`{"matchLabels":{},"matchExpressions":[]}`,
+	} {
+		candidate := []byte(`{"metadata":{"name":"eg"},"spec":{"endpointSelector":` + sel + `,"egress":[{"toEntities":["world"]}]}}`)
+		p, err := AnalyzeChange(nil, candidate)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Risk != "critical" {
+			t.Fatalf("selector %s: risk=%s, want critical", sel, p.Risk)
+		}
+	}
+	ok := []byte(`{"metadata":{"name":"eg"},"spec":{"endpointSelector":{"matchLabels":{"app":"x"}},"egress":[{"toEntities":["world"]}]}}`)
+	if p, _ := AnalyzeChange(nil, ok); p.Risk == "critical" {
+		t.Fatalf("a populated selector must not be critical: %s", p.Risk)
+	}
+}

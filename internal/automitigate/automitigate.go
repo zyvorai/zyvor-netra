@@ -362,7 +362,7 @@ func (e *Engine) mitigateSYNFlood(f scandetect.Finding) bool {
 	for _, dst := range f.ExampleDsts {
 		host, _, _ := strings.Cut(dst, ":")
 		addr, err := netip.ParseAddr(host)
-		if err != nil {
+		if err != nil || !blockableDst(host) {
 			continue
 		}
 		entry := models.EBPFSynDropEntry{Address: addr.String(), Direction: "egress"}
