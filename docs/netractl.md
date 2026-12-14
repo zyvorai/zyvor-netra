@@ -75,7 +75,7 @@ If you see `x509: certificate signed by unknown authority`, set
 | `NETRA_CLI_NO_BANNER` | unset | Set any value to hide the Zyvor banner |
 | `NETRA_CLI_COLOR` | auto on TTY | `false` / `0` disables color; `NO_COLOR` also disables |
 | `NETRA_OUTPUT` | unset | Set to `json` to print the `netractl metrics` subcommands as JSON, same as `--json` |
-| `NETRA_CLI_HELP` | unset | Set to `plain` to print `help` without color or banner |
+| `NETRA_CLI_HELP` | unset | Set to `plain` to print the dense one-page `help` listing |
 | `NETRA_SKIP_DOTENV` | unset | Set to `1` to skip reading `~/.netra/env` and `~/.netra/api-key` |
 | `NETRA_CLI_PREFIX` | unset | Default prefix for `install-cli` / post-Helm CLI copy |
 | `NETRA_CHART` | `./helm/netra` | Helm chart path for `install` / `upgrade` / `features` |
