@@ -22,6 +22,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 - **Guaranteed-QoS pods had no pod UID, container ID or QoS class in the process view.** The cgroup parser only matched `kubepods-<qos>-pod<uid>.slice` and `kubepods/<qos>/pod<uid>`, but the kubelet puts guaranteed pods directly under the kubepods root (`kubepods-pod<uid>.slice`, `kubepods/pod<uid>`), so those processes were classed as non-Kubernetes. The QoS directory is now optional and its absence means guaranteed.
 
+- **Exfil fan-out counted `::ffff:203.0.113.5` and `203.0.113.5` as two destinations.** Both spellings of one host raised the unique and external destination counts, which could push a workload over a fan-out threshold. Destinations are now keyed in their unmapped canonical form.
+
 - **Exfil fan-out counted destinations in 100.64.0.0/10 as external.** Cluster, node and overlay networks use this shared (carrier-grade NAT) range, which the standard private-range check omits, so a workload talking to many in-cluster peers there scored as high external fan-out. It is now treated as internal.
 
 - **The beacon detector split one peer into two series when it was recorded both as `203.0.113.7` and as `::ffff:203.0.113.7`.** Each half had half the events and twice the interval, so the real check-in period was misreported (or the series fell under the minimum event count and was dropped). Peers are now keyed in their unmapped canonical form.

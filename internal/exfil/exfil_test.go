@@ -40,3 +40,20 @@ func TestSharedAddressSpaceIsNotExternal(t *testing.T) {
 		t.Fatalf("40 destinations in 100.64.0.0/10 reported as external fan-out: %+v", res.Findings)
 	}
 }
+
+// The same destination spelled both ways is one destination.
+func TestIPv4MappedDestinationCountsOnce(t *testing.T) {
+	var stats []models.DestinationStat
+	for i := 1; i <= 8; i++ {
+		for _, ip := range []string{fmt.Sprintf("203.0.113.%d", i), fmt.Sprintf("::ffff:203.0.113.%d", i)} {
+			stats = append(stats, models.DestinationStat{Namespace: "prod", Pod: "api-1", WorkloadName: "api", DestinationIP: ip, Packets: 400000})
+		}
+	}
+	res := Build([]models.AgentStatus{{AgentReport: models.AgentReport{Node: "n1", Stats: stats}}}, 50)
+	if res.Count != 1 {
+		t.Fatalf("%+v", res)
+	}
+	if f := res.Findings[0]; f.UniqueDsts != 8 || f.ExternalDsts != 8 {
+		t.Fatalf("unique=%d external=%d, want 8 and 8", f.UniqueDsts, f.ExternalDsts)
+	}
+}

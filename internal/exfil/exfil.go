@@ -75,7 +75,7 @@ func Build(agents []models.AgentStatus, limit int) Result {
 			k := key{st.Namespace, st.Pod, st.WorkloadKind, st.WorkloadName, a.Node}
 			x := ensure(k)
 			if st.DestinationIP != "" {
-				x.dsts[st.DestinationIP] += st.Packets
+				x.dsts[canonicalIP(st.DestinationIP)] += st.Packets
 			}
 			x.packets += st.Packets
 			x.bytes += st.Bytes
@@ -92,7 +92,7 @@ func Build(agents []models.AgentStatus, limit int) Result {
 			k := key{c.Namespace, c.Pod, c.WorkloadKind, c.WorkloadName, a.Node}
 			x := ensure(k)
 			if c.RemoteIP != "" {
-				x.dsts[c.RemoteIP] += c.Attempts
+				x.dsts[canonicalIP(c.RemoteIP)] += c.Attempts
 			}
 		}
 	}
@@ -186,6 +186,15 @@ func Build(agents []models.AgentStatus, limit int) Result {
 	}
 	out.Count = len(out.Findings)
 	return out
+}
+
+// canonicalIP writes an address in one spelling per host, so ::ffff:a.b.c.d
+// and a.b.c.d are counted as one destination.
+func canonicalIP(ip string) string {
+	if a, err := netip.ParseAddr(ip); err == nil {
+		return a.Unmap().String()
+	}
+	return ip
 }
 
 var sharedAddressSpace = netip.MustParsePrefix("100.64.0.0/10")
