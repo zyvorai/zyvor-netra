@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/zyvorai/netra/internal/automitigate"
 	"github.com/zyvorai/netra/internal/capdrift"
@@ -3052,11 +3053,26 @@ func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"items": s.store.Audit(limit)})
 }
 
+// cleanActor trims a client-supplied actor name to 128 printable characters:
+// it is copied into every audit event and log line the request causes.
+func cleanActor(v string) string {
+	v = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(v))
+	if rs := []rune(v); len(rs) > 128 {
+		v = string(rs[:128])
+	}
+	return v
+}
+
 func actor(r *http.Request) string {
 	if who, ok := verifiedActor(r); ok {
 		return who
 	}
-	if v := strings.TrimSpace(r.Header.Get("X-Netra-Actor")); v != "" {
+	if v := cleanActor(r.Header.Get("X-Netra-Actor")); v != "" {
 		return v
 	}
 	host := r.RemoteAddr
