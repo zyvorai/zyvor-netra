@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { shortDuration } from '../lib/time';
+import { healthHeadline } from '../lib/healthHeadline';
 import { groupDigits } from '../lib/groupDigits';
 import DNSDiagnostics from '../components/DNSDiagnostics';
 import ICMPDiagnostics from '../components/ICMPDiagnostics';
@@ -25,21 +26,24 @@ export default function Health() {
   const [data, setData] = useState<any>();
   const [summary, setSummary] = useState<any>();
   const [agents, setAgents] = useState<any[]>([]);
+  const [agentsKnown, setAgentsKnown] = useState(false);
+  const [agentsErr, setAgentsErr] = useState('');
+  const [lightErr, setLightErr] = useState('');
   const [capDrift, setCapDrift] = useState<any>();
   const [trend, setTrend] = useState<any>();
-  const [err, setErr] = useState('');
+  // Each loader owns its own error: the 5 s light call succeeding must not clear a failure of the 30 s agents call.
+  const err = lightErr || agentsErr;
   // The four light calls stay live every 5 s. /api/v1/agents is the full per-agent
   // status (3 MB+ on a busy cluster) and Health only reads its slowly changing drop
   // and ICMP rows, so it is refreshed every 30 s. Each call fails on its own: one slow
   // or failing call no longer blanks the rest of the page.
-  const fail = (e: unknown) => setErr(String(e));
   const loadLight = () => Promise.all([
     api<any>('/api/v1/ebpf/health?limit=50'),
     api<any>('/api/v1/ebpf/summary'),
     api<any>('/api/v1/ebpf/capdrift'),
     api<any>('/api/v1/insights/health-trend'),
-  ]).then(([x, sm, cd, tr]) => { setData(x); setSummary(sm); setCapDrift(cd); setTrend(tr); setErr(''); }).catch(fail);
-  const loadAgents = () => api<any>('/api/v1/agents').then((a) => setAgents(a.items || [])).catch(fail);
+  ]).then(([x, sm, cd, tr]) => { setData(x); setSummary(sm); setCapDrift(cd); setTrend(tr); setLightErr(''); }).catch((e) => setLightErr(String(e)));
+  const loadAgents = () => api<any>('/api/v1/agents').then((a) => { setAgents(a.items || []); setAgentsKnown(true); setAgentsErr(''); }).catch((e) => setAgentsErr(String(e)));
   useEffect(() => twoSpeedPoll(loadLight, loadAgents, 5000, 30000), []);
   const s = data?.summary || {};
   const anomalies = data?.summary?.anomalies || [];
@@ -55,7 +59,7 @@ export default function Health() {
 
   return <div className="grid">
     <PagePulse
-      headline={data && agents.length === 0 ? 'No agent is reporting, so health cannot be scored yet.' : data ? (anomalies.length ? `${anomalies.length} health signal${anomalies.length === 1 ? '' : 's'} in the latest reports.` : `Health ${s.healthScore ?? 100}/100 — TCP and DNS look normal.`) : undefined}
+      headline={healthHeadline({ hasHealth: !!data, agentsKnown, agentCount: agents.length, anomalies: anomalies.length, score: s.healthScore ?? 100 })}
       tone={data && anomalies.length ? 'warn' : undefined}
       tick={data}
       error={err || undefined}
