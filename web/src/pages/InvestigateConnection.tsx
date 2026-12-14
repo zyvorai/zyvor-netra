@@ -1,6 +1,7 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
+import { internalLink } from '../lib/safeLink';
 import { FormEvent, useEffect, useState } from 'react';
 import { api } from '../api';
 import { copyText } from '../lib/toast';
@@ -230,7 +231,7 @@ export default function InvestigateConnection() {
                     {ev.link ? (
                       <>
                         {' · '}
-                        <a href={ev.link.startsWith('#') || ev.link.startsWith('/') ? ev.link : undefined} onClick={(e) => {
+                        <a href={internalLink(ev.link)} onClick={(e) => {
                           if (ev.link?.startsWith('#page=')) {
                             e.preventDefault();
                             window.location.hash = ev.link.slice(1);
@@ -258,7 +259,7 @@ export default function InvestigateConnection() {
                     <>
                       {' '}
                       <a
-                        href={g.link.startsWith('#') || g.link.startsWith('/') ? g.link : undefined}
+                        href={internalLink(g.link)}
                         onClick={(e) => {
                           if (g.link?.startsWith('#page=')) {
                             e.preventDefault();

@@ -10,6 +10,12 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Insights could show data for the wrong rate window.** Changing the window quickly started overlapping refreshes, and a slow older response could land last and overwrite the newer one while the selector showed the new window. Only the newest refresh now updates the page.
+
+- **An Investigate evidence link could send the browser to another site.** The "open" links on timeline events and gaps accepted any value starting with `/`, which includes `//host` (protocol-relative). They now accept only `#...` and single-slash paths.
+
+- **Capture CSV export could carry a spreadsheet formula.** Workload names and other text cells that began with `=`, `+`, `-` or `@` were written as is, so opening the file in a spreadsheet could run them. Such text cells now get a leading apostrophe (numbers are untouched), and carriage returns are quoted.
+
 - **Event text could forge fields in CEF lines and whole records in syslog.** CEF extension pairs are separated by spaces but values were not escaped for `=`, so an actor, target or subject such as `bob cs1=forged` added extension fields of its own to the SIEM line. The syslog forwarder wrote the node name into the HOSTNAME field unchanged, so a name with a line break or a space could start a forged record or shift every later field. CEF extension values now escape `=` and the syslog hostname has whitespace and control characters replaced with `_` (and is capped at 255 bytes).
 
 - **An alert subject could add headers to the notification email, and a stalled mail server hung the worker.** The email subject is built from the event's subject and kind, which come from cluster object names and rule text, and was written into the SMTP headers unescaped, so a line break in it could add a `Bcc:` header. Line breaks are now replaced with spaces in the title. The SMTP session also had no I/O deadline (only the dial honoured the context), so a server that accepted the connection and never answered blocked its dispatcher worker forever; the session is now bounded by the send's deadline.

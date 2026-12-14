@@ -15,6 +15,20 @@ describe('toCSV', () => {
     expect(toCSV(rows).split('\n')[1]).toContain('"pod ns/name, ""weird"""');
   });
 
+  it('neutralises cells a spreadsheet would run as a formula', () => {
+    const rows: ExportRow[] = [{ time: 't', protocol: 'TCP', direction: 'egress', lengthBytes: 1, capturedBytes: 1, srcWorkload: '=HYPERLINK("http://x","y")', dstWorkload: '@SUM(A1)', tcpFlags: '+cmd', srcIP: '-1+1' }];
+    const cells = toCSV(rows).split('\n')[1];
+    expect(cells).toContain(`"'=HYPERLINK(""http://x"",""y"")"`);
+    expect(cells).toContain(",'@SUM(A1)");
+    expect(cells).toContain(",'+cmd,");
+    expect(cells).toContain(",'-1+1,");
+  });
+
+  it('keeps negative numbers numeric', () => {
+    const rows = [{ time: 't', protocol: 'TCP', direction: 'egress', lengthBytes: -1, capturedBytes: 1 }] as ExportRow[];
+    expect(toCSV(rows).split('\n')[1]).toBe('t,TCP,egress,-1,1,,,,,,,,');
+  });
+
   it('renders only the header for an empty input', () => {
     expect(toCSV([]).split('\n')).toHaveLength(1);
   });
