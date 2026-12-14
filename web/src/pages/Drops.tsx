@@ -1,5 +1,5 @@
-import { dropFlowLabel } from '../lib/dropFlow';
-import { tcpEventRows } from '../lib/tcpEvents';
+import { barPercent, dropRows, reasonCategory, shortReason, tcpFlowRows, DROP_NUMERIC, TCP_NUMERIC } from '../lib/dropTable';
+import DataTable, { type Col } from '../components/DataTable';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { groupDigits } from '../lib/groupDigits';
@@ -16,6 +16,61 @@ import { latestTicket } from '../lib/latest';
 
 // Pairs each kfree_skb row with its age against the newest row of the same node (the stamp is the kernel monotonic clock).
 const withAges = (rows: any[]) => { const ages = monoAgeLabels(rows.map((r) => r.lastSeenNs)); return rows.map((d, i) => ({ d, age: ages[i] })); };
+
+const dropCols: Col<ReturnType<typeof dropRows>[number]>[] = [
+  { key: 'reason', label: 'Reason', render: (r) => <span className={`dt-chip ${reasonCategory(r.reason)}`}>{shortReason(r.reason)}</span>, title: (r) => r.reason },
+  { key: 'location', label: 'Function', render: (r) => <span className="dt-mono">{r.location || '—'}</span> },
+  { key: 'endpoints', label: 'Source → destination', render: (r) => (r.endpoints ? <span className="dt-mono">{r.endpoints}</span> : <span className="dt-muted">no readable header</span>) },
+  { key: 'count', label: 'Count', numeric: true, bar: true },
+  { key: 'node', label: 'Node' },
+];
+const tcpCols: Col<ReturnType<typeof tcpFlowRows>[number]>[] = [
+  { key: 'flow', label: 'Flow', render: (r) => <span className="dt-mono">{r.flow}</span> },
+  { key: 'retransmits', label: 'Retransmits', numeric: true, bar: true },
+  { key: 'rstSent', label: 'RST sent', numeric: true },
+  { key: 'rstReceived', label: 'RST received', numeric: true },
+  { key: 'node', label: 'Node' },
+];
+
+function DropInfoBody({ info }: { info: any }) {
+  const reasons: { reason: string; count: number }[] = info?.reasons || [];
+  const flows = useMemo(() => dropRows(info?.flows), [info]);
+  const top = Math.max(0, ...reasons.map((r) => Number(r.count) || 0));
+  return (
+    <>
+      {!reasons.length && !flows.length && <p className="empty-state">No drop-info reasons yet (sensor off or quiet).</p>}
+      {reasons.length > 0 && (
+        <ul className="dt-reasons" aria-label="Top drop reasons">
+          {reasons.slice(0, 6).map((r) => (
+            <li key={r.reason} title={r.reason}>
+              <span className="dt-bar" aria-hidden="true" style={{ width: `${barPercent(Number(r.count) || 0, top)}%` }} />
+              <span><span className={`dt-chip ${reasonCategory(r.reason)}`}>{shortReason(r.reason)}</span></span>
+              <span className="n">{count(r.count)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <DataTable rows={flows} cols={dropCols} initial={{ key: 'count', dir: 'desc' }} caption="Dropped flows by reason and kernel function" limit={8} />
+    </>
+  );
+}
+
+function TcpBody({ view }: { view: any }) {
+  const rows = useMemo(() => tcpFlowRows(view?.flows), [view]);
+  const trans: { from: string; to: string; count: number }[] = view?.transitions || [];
+  return (
+    <>
+      {!rows.length && !trans.length && <p className="empty-state">No TCP events in the ring (or sensor off).</p>}
+      <DataTable rows={rows} cols={tcpCols} initial={{ key: 'retransmits', dir: 'desc' }} caption="TCP flows with retransmits and resets" limit={8} />
+      {trans.length > 0 && (
+        <p className="kit-caption">
+          State transitions: {trans.slice(0, 6).map((t) => `${t.from} → ${t.to} ×${count(t.count)}`).join(' · ')}
+          {trans.length > 6 ? ` · +${trans.length - 6} more` : ''}
+        </p>
+      )}
+    </>
+  );
+}
 
 export default function Drops() {
   const [data, setData] = useState<any>();
@@ -95,40 +150,13 @@ export default function Drops() {
             Drops by reason
           </button>
         </div>
-        <div className="list">
-          {!(dropInfo?.reasons || []).length && <p className="empty-state">No drop-info reasons yet (sensor off or quiet).</p>}
-          {(dropInfo?.reasons || []).slice(0, 12).map((r: any, i: number) => (
-            <div className="agent wide" key={i}>
-              <b>{r.reason || 'reason'}</b>
-              <small>n={count(r.count)}</small>
-            </div>
-          ))}
-          {(dropInfo?.flows || []).slice(0, 8).map((f: any, i: number) => (
-            <div className="agent wide" key={`f-${i}`}>
-              <b>
-                {dropFlowLabel(f)}
-              </b>
-              <span className="severity-badge warning">{f.reason || 'drop'}</span>
-              <small>
-                {[f.node, f.location, f.count != null ? `n=${count(f.count)}` : ''].filter(Boolean).join(' · ')}
-              </small>
-            </div>
-          ))}
-        </div>
+        <DropInfoBody info={dropInfo} />
       </section>
       <section className="card span3">
         <p className="eyebrow">TCP EVENTS</p>
         <h2 className="card-title">Retransmits / RST / state transitions</h2>
         <p>Observe-only TCP tracepoint ring. May 409 when the sensor is disabled.</p>
-        <div className="list">
-          {!tcpEventRows(tcpEvents).length && <p className="empty-state">No TCP events in the ring (or sensor off).</p>}
-          {tcpEventRows(tcpEvents).slice(0, 12).map((e, i) => (
-            <div className="agent wide" key={i}>
-              <b>{e.title}</b>
-              <small>{e.detail}</small>
-            </div>
-          ))}
-        </div>
+        <TcpBody view={tcpEvents} />
       </section>
       <section className="card span3">
         <p className="eyebrow">KERNEL NETWORK PRESSURE</p>
