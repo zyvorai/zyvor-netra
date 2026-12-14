@@ -1168,12 +1168,24 @@ func runHTTP(ctx context.Context, log *slog.Logger, handler http.Handler, persis
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
+	// ListenAndServe returns the moment Shutdown starts, not when in-flight
+	// requests have drained, so runHTTP must wait for the shutdown to finish
+	// before its caller closes the state store.
+	shutdownDone := make(chan struct{})
+	serveDone := make(chan struct{})
+	defer func() { <-shutdownDone }()
 	go func() {
-		<-ctx.Done()
+		defer close(shutdownDone)
+		select {
+		case <-ctx.Done():
+		case <-serveDone:
+			return
+		}
 		c, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		_ = s.Shutdown(c)
 	}()
+	defer close(serveDone)
 	certFile := strings.TrimSpace(os.Getenv("NETRA_TLS_CERT"))
 	keyFile := strings.TrimSpace(os.Getenv("NETRA_TLS_KEY"))
 	tlsOn := certFile != "" && keyFile != ""

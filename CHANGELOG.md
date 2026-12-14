@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A controller stop did not wait for requests already being served.** `netrad` returned from the HTTP server as soon as shutdown began, so the state store could be closed under a request still writing to it. It now waits for in-flight requests (up to the existing 15 second limit) before it exits.
+
 - **Insights could show data for the wrong rate window.** Changing the window quickly started overlapping refreshes, and a slow older response could land last and overwrite the newer one while the selector showed the new window. Only the newest refresh now updates the page.
 
 - **An Investigate evidence link could send the browser to another site.** The "open" links on timeline events and gaps accepted any value starting with `/`, which includes `//host` (protocol-relative). They now accept only `#...` and single-slash paths.
