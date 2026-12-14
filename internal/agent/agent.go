@@ -78,6 +78,7 @@ type Agent struct {
 	// the dashboard) and no capture frame ever left this node.
 	wsDialer   *websocket.Dialer
 	collection *ebpf.Collection
+	mapSrc     func(name string) mapOps // test seam; nil = use collection
 	links      []link.Link
 	// edgeObject/edgeCollection are the standalone edge-TCP-intel BPF
 	// object (bpf/netra_edge_intel.c) and its loaded collection — a
@@ -1327,19 +1328,48 @@ func (a *Agent) fetchConfig(ctx context.Context) (models.EBPFFastPathConfig, err
 	return cfg, err
 }
 func (a *Agent) forceObserve() error {
-	if a.collection == nil || a.collection.Maps["config_map"] == nil {
+	cm := a.setMap("config_map")
+	if cm == nil {
 		return fmt.Errorf("config_map unavailable")
 	}
-	if err := a.collection.Maps["config_map"].Put(uint32(0), uint32(0)); err != nil {
+	if err := cm.Put(uint32(0), uint32(0)); err != nil {
 		return err
 	}
-	// Forget the lease only once observe is really written: the Run loop retries
-	// the local expiry every tick while enforceUntil is set.
+	// Forget the lease only once observe is really written: the Run loop
+	// retries the local expiry every tick while enforceUntil is set.
 	a.enforceUntil = time.Time{}
 	return nil
 }
 
 func (a *Agent) applyConfig(cfg models.EBPFFastPathConfig) error {
+	return a.applyConfigWith(cfg, a.applyGates)
+}
+
+// applyGates writes the capability/exe-hash gates, shield and netpol maps.
+// They stay on the raw collection; only their position in the sequence in
+// applyConfigWith matters to the observe/enforce ordering.
+func (a *Agent) applyGates(cfg models.EBPFFastPathConfig) error {
+	if err := a.applyCapabilityGate(cfg); err != nil {
+		return err
+	}
+	if err := a.applyExeHashGate(cfg); err != nil {
+		return err
+	}
+	if err := a.applyShield(cfg.Shield); err != nil {
+		return err
+	}
+	return a.applyNetPol(cfg)
+}
+
+// applyConfigWith is applyConfig with the gate stage injectable. Ordering
+// contract (a packet may run between any two map operations):
+//   - observe: config_map is written FIRST, so a stale enforce mode never runs
+//     against half-rewritten sets.
+//   - enforce: config_map is written LAST, so enforcement only (re)starts once
+//     every deny/allow set is fully populated. While already enforcing, each
+//     set is updated add-before-remove (see syncMap) so a still-wanted entry is
+//     never missing.
+func (a *Agent) applyConfigWith(cfg models.EBPFFastPathConfig, gates func(models.EBPFFastPathConfig) error) error {
 	a.enforceUntil = time.Time{}
 	if cfg.Mode == "enforce" && cfg.EnforceUntil != nil {
 		a.enforceUntil = cfg.EnforceUntil.UTC()
@@ -1348,102 +1378,67 @@ func (a *Agent) applyConfig(cfg models.EBPFFastPathConfig) error {
 	if cfg.Mode == "enforce" {
 		mode = 1
 	}
-	if err := a.collection.Maps["config_map"].Put(uint32(0), mode); err != nil {
+	cm := a.setMap("config_map")
+	if cm == nil {
+		return fmt.Errorf("config_map unavailable")
+	}
+	if mode == 0 {
+		if err := cm.Put(uint32(0), mode); err != nil {
+			return err
+		}
+	}
+	if err := a.applySets(cfg); err != nil {
 		return err
 	}
-	if err := a.replaceIPSet("blocked_v4", cfg.BlockedIPv4, 4); err != nil {
+	if err := gates(cfg); err != nil {
 		return err
 	}
-	if err := a.replaceIPSet("blocked_v6", cfg.BlockedIPv6, 16); err != nil {
-		return err
+	if mode == 1 {
+		if err := cm.Put(uint32(0), mode); err != nil {
+			return err
+		}
 	}
-	if err := a.replaceIPSet("allowed_v4", cfg.AllowedIPv4, 4); err != nil {
-		return err
+	return nil
+}
+
+// applySets rewrites every deny/allow/rate set that applyConfig owns.
+func (a *Agent) applySets(cfg models.EBPFFastPathConfig) error {
+	steps := []func() error{
+		func() error { return a.replaceIPSet("blocked_v4", cfg.BlockedIPv4, 4) },
+		func() error { return a.replaceIPSet("blocked_v6", cfg.BlockedIPv6, 16) },
+		func() error { return a.replaceIPSet("allowed_v4", cfg.AllowedIPv4, 4) },
+		func() error { return a.replaceIPSet("allowed_v6", cfg.AllowedIPv6, 16) },
+		func() error { return a.replaceIPSet("blocked_ingress_v4", cfg.BlockedIngressIPv4, 4) },
+		func() error { return a.replaceIPSet("blocked_ingress_v6", cfg.BlockedIngressIPv6, 16) },
+		func() error { return a.replaceAllowedCIDRs(cfg.AllowedCIDRs) },
+		func() error { return a.replaceCIDRs(cfg.BlockedCIDRs) },
+		func() error { return a.applySynDrop(cfg.SynDrop) },
+		func() error { return a.applySynDropCIDR(cfg.SynDropCIDR) },
+		func() error { return a.replacePorts(cfg.BlockedPorts) },
+		func() error { return a.replacePortMap("allowed_ports", cfg.AllowedPorts) },
+		func() error { return a.replaceUIDs(cfg.BlockedUIDs) },
+		func() error { return a.replaceUIDMap("allowed_uids", cfg.AllowedUIDs) },
+		func() error { return a.replaceStringMap("blocked_dns", cfg.BlockedDNS, 96) },
+		func() error { return a.replaceStringMap("blocked_comms", cfg.BlockedProcesses, 16) },
+		func() error { return a.replaceStringMap("allowed_comms", cfg.AllowedProcesses, 16) },
+		func() error { return a.replaceStringMap("blocked_sni", cfg.BlockedSNI, 96) },
+		func() error { return a.replaceRates(cfg.RateLimits) },
+		func() error { return a.replaceByteRates(cfg.RateLimits) },
 	}
-	if err := a.replaceIPSet("allowed_v6", cfg.AllowedIPv6, 16); err != nil {
-		return err
-	}
-	if err := a.replaceIPSet("blocked_ingress_v4", cfg.BlockedIngressIPv4, 4); err != nil {
-		return err
-	}
-	if err := a.replaceIPSet("blocked_ingress_v6", cfg.BlockedIngressIPv6, 16); err != nil {
-		return err
-	}
-	if err := a.replaceAllowedCIDRs(cfg.AllowedCIDRs); err != nil {
-		return err
-	}
-	if err := a.replaceCIDRs(cfg.BlockedCIDRs); err != nil {
-		return err
-	}
-	if err := a.applySynDrop(cfg.SynDrop); err != nil {
-		return err
-	}
-	if err := a.applySynDropCIDR(cfg.SynDropCIDR); err != nil {
-		return err
-	}
-	if err := a.applyCapabilityGate(cfg); err != nil {
-		return err
-	}
-	if err := a.applyExeHashGate(cfg); err != nil {
-		return err
-	}
-	if err := a.replacePorts(cfg.BlockedPorts); err != nil {
-		return err
-	}
-	if err := a.replacePortMap("allowed_ports", cfg.AllowedPorts); err != nil {
-		return err
-	}
-	if err := a.replaceUIDs(cfg.BlockedUIDs); err != nil {
-		return err
-	}
-	if err := a.replaceUIDMap("allowed_uids", cfg.AllowedUIDs); err != nil {
-		return err
-	}
-	if err := a.replaceStringMap("blocked_dns", cfg.BlockedDNS, 96); err != nil {
-		return err
-	}
-	if err := a.replaceStringMap("blocked_comms", cfg.BlockedProcesses, 16); err != nil {
-		return err
-	}
-	if err := a.replaceStringMap("allowed_comms", cfg.AllowedProcesses, 16); err != nil {
-		return err
-	}
-	if err := a.replaceStringMap("blocked_sni", cfg.BlockedSNI, 96); err != nil {
-		return err
-	}
-	if err := a.replaceRates(cfg.RateLimits); err != nil {
-		return err
-	}
-	if err := a.replaceByteRates(cfg.RateLimits); err != nil {
-		return err
-	}
-	if err := a.applyShield(cfg.Shield); err != nil {
-		return err
-	}
-	if err := a.applyNetPol(cfg); err != nil {
-		return err
+	for _, f := range steps {
+		if err := f(); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 func (a *Agent) replaceIPSet(name string, values []string, size int) error {
-	m := a.collection.Maps[name]
+	m := a.setMap(name)
 	if m == nil {
 		return fmt.Errorf("map %s unavailable", name)
 	}
 	if size == 4 {
-		var k [4]byte
-		var v uint8
-		var keys [][4]byte
-		it := m.Iterate()
-		for it.Next(&k, &v) {
-			keys = append(keys, k)
-		}
-		for _, x := range keys {
-			_ = m.Delete(x)
-		}
-		if err := mapIterErr(it.Err()); err != nil {
-			return err
-		}
+		var want []entry[[4]byte, uint8]
 		for _, s := range values {
 			ip := net.ParseIP(s)
 			if ip == nil || ip.To4() == nil {
@@ -1451,25 +1446,11 @@ func (a *Agent) replaceIPSet(name string, values []string, size int) error {
 			}
 			var q [4]byte
 			copy(q[:], ip.To4())
-			if err := m.Put(q, uint8(1)); err != nil {
-				return err
-			}
+			want = append(want, entry[[4]byte, uint8]{q, 1})
 		}
-		return nil
+		return syncMap(m, want)
 	}
-	var k [16]byte
-	var v uint8
-	var keys [][16]byte
-	it := m.Iterate()
-	for it.Next(&k, &v) {
-		keys = append(keys, k)
-	}
-	for _, x := range keys {
-		_ = m.Delete(x)
-	}
-	if err := mapIterErr(it.Err()); err != nil {
-		return err
-	}
+	var want []entry[[16]byte, uint8]
 	for _, s := range values {
 		ip := net.ParseIP(s)
 		if ip == nil || ip.To4() != nil {
@@ -1477,11 +1458,9 @@ func (a *Agent) replaceIPSet(name string, values []string, size int) error {
 		}
 		var q [16]byte
 		copy(q[:], ip.To16())
-		if err := m.Put(q, uint8(1)); err != nil {
-			return err
-		}
+		want = append(want, entry[[16]byte, uint8]{q, 1})
 	}
-	return nil
+	return syncMap(m, want)
 }
 func dirs(s string) []byte {
 	switch strings.ToLower(s) {
@@ -1503,39 +1482,16 @@ func dirs(s string) []byte {
 // (validated server-side to be "egress" or "ingress", never "both"), so
 // dirs()[0] is always safe.
 func (a *Agent) applySynDrop(entries []models.EBPFSynDropEntry) error {
-	m4 := a.collection.Maps["syndrop_v4"]
+	m4 := a.setMap("syndrop_v4")
 	if m4 == nil {
 		return fmt.Errorf("map syndrop_v4 unavailable")
 	}
-	m6 := a.collection.Maps["syndrop_v6"]
+	m6 := a.setMap("syndrop_v6")
 	if m6 == nil {
 		return fmt.Errorf("map syndrop_v6 unavailable")
 	}
-	var k4 [8]byte
-	var k6 [20]byte
-	var v uint8
-	var ks4 [][8]byte
-	var ks6 [][20]byte
-	i4 := m4.Iterate()
-	for i4.Next(&k4, &v) {
-		ks4 = append(ks4, k4)
-	}
-	for _, k := range ks4 {
-		_ = m4.Delete(k)
-	}
-	if err := mapIterErr(i4.Err()); err != nil {
-		return err
-	}
-	i6 := m6.Iterate()
-	for i6.Next(&k6, &v) {
-		ks6 = append(ks6, k6)
-	}
-	for _, k := range ks6 {
-		_ = m6.Delete(k)
-	}
-	if err := mapIterErr(i6.Err()); err != nil {
-		return err
-	}
+	var w4 []entry[[8]byte, uint8]
+	var w6 []entry[[20]byte, uint8]
 	for _, e := range entries {
 		ip := net.ParseIP(e.Address)
 		if ip == nil {
@@ -1546,23 +1502,22 @@ func (a *Agent) applySynDrop(entries []models.EBPFSynDropEntry) error {
 			var k [8]byte
 			copy(k[0:4], v4)
 			k[4] = d
-			if err := m4.Put(k, uint8(1)); err != nil {
-				return err
-			}
+			w4 = append(w4, entry[[8]byte, uint8]{k, 1})
 			continue
 		}
 		var k [20]byte
 		copy(k[0:16], ip.To16())
 		k[16] = d
-		if err := m6.Put(k, uint8(1)); err != nil {
-			return err
-		}
+		w6 = append(w6, entry[[20]byte, uint8]{k, 1})
 	}
-	return nil
+	if err := syncMap(m4, w4); err != nil {
+		return err
+	}
+	return syncMap(m6, w6)
 }
 
 func (a *Agent) replaceCIDRs(rules []models.EBPFCIDRRule) error {
-	return a.replaceCIDRMaps(a.collection.Maps["blocked_cidr_v4"], a.collection.Maps["blocked_cidr_v6"], rules)
+	return a.replaceCIDRMaps(a.setMap("blocked_cidr_v4"), a.setMap("blocked_cidr_v6"), rules)
 }
 
 // applySynDropCIDR clears and rewrites syndrop_cidr_v4/v6 from
@@ -1577,38 +1532,15 @@ func (a *Agent) applySynDropCIDR(entries []models.EBPFSynDropCIDR) error {
 	for i, e := range entries {
 		rules[i] = models.EBPFCIDRRule{CIDR: e.CIDR, Direction: e.Direction}
 	}
-	return a.replaceCIDRMaps(a.collection.Maps["syndrop_cidr_v4"], a.collection.Maps["syndrop_cidr_v6"], rules)
+	return a.replaceCIDRMaps(a.setMap("syndrop_cidr_v4"), a.setMap("syndrop_cidr_v6"), rules)
 }
 
-func (a *Agent) replaceCIDRMaps(m4, m6 *ebpf.Map, rules []models.EBPFCIDRRule) error {
+func (a *Agent) replaceCIDRMaps(m4, m6 mapOps, rules []models.EBPFCIDRRule) error {
 	if m4 == nil || m6 == nil {
 		return fmt.Errorf("cidr maps unavailable")
 	}
-	var k4 [9]byte
-	var k6 [21]byte
-	var v uint8
-	var ks4 [][9]byte
-	var ks6 [][21]byte
-	i4 := m4.Iterate()
-	for i4.Next(&k4, &v) {
-		ks4 = append(ks4, k4)
-	}
-	for _, k := range ks4 {
-		_ = m4.Delete(k)
-	}
-	if err := mapIterErr(i4.Err()); err != nil {
-		return err
-	}
-	i6 := m6.Iterate()
-	for i6.Next(&k6, &v) {
-		ks6 = append(ks6, k6)
-	}
-	for _, k := range ks6 {
-		_ = m6.Delete(k)
-	}
-	if err := mapIterErr(i6.Err()); err != nil {
-		return err
-	}
+	var w4 []entry[[9]byte, uint8]
+	var w6 []entry[[21]byte, uint8]
 	for _, r := range rules {
 		for _, d := range dirs(r.Direction) {
 			k4, k6, is4, ok := cidrTrieKey(r.CIDR, d)
@@ -1616,15 +1548,16 @@ func (a *Agent) replaceCIDRMaps(m4, m6 *ebpf.Map, rules []models.EBPFCIDRRule) e
 				break
 			}
 			if is4 {
-				if err := m4.Put(k4, uint8(1)); err != nil {
-					return err
-				}
-			} else if err := m6.Put(k6, uint8(1)); err != nil {
-				return err
+				w4 = append(w4, entry[[9]byte, uint8]{k4, 1})
+			} else {
+				w6 = append(w6, entry[[21]byte, uint8]{k6, 1})
 			}
 		}
 	}
-	return nil
+	if err := syncMap(m4, w4); err != nil {
+		return err
+	}
+	return syncMap(m6, w6)
 }
 
 // cidrTrieKey builds the LPM-trie key (prefix length, direction, address) for
@@ -1660,7 +1593,7 @@ func cidrTrieKey(cidr string, dir byte) (k4 [9]byte, k6 [21]byte, is4, ok bool) 
 }
 
 func (a *Agent) replaceAllowedCIDRs(rules []models.EBPFCIDRRule) error {
-	m4, m6 := a.collection.Maps["allowed_cidr_v4"], a.collection.Maps["allowed_cidr_v6"]
+	m4, m6 := a.setMap("allowed_cidr_v4"), a.setMap("allowed_cidr_v6")
 	if m4 == nil || m6 == nil {
 		return nil
 	}
@@ -1682,156 +1615,74 @@ func (a *Agent) replacePorts(rules []models.EBPFPortRule) error {
 }
 
 func (a *Agent) replacePortMap(name string, rules []models.EBPFPortRule) error {
-	m := a.collection.Maps[name]
+	m := a.setMap(name)
 	if m == nil {
 		if name != "blocked_ports" {
 			return nil
 		}
 		return fmt.Errorf("map %s unavailable", name)
 	}
-	var k [4]byte
-	var v uint8
-	var keys [][4]byte
-	it := m.Iterate()
-	for it.Next(&k, &v) {
-		keys = append(keys, k)
-	}
-	for _, x := range keys {
-		_ = m.Delete(x)
-	}
-	if err := mapIterErr(it.Err()); err != nil {
-		return err
-	}
+	var want []entry[[4]byte, uint8]
 	for _, r := range rules {
 		for _, d := range dirs(r.Direction) {
 			var k [4]byte
 			k[0] = d
 			k[1] = protoNum(r.Protocol)
 			binary.BigEndian.PutUint16(k[2:4], r.Port)
-			if err := m.Put(k, uint8(1)); err != nil {
-				return err
-			}
+			want = append(want, entry[[4]byte, uint8]{k, 1})
 		}
 	}
-	return nil
+	return syncMap(m, want)
 }
 func (a *Agent) replaceUIDs(values []uint32) error {
 	return a.replaceUIDMap("blocked_uids", values)
 }
 
 func (a *Agent) replaceUIDMap(name string, values []uint32) error {
-	m := a.collection.Maps[name]
+	m := a.setMap(name)
 	if m == nil {
 		if name != "blocked_uids" {
 			return nil
 		}
 		return fmt.Errorf("map %s unavailable", name)
 	}
-	var k uint32
-	var v uint8
-	var keys []uint32
-	it := m.Iterate()
-	for it.Next(&k, &v) {
-		keys = append(keys, k)
-	}
-	for _, x := range keys {
-		_ = m.Delete(x)
-	}
-	if err := mapIterErr(it.Err()); err != nil {
-		return err
-	}
+	want := make([]entry[uint32, uint8], 0, len(values))
 	for _, x := range values {
-		if err := m.Put(x, uint8(1)); err != nil {
-			return err
-		}
+		want = append(want, entry[uint32, uint8]{x, 1})
 	}
-	return nil
+	return syncMap(m, want)
 }
 func (a *Agent) replaceStringMap(name string, values []string, size int) error {
-	m := a.collection.Maps[name]
+	m := a.setMap(name)
 	if m == nil {
 		return fmt.Errorf("map %s unavailable", name)
 	}
 	if size == 96 {
-		var k [96]byte
-		var v uint8
-		var keys [][96]byte
-		it := m.Iterate()
-		for it.Next(&k, &v) {
-			keys = append(keys, k)
-		}
-		for _, x := range keys {
-			_ = m.Delete(x)
-		}
-		if err := mapIterErr(it.Err()); err != nil {
-			return err
-		}
+		var want []entry[[96]byte, uint8]
 		for _, s := range values {
 			var q [96]byte
 			copy(q[:], []byte(strings.ToLower(strings.TrimSuffix(strings.TrimSpace(s), "."))))
-			if err := m.Put(q, uint8(1)); err != nil {
-				return err
-			}
+			want = append(want, entry[[96]byte, uint8]{q, 1})
 		}
-		return nil
+		return syncMap(m, want)
 	}
-	var k [16]byte
-	var v uint8
-	var keys [][16]byte
-	it := m.Iterate()
-	for it.Next(&k, &v) {
-		keys = append(keys, k)
-	}
-	for _, x := range keys {
-		_ = m.Delete(x)
-	}
-	if err := mapIterErr(it.Err()); err != nil {
-		return err
-	}
+	var want []entry[[16]byte, uint8]
 	for _, s := range values {
 		var q [16]byte
 		copy(q[:], []byte(strings.TrimSpace(s)))
-		if err := m.Put(q, uint8(1)); err != nil {
-			return err
-		}
+		want = append(want, entry[[16]byte, uint8]{q, 1})
 	}
-	return nil
+	return syncMap(m, want)
 }
 
 func (a *Agent) replaceRates(values []models.EBPFRateLimit) error {
-	m4 := a.collection.Maps["rate_v4"]
+	m4 := a.setMap("rate_v4")
 	if m4 == nil {
 		return fmt.Errorf("map rate_v4 unavailable")
 	}
-	var k [4]byte
-	var v uint32
-	var keys [][4]byte
-	it := m4.Iterate()
-	for it.Next(&k, &v) {
-		keys = append(keys, k)
-	}
-	for _, x := range keys {
-		_ = m4.Delete(x)
-	}
-	if err := mapIterErr(it.Err()); err != nil {
-		return err
-	}
-	m6 := a.collection.Maps["rate_v6"]
-	if m6 != nil {
-		var k6 [16]byte
-		var v6 uint32
-		var keys6 [][16]byte
-		it6 := m6.Iterate()
-		for it6.Next(&k6, &v6) {
-			keys6 = append(keys6, k6)
-		}
-		for _, x := range keys6 {
-			_ = m6.Delete(x)
-		}
-		if err := mapIterErr(it6.Err()); err != nil {
-			return err
-		}
-	}
+	m6 := a.setMap("rate_v6")
+	var w4 []entry[[4]byte, uint32]
+	var w6 []entry[[16]byte, uint32]
 	for _, r := range values {
 		if r.PPS == 0 {
 			continue
@@ -1843,9 +1694,7 @@ func (a *Agent) replaceRates(values []models.EBPFRateLimit) error {
 		if v4 := ip.To4(); v4 != nil {
 			var q [4]byte
 			copy(q[:], v4)
-			if err := m4.Put(q, r.PPS); err != nil {
-				return err
-			}
+			w4 = append(w4, entry[[4]byte, uint32]{q, r.PPS})
 			continue
 		}
 		if m6 == nil {
@@ -1853,11 +1702,15 @@ func (a *Agent) replaceRates(values []models.EBPFRateLimit) error {
 		}
 		var q6 [16]byte
 		copy(q6[:], ip.To16())
-		if err := m6.Put(q6, r.PPS); err != nil {
-			return err
-		}
+		w6 = append(w6, entry[[16]byte, uint32]{q6, r.PPS})
 	}
-	return nil
+	if err := syncMap(m4, w4); err != nil {
+		return err
+	}
+	if m6 == nil {
+		return nil
+	}
+	return syncMap(m6, w6)
 }
 
 // replaceByteRates is replaceRates' BPS counterpart — same full
@@ -1865,39 +1718,13 @@ func (a *Agent) replaceRates(values []models.EBPFRateLimit) error {
 // maps instead. A destination can have a PPS entry, a BPS entry, both, or
 // neither; the two maps are independent.
 func (a *Agent) replaceByteRates(values []models.EBPFRateLimit) error {
-	m4 := a.collection.Maps["rate_bps_v4"]
+	m4 := a.setMap("rate_bps_v4")
 	if m4 == nil {
 		return fmt.Errorf("map rate_bps_v4 unavailable")
 	}
-	var k [4]byte
-	var v uint32
-	var keys [][4]byte
-	it := m4.Iterate()
-	for it.Next(&k, &v) {
-		keys = append(keys, k)
-	}
-	for _, x := range keys {
-		_ = m4.Delete(x)
-	}
-	if err := mapIterErr(it.Err()); err != nil {
-		return err
-	}
-	m6 := a.collection.Maps["rate_bps_v6"]
-	if m6 != nil {
-		var k6 [16]byte
-		var v6 uint32
-		var keys6 [][16]byte
-		it6 := m6.Iterate()
-		for it6.Next(&k6, &v6) {
-			keys6 = append(keys6, k6)
-		}
-		for _, x := range keys6 {
-			_ = m6.Delete(x)
-		}
-		if err := mapIterErr(it6.Err()); err != nil {
-			return err
-		}
-	}
+	m6 := a.setMap("rate_bps_v6")
+	var w4 []entry[[4]byte, uint32]
+	var w6 []entry[[16]byte, uint32]
 	for _, r := range values {
 		if r.BPS == 0 {
 			continue
@@ -1909,9 +1736,7 @@ func (a *Agent) replaceByteRates(values []models.EBPFRateLimit) error {
 		if v4 := ip.To4(); v4 != nil {
 			var q [4]byte
 			copy(q[:], v4)
-			if err := m4.Put(q, r.BPS); err != nil {
-				return err
-			}
+			w4 = append(w4, entry[[4]byte, uint32]{q, r.BPS})
 			continue
 		}
 		if m6 == nil {
@@ -1919,11 +1744,15 @@ func (a *Agent) replaceByteRates(values []models.EBPFRateLimit) error {
 		}
 		var q6 [16]byte
 		copy(q6[:], ip.To16())
-		if err := m6.Put(q6, r.BPS); err != nil {
-			return err
-		}
+		w6 = append(w6, entry[[16]byte, uint32]{q6, r.BPS})
 	}
-	return nil
+	if err := syncMap(m4, w4); err != nil {
+		return err
+	}
+	if m6 == nil {
+		return nil
+	}
+	return syncMap(m6, w6)
 }
 
 // staleScopeKeys returns the keys present in the map but no longer wanted.
