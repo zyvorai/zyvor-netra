@@ -208,6 +208,12 @@ func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 			cur.rtos = join.rtos
 		}
 		old, seen := l.prev[key]
+		if !ok && seen {
+			// No TCP-health row this report: keep the last known counters so a
+			// rejoin diffs against them instead of emitting the full cumulative
+			// value as one interval's delta.
+			cur.retrans, cur.rtos = old.retrans, old.rtos
+		}
 		l.prev[key] = cur
 		if !seen {
 			continue
