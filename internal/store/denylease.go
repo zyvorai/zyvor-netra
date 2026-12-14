@@ -438,6 +438,24 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 	rk := rateKeyOr(req.RateKey, req.Actor)
 	lreq := s.railRequestLocked(req.Owner, req.Actor, rk, req.Items, req.Protected, req.BreakGlass, now)
 	dec := leaserails.Evaluate(s.rails, lreq)
+	res.Decision = dec
+	if !dec.Allowed() {
+		codes := make([]string, 0, len(dec.Trips))
+		if s.railTrips == nil {
+			s.railTrips = map[string]uint64{}
+		}
+		for _, t := range dec.Trips {
+			codes = append(codes, t.Code)
+			s.railTrips[t.Code]++
+		}
+		s.leaseEventLocked(models.LeaseEvent{At: now, Action: "reject", Actor: req.Actor, Owner: req.Owner, Rails: codes, Reason: dec.Trips[0].Message})
+		s.appendAuditLocked(models.AuditEvent{At: now, Actor: req.Actor, Action: "ebpf.denyset.rail.reject", Target: req.Owner, Details: map[string]any{"rails": codes}})
+		_ = s.persistLocked()
+		return res, &RailsError{Decision: dec}
+	}
+
+	// Only an allowed request spends rate budget; a rejected one must not, or a
+	// client retrying against a trip would lock itself out.
 	if s.rails.RateCount > 0 && len(lreq.Ops) > 0 {
 		cut := now.Add(-s.rails.RateWindow)
 		kept := s.actorOps[rk][:0:0]
@@ -463,21 +481,6 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 				}
 			}
 		}
-	}
-	res.Decision = dec
-	if !dec.Allowed() {
-		codes := make([]string, 0, len(dec.Trips))
-		if s.railTrips == nil {
-			s.railTrips = map[string]uint64{}
-		}
-		for _, t := range dec.Trips {
-			codes = append(codes, t.Code)
-			s.railTrips[t.Code]++
-		}
-		s.leaseEventLocked(models.LeaseEvent{At: now, Action: "reject", Actor: req.Actor, Owner: req.Owner, Rails: codes, Reason: dec.Trips[0].Message})
-		s.appendAuditLocked(models.AuditEvent{At: now, Actor: req.Actor, Action: "ebpf.denyset.rail.reject", Target: req.Owner, Details: map[string]any{"rails": codes}})
-		_ = s.persistLocked()
-		return res, &RailsError{Decision: dec}
 	}
 
 	before, auditLen := cloneConfig(s.config), s.auditMark()

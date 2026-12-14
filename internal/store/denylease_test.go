@@ -285,3 +285,26 @@ func TestIssuePreflightIsBounded(t *testing.T) {
 		t.Fatal("newest receipt was evicted")
 	}
 }
+
+// A rejected request must not spend the actor's rate budget, otherwise a
+// client retrying against a trip locks itself out.
+func TestDenysetRejectedRequestKeepsRateBudget(t *testing.T) {
+	s := New()
+	s.SetLeaseRails(leaserails.Config{RateCount: 3, RateWindow: time.Hour})
+	apply := func(body string) error {
+		f := parseSet(t, body)
+		leases, present, tok := s.DenysetPlanState()
+		_, err := s.ApplyDenyset(ApplyRequest{Owner: f.Name, Actor: "a", RateKey: "k", Items: denyset.Diff(f, leases, present), Token: tok})
+		return err
+	}
+	if err := apply("name: r\nlease: 5m\ndeny ip 1.1.1.1 egress\n"); err != nil {
+		t.Fatal(err)
+	}
+	var re *RailsError
+	if err := apply("name: r\nlease: 5m\ndeny ip 1.1.1.1 egress\ndeny ip 1.1.1.2 egress\ndeny ip 1.1.1.3 egress\ndeny ip 1.1.1.4 egress\n"); !errors.As(err, &re) {
+		t.Fatalf("want rate rejection: %v", err)
+	}
+	if err := apply("name: r\nlease: 5m\ndeny ip 1.1.1.1 egress\ndeny ip 1.1.1.2 egress\n"); err != nil {
+		t.Fatalf("rejected request consumed rate budget: %v", err)
+	}
+}
