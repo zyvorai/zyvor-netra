@@ -17,8 +17,7 @@ func TestDecodeQUICObservedABI(t *testing.T) {
 	k[0] = 0x2a // cgroup_id = 42
 	k[8] = 4    // family = IPv4
 	copy(k[12:16], []byte{8, 8, 8, 8})
-	k[28] = 0x1bb & 0xff // remote_port low byte (443 stored little-endian by native.Uint16)
-	k[29] = 0x1bb >> 8
+	k[28], k[29] = 0x01, 0xbb // remote_port 443, network order as in the packet header
 
 	var v [24]byte
 	v[0] = 100 // packets

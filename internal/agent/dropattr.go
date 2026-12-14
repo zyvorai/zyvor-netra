@@ -32,7 +32,7 @@ func (a *Agent) attributePolicyDrops(drops []models.PolicyDropStat, tcp []models
 	}
 
 	const ipprotoTCP = 6
-	const directionEgress = 0
+	const directionEgress = 2 // DIR_EGRESS in bpf/netra_tc.c (DIR_INGRESS is 1)
 
 	out := make([]models.PolicyDropStat, len(drops))
 	for i, d := range drops {
