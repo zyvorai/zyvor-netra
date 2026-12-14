@@ -17,7 +17,9 @@ type Program struct {
 	Name     string `json:"name"`
 	Type     string `json:"type,omitempty"`
 	Attached bool   `json:"attached"`
-	RunCount uint64 `json:"runCount,omitempty"`
+	// NotConfigured programs are intentionally unattached and never count as detached.
+	NotConfigured bool   `json:"notConfigured,omitempty"`
+	RunCount      uint64 `json:"runCount,omitempty"`
 }
 
 type Node struct {
@@ -61,10 +63,10 @@ func Build(agents []models.AgentStatus, now time.Time) Matrix {
 			HookCount:   len(a.Hooks),
 		}
 		for _, p := range a.Programs {
-			n.Programs = append(n.Programs, Program{Name: p.Name, Type: p.Type, Attached: p.Attached, RunCount: p.RunCount})
+			n.Programs = append(n.Programs, Program{Name: p.Name, Type: p.Type, Attached: p.Attached, NotConfigured: p.NotConfigured, RunCount: p.RunCount})
 			if p.Attached {
 				n.Attached++
-			} else if p.Name != "" {
+			} else if p.Name != "" && !p.NotConfigured {
 				n.Detached = append(n.Detached, p.Name)
 			}
 		}

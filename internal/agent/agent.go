@@ -205,6 +205,8 @@ type Agent struct {
 
 	// attachedProgs tracks which loaded BPF programs successfully attached.
 	attachedProgs map[string]bool
+	// xdpShield records that the shield XDP variant was selected at attach time.
+	xdpShield bool
 	// progStats holds the EnableStats closer so kernel run-count collection stays on.
 	progStats io.Closer
 	// prevCaps remembers CapEff by pid^startTime for observe-only cap-change watch.
@@ -598,6 +600,7 @@ func (a *Agent) loadAndAttach() error {
 	a.xdpInterfaces = xifs
 	shieldProg := coll.Programs["netra_xdp_shield"]
 	useShield := envBool("NETRA_XDP_SHIELD", false) && shieldProg != nil
+	a.xdpShield = useShield
 	for _, name := range xifs {
 		iface, err := net.InterfaceByName(name)
 		if err != nil {
