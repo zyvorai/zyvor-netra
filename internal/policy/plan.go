@@ -77,7 +77,7 @@ func AnalyzeChange(current, candidate []byte) (ChangePlan, error) {
 		elevate(&plan, "high")
 	}
 	for _, r := range nextRules {
-		if len(r.EndpointSelector) == 0 {
+		if selectorSelectsAll(r.EndpointSelector) {
 			plan.Risk = "critical"
 			plan.Warnings = appendUnique(plan.Warnings, "an endpointSelector is empty; this can select every endpoint in the namespace")
 		}
@@ -144,6 +144,27 @@ func AnalyzeChange(current, candidate []byte) (ChangePlan, error) {
 		elevate(&plan, "medium")
 	}
 	return plan, nil
+}
+
+// selectorSelectsAll reports whether an endpointSelector constrains nothing:
+// absent, {}, or with empty matchLabels and matchExpressions, all of which
+// select every endpoint in the namespace.
+func selectorSelectsAll(sel map[string]any) bool {
+	for k, v := range sel {
+		switch k {
+		case "matchLabels":
+			if m, ok := v.(map[string]any); v != nil && (!ok || len(m) > 0) {
+				return false
+			}
+		case "matchExpressions":
+			if l, ok := v.([]any); v != nil && (!ok || len(l) > 0) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func rules(doc policyDoc) []policyRule {
