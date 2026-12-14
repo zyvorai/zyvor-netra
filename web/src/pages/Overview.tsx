@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { groupDigits } from '../lib/groupDigits';
 import AskNetra from '../components/AskNetra';
 import DatapathHero from '../components/DatapathHero';
 import KernelStackStrip, { flattenKernelFindings } from '../components/KernelStackStrip';
@@ -159,7 +160,7 @@ function Signals({ items }: { items: any[] }) {
     <ul className="overview-signals">
       {items.slice(0, 3).map((a: any, i: number) => (
         <li key={(a.kind || '') + (a.subject || '') + i}>
-          <span className={`severity-badge ${a.severity || 'info'}`}>{a.severity || 'info'}</span> {a.message || a.kind}
+          <span className={`severity-badge ${a.severity || 'info'}`}>{a.severity || 'info'}</span> {a.message ? groupDigits(a.message) : a.kind}
         </li>
       ))}
     </ul>

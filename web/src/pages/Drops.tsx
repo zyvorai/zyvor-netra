@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { groupDigits } from '../lib/groupDigits';
 import { navigate } from '../hooks/useInvestigation';
 import { captureScopeForFinding } from '../lib/investigation';
 import ExplainFinding from '../components/ExplainFinding';
@@ -299,7 +300,7 @@ export default function Drops() {
               <b>{a.kind}</b>
               <span className={`severity-badge ${a.severity}`}>{a.severity}</span>
               <span>{a.subject}</span>
-              <small>{a.message}</small>
+              <small>{groupDigits(a.message)}</small>
               <ExplainFinding page="drops" kind={a.kind} subject={a.subject} message={a.message} severity={a.severity} />
             </div>
           ))}
