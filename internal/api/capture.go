@@ -185,6 +185,11 @@ func validateCaptureRequest(node string, x captureRequestBody) (spec models.Capt
 		return models.CaptureSpec{}, 400, "at least one of protocol, host, or port is required — unfiltered whole-interface captures are not allowed"
 	}
 	duration := defaultCaptureDuration
+	// Compare in seconds first: multiplying a huge value by time.Second
+	// overflows int64 into a negative duration that would pass the check below.
+	if x.DurationSeconds > int(maxCaptureDuration/time.Second) {
+		return models.CaptureSpec{}, 400, "durationSeconds cannot exceed " + maxCaptureDuration.String()
+	}
 	if x.DurationSeconds > 0 {
 		duration = time.Duration(x.DurationSeconds) * time.Second
 	}

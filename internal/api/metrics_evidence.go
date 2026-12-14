@@ -106,7 +106,7 @@ func (s *Server) metricsEvidence(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, http.StatusBadRequest, "after must be before before")
 		return
 	}
-	if before-after > int64(flowlog.DefaultRetain/time.Second) {
+	if span := before - after; span < 0 || span > int64(flowlog.DefaultRetain/time.Second) { // span < 0: int64 overflow
 		errorJSON(w, http.StatusBadRequest, "window is limited to 7 days (flow history retention)")
 		return
 	}

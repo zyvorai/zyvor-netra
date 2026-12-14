@@ -3,7 +3,6 @@
 package api
 
 import (
-	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -80,9 +79,8 @@ func (s *Server) exportFlows(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) intelPreview(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	if err != nil {
-		errorJSON(w, 400, err.Error())
+	body, ok := readBody(w, r, 1<<20)
+	if !ok {
 		return
 	}
 	preview, err := intel.Parse(string(body))
