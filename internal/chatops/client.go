@@ -53,7 +53,7 @@ func NewClient(targetURL, apiKey string) *Client {
 	return &Client{
 		base:       strings.TrimRight(targetURL, "/"),
 		apiKey:     apiKey,
-		httpClient: &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{TLSClientConfig: chatopsTLSConfig()}},
+		httpClient: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Transport: &http.Transport{TLSClientConfig: chatopsTLSConfig()}},
 	}
 }
 

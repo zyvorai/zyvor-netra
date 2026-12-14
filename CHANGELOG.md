@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The chat-ops client could forward its API key to another origin on a redirect.** `chatops.Client` followed redirects, and Go strips `Authorization` only when the host name changes, so a redirect to another port on the controller's host carried `NETRA_CHATOPS_API_KEY` (and replayed a 307 body). A redirect is now returned as a plain 3xx response, which the chat commands already report as a failure.
+
 - **The capture limit now holds under simultaneous starts, and `maxPps` has a ceiling.** The cluster-wide limit of 25 sessions was checked in one store call and set in another, so a burst of starts could each see a free slot and exceed it (the new test overshot the limit in about half of 30 runs on the old code). Both start paths now check and set under one lock (`Store.TrySetCapture`), expiring finished sessions first; replacing a node's own capture is still always allowed. A `maxPps` above 100000 is refused with 400 instead of being passed to the limiter as a near-unlimited rate.
 
 - **A capture on a node nobody reported no longer "starts".** `PUT /api/v1/vms/{node}/capture` answered 200 for any node name, including a typo, and so did the bulk start. Nothing would ever run such a capture, yet it sat among the active sessions and counted against the cluster-wide limit of 25 until it expired. A start for a node no agent has reported now returns 404 (`no agent has reported for node …`); in a bulk start only that node fails. A node whose agent has reported but gone quiet is still accepted. Lookups use a new `Store.HasAgent`, a map lookup, instead of copying every agent's report.
