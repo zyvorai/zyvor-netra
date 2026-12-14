@@ -6,6 +6,7 @@ import { countTone } from '../components/kit/tone';
 import { confirmAction } from '../lib/confirm';
 import { editorTextAfterApply } from '../lib/policyEditor';
 import { runOnce } from '../lib/runOnce';
+import { latestTicket } from '../lib/latest';
 import { useMessage } from '../hooks/useMessage';
 import Time from '../components/ui/Time';
 
@@ -96,10 +97,15 @@ export default function Policies() {
   const [busy, setBusy] = useState(false);
   const once = (fn: () => Promise<unknown>) => void runOnce(mutating, fn, setBusy);
 
-  const refresh = () =>
-    api(`/api/v1/policies?namespace=${encodeURIComponent(ns)}`)
-      .then(setList)
-      .catch((e) => failMsg(e));
+  // Typing a namespace fires a list per keystroke; only the newest answer may fill the list.
+  const nextList = useRef(latestTicket()).current;
+  const nextHistory = useRef(latestTicket()).current;
+  const refresh = () => {
+    const current = nextList();
+    return api(`/api/v1/policies?namespace=${encodeURIComponent(ns)}`)
+      .then((x) => { if (current()) setList(x); })
+      .catch((e) => { if (current()) failMsg(e); });
+  };
 
   useEffect(() => {
     void refresh();
@@ -130,12 +136,14 @@ export default function Policies() {
   }
 
   async function loadHistory(namespace: string, name: string) {
+    const current = nextHistory();
     try {
       const x = await api<any>(`/api/v1/policies/history?namespace=${encodeURIComponent(namespace)}&name=${encodeURIComponent(name)}&limit=50`);
+      if (!current()) return;
       setHistory(x.items || []);
       setHistoryTarget({ namespace, name });
     } catch (e) {
-      failMsg(e);
+      if (current()) failMsg(e);
     }
   }
 
