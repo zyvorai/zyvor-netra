@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -212,8 +213,10 @@ func (d *Detector) Observe(e Event) {
 	st.node = e.Node
 	st.comm = e.Comm
 
-	// Window reset when the gap exceeds Window.
-	if !st.lastSeen.IsZero() && e.Timestamp.Sub(st.lastSeen) > d.cfg.Window {
+	// Window reset when the window opened by the first event has run out.
+	// Measuring only the gap since the last event let a slow, steady stream
+	// accumulate destinations for ever and trip fan-out.
+	if !st.firstSeen.IsZero() && e.Timestamp.Sub(st.firstSeen) > d.cfg.Window {
 		clearState(st)
 	}
 	if st.firstSeen.IsZero() {
@@ -261,6 +264,19 @@ func (d *Detector) Findings() []Finding {
 		cp.ExampleDsts = append([]string(nil), f.ExampleDsts...)
 		out = append(out, cp)
 	}
+	// findings is a map: order by score, then pod and type, so the list is stable.
+	slices.SortFunc(out, func(a, b Finding) int {
+		if a.Score != b.Score {
+			if a.Score > b.Score {
+				return -1
+			}
+			return 1
+		}
+		if c := strings.Compare(a.Namespace+"/"+a.Pod, b.Namespace+"/"+b.Pod); c != 0 {
+			return c
+		}
+		return strings.Compare(string(a.Type), string(b.Type))
+	})
 	return out
 }
 
@@ -269,8 +285,14 @@ func (d *Detector) Snapshot() Snapshot {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	counts := map[FindingType]uint64{}
+	var active uint64
+	cutoff := time.Now().Add(-d.cfg.FindingsTTL)
 	for _, f := range d.findings {
+		if f.LastSeen.Before(cutoff) {
+			continue // expired: Findings() does not list it either
+		}
 		counts[f.Type]++
+		active++
 	}
 	var attempts uint64
 	for _, s := range d.states {
@@ -279,7 +301,7 @@ func (d *Detector) Snapshot() Snapshot {
 	return Snapshot{
 		AttemptsSeen:     attempts,
 		WorkloadsTracked: uint64(len(d.states)),
-		ActiveFindings:   uint64(len(d.findings)),
+		ActiveFindings:   active,
 		FindingsTotal:    counts,
 	}
 }

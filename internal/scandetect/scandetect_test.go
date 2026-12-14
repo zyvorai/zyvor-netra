@@ -265,3 +265,52 @@ func TestIPv4MappedDestinationIsOneHost(t *testing.T) {
 		t.Fatalf("unique destinations = %d (%v), want 1", len(st.dstIPs), st.dstIPs)
 	}
 }
+
+func TestFindingsOrderIsDeterministic(t *testing.T) {
+	d := New(DefaultConfig())
+	now := time.Now()
+	for p := 0; p < 12; p++ {
+		pod := string(rune('a'+p)) + "-pod"
+		for i := 0; i < 60; i++ {
+			d.Observe(Event{Timestamp: now, Namespace: "ns", Pod: pod, Workload: "w", DstIP: "10.0.0." + strconv.Itoa(i+1), DstPort: 80, SynOnly: true})
+		}
+	}
+	got := d.Findings()
+	if len(got) < 12 {
+		t.Fatalf("expected findings for every pod, got %d", len(got))
+	}
+	for i := 1; i < len(got); i++ {
+		a, b := got[i-1], got[i]
+		if a.Score < b.Score || (a.Score == b.Score && a.Pod+string(a.Type) > b.Pod+string(b.Type)) {
+			t.Fatalf("findings not in score-desc, pod/type order at %d: %+v then %+v", i, a, b)
+		}
+	}
+}
+
+func TestSnapshotCountsOnlyUnexpiredFindings(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.FindingsTTL = time.Minute
+	d := New(cfg)
+	old := time.Now().Add(-time.Hour)
+	for i := 0; i < 60; i++ {
+		d.Observe(Event{Timestamp: old, Namespace: "ns", Pod: "p", DstIP: "10.0.0." + strconv.Itoa(i+1), DstPort: 80})
+	}
+	if n := len(d.Findings()); n != 0 {
+		t.Fatalf("expired findings listed: %d", n)
+	}
+	if s := d.Snapshot(); s.ActiveFindings != 0 {
+		t.Fatalf("ActiveFindings = %d for expired findings, want 0", s.ActiveFindings)
+	}
+}
+
+func TestSlowTrickleDoesNotAccumulateAcrossWindows(t *testing.T) {
+	d := New(DefaultConfig()) // 60s window, 50 unique IPs
+	start := time.Now()
+	// One attempt every 30s, each to a new address: two per window, never a fan-out.
+	for i := 0; i < 200; i++ {
+		d.Observe(Event{Timestamp: start.Add(time.Duration(i) * 30 * time.Second), Namespace: "ns", Pod: "p", DstIP: "10.1." + strconv.Itoa(i/250) + "." + strconv.Itoa(i%250+1), DstPort: 443})
+	}
+	if f := d.Findings(); len(f) != 0 {
+		t.Fatalf("slow trickle flagged: %+v", f[0])
+	}
+}
