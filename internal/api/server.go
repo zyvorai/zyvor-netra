@@ -85,6 +85,7 @@ type Server struct {
 	ciliumEnabled       bool
 	consoleEnabled      bool
 	metricsData         *telemetry
+	logins              loginLimiter
 	captureHub          *captureHub
 	artifacts           *capture.ArtifactStore
 	dnsDetector         *dnsdetect.Detector
