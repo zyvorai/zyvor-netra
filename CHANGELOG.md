@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-<<<<<<< HEAD
 - **The controller accepted the same value for the API key and the agent key.** The agent key is stored on every node, so reusing the admin API key as the agent key handed admin access to anything that could read a node. `netrad` now refuses to start when the two are equal (after trimming); the chart already generates distinct keys.
 
 - **A controller stop did not wait for requests already being served.** `netrad` returned from the HTTP server as soon as shutdown began, so the state store could be closed under a request still writing to it. It now waits for in-flight requests (up to the existing 15 second limit) before it exits.
@@ -14,9 +13,8 @@
 - **The kernel-log snapshot kept the oldest lines of a large ring buffer, not the newest.** `/dev/kmsg` is read from its oldest record and the read stopped at 256 KiB, so on a long-running host whose ring was larger than that the recent OOM kills and network errors the snapshot exists for were never reached. It now reads to the end of the ring and returns the last 256 KiB.
 
 - **Guaranteed-QoS pods had no pod UID, container ID or QoS class in the process view.** The cgroup parser only matched `kubepods-<qos>-pod<uid>.slice` and `kubepods/<qos>/pod<uid>`, but the kubelet puts guaranteed pods directly under the kubepods root (`kubepods-pod<uid>.slice`, `kubepods/pod<uid>`), so those processes were classed as non-Kubernetes. The QoS directory is now optional and its absence means guaranteed.
-=======
+
 - **Exfil fan-out counted destinations in 100.64.0.0/10 as external.** Cluster, node and overlay networks use this shared (carrier-grade NAT) range, which the standard private-range check omits, so a workload talking to many in-cluster peers there scored as high external fan-out. It is now treated as internal.
->>>>>>> d77d780 (fix(exfil): do not count 100.64.0.0/10 destinations as external)
 
 - **The beacon detector split one peer into two series when it was recorded both as `203.0.113.7` and as `::ffff:203.0.113.7`.** Each half had half the events and twice the interval, so the real check-in period was misreported (or the series fell under the minimum event count and was dropped). Peers are now keyed in their unmapped canonical form.
 
