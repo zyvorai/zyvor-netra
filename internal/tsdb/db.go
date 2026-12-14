@@ -163,30 +163,36 @@ func (db *DB) saveIndex() error {
 	if db.opts.Dir == "" {
 		return nil
 	}
-	db.mu.RLock()
+	// Clear dirty before snapshotting, under the write lock, so a series created
+	// while the file is being written re-marks the index dirty instead of having
+	// that mark wiped when the write finishes.
+	db.mu.Lock()
 	if !db.dirty {
-		db.mu.RUnlock()
+		db.mu.Unlock()
 		return nil
 	}
+	db.dirty = false
 	entries := make([]indexEntry, 0, len(db.byID))
 	for _, s := range db.byID {
 		s.mu.Lock()
 		entries = append(entries, indexEntry{ID: s.id, Series: s.meta, FirstT: s.firstT, LastT: s.lastT})
 		s.mu.Unlock()
 	}
-	db.mu.RUnlock()
-	sort.Slice(entries, func(i, j int) bool { return entries[i].ID < entries[j].ID })
-	b, err := json.Marshal(entries)
-	if err != nil {
-		return err
-	}
-	if err := fsutil.WriteFileAtomic(db.indexPath(), b, 0o640); err != nil {
-		return err
-	}
-	db.mu.Lock()
-	db.dirty = false
 	db.mu.Unlock()
-	return nil
+	sort.Slice(entries, func(i, j int) bool { return entries[i].ID < entries[j].ID })
+	err := func() error {
+		b, err := json.Marshal(entries)
+		if err != nil {
+			return err
+		}
+		return fsutil.WriteFileAtomic(db.indexPath(), b, 0o640)
+	}()
+	if err != nil {
+		db.mu.Lock()
+		db.dirty = true
+		db.mu.Unlock()
+	}
+	return err
 }
 
 func (db *DB) getOrCreate(meta Series) (*series, error) {
