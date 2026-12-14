@@ -3220,16 +3220,9 @@ func (a *Agent) applyNetPol(cfg models.EBPFFastPathConfig) error {
 	if err := en.Put(uint32(0), on); err != nil {
 		return err
 	}
-	type key struct {
-		CgroupID  uint64
-		Peer      uint32
-		Port      uint16
-		Protocol  uint8
-		Direction uint8
-	}
-	var k key
+	var k netpolPeerKey
 	var v uint8
-	var keys []key
+	var keys []netpolPeerKey
 	it := dm.Iterate()
 	for it.Next(&k, &v) {
 		keys = append(keys, k)
@@ -3238,26 +3231,7 @@ func (a *Agent) applyNetPol(cfg models.EBPFFastPathConfig) error {
 		_ = dm.Delete(x)
 	}
 	for _, d := range cfg.NetPolDenies {
-		ip := net.ParseIP(d.PeerIPv4)
-		if ip == nil || ip.To4() == nil {
-			continue
-		}
-		proto := uint8(0)
-		switch strings.ToUpper(d.Protocol) {
-		case "TCP":
-			proto = 6
-		case "UDP":
-			proto = 17
-		}
-		dirs := []uint8{1, 2}
-		switch strings.ToLower(d.Direction) {
-		case "ingress":
-			dirs = []uint8{1}
-		case "egress":
-			dirs = []uint8{2}
-		}
-		for _, dir := range dirs {
-			q := key{CgroupID: d.CgroupID, Peer: native.Uint32(ip.To4()), Port: d.Port, Protocol: proto, Direction: dir}
+		for _, q := range netpolDenyKeys(d) {
 			if err := dm.Put(q, uint8(1)); err != nil {
 				return err
 			}
