@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- Console: faster navigation. Ctrl/Cmd+K is now a fuzzy command palette (every page, recent pages first, group shown, plus read-only theme and help actions), `?` opens a shortcuts sheet, `g` then a letter jumps to a section (ignored while typing), page changes fade in over 160 ms (off under reduced motion), and the active nav item and keyboard focus ring are clearer.
+
 - Console: page headers are compact again. The compact `.page-hero` sizes were overridden by a later rule with the same specificity, so every inner page showed a 52px headline and a two-line 19px subtitle above the data. Headlines are now 24-30px with a 14.5px subtitle, the shared type scale is tighter (stat figures 20-26px), cards use less padding and highlight on hover, and metric tiles no longer count up from zero on first load or roll their digits for changes under 2%.
 
 - **A crash mid-write could misalign a metrics rollup segment for good.** A partial record left at the end of a tier segment was kept when the segment was reopened for append, so every later record was read 24-byte-shifted and the segment returned garbage. The torn tail is now truncated to a record boundary on open.
