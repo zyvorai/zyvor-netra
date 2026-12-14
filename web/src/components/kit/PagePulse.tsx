@@ -6,6 +6,7 @@ import Sparkline from '../Sparkline';
 import { useCountUp } from '../../hooks/useCountUp';
 import { compact } from './format';
 import type { Tone } from './tone';
+import { trendOf } from '../../lib/trend';
 
 export type PulseFigureSpec = {
   label: string;
@@ -13,15 +14,29 @@ export type PulseFigureSpec = {
   format?: (n: number) => string;
   tone?: Tone;
   series?: number[];
+  /** Show a trend arrow computed from `series` (newest third against oldest third). */
+  trend?: boolean;
 };
 
-export function PulseFigure({ label, value, format = compact, tone, series }: PulseFigureSpec) {
+export function PulseFigure({ label, value, format = compact, tone, series, trend }: PulseFigureSpec) {
+  const t = trend ? trendOf(series) : undefined;
   const numeric = typeof value === 'number' && Number.isFinite(value);
   const animated = useCountUp(numeric ? (value as number) : 0);
   return (
     <div className={`kit-pulse__cell${tone ? ' tone-' + tone : ''}`}>
       <span>{label}</span>
       <b>{numeric ? format(animated) : value === undefined || value === '' ? '—' : value}</b>
+      {trend && (
+        <em className={`kit-pulse__trend kit-pulse__trend--${t ? t.dir : 'none'}`} title={t ? `Trend over the last ${series?.length} samples: ${t.label}` : undefined}>
+          {t ? (
+            <>
+              <span aria-hidden="true">{t.arrow}</span> {t.label}
+            </>
+          ) : (
+            <span aria-hidden="true">&nbsp;</span>
+          )}
+        </em>
+      )}
       {series && (
         <div className="kit-pulse__spark">
           {series.length > 1 ? <Sparkline values={series} width={200} height={32} fill scale="fit" /> : <i>warming up…</i>}

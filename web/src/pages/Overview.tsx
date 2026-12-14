@@ -13,6 +13,8 @@ import { bytesRate, compact } from '../components/kit/format';
 import { PULSE_INTERVAL_MS, useOverviewPulse } from '../hooks/useOverviewPulse';
 import { ctaLabel, rankOverviewActions } from '../lib/overviewActions';
 import { figureText, ringArc, scoreTone, topDropReasons } from '../lib/figures';
+import '../styles/overview.css';
+import { liveStatusText } from '../lib/trend';
 import ErrorNote from '../components/ui/ErrorNote';
 
 type Navigate = (page: Page) => void;
@@ -283,6 +285,7 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
   const datapathPressure: Tone =
     actionTone === 'bad' || dropTone === 'warn' || (rates?.blocked ?? 0) > 0 ? (actionTone === 'bad' ? 'bad' : 'warn') : agents ? 'ok' : 'idle';
 
+  const liveState: 'live' | 'stale' | 'idle' = err ? 'stale' : updatedAt ? 'live' : 'idle';
   const series = (k: 'packets' | 'bytes' | 'dns' | 'blocked') => history.map((h) => h[k]);
 
   return (
@@ -293,6 +296,10 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
         <p>
           Netra runs its own eBPF datapath for workload flows, TCP health, DNS timing, socket identity, and leased emergency
           controls.
+        </p>
+        <p className={`ov-verdict tone-${actionTone}`} aria-label="Current verdict">
+          <ToneDot tone={actionTone} />
+          <span>{actionTitle}</span>
         </p>
         <div className="overview-hero-row">
           <StatusPill agents={agents} stale={stale} leaseUntil={fp?.enforceUntil} pending={pending} />
@@ -314,8 +321,11 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
       <section className="overview-stage" aria-labelledby="overview-stage-title">
         <div className="overview-stage__head">
           <h2 id="overview-stage-title">The datapath, live.</h2>
-          <span className="overview-live">
-            <i aria-hidden="true" /> refreshes every {PULSE_INTERVAL_MS / 1000}s
+          <span className={`overview-live ov-live ov-live--${liveState}`}>
+            <i aria-hidden="true" /> <span aria-hidden="true">refreshes every {PULSE_INTERVAL_MS / 1000}s</span>
+            <span className="ov-sr" role="status" aria-live="polite">
+              {liveStatusText(liveState, PULSE_INTERVAL_MS / 1000)}
+            </span>
           </span>
         </div>
         <DatapathHero
@@ -328,11 +338,11 @@ export default function Overview({ onNavigate }: { onNavigate?: Navigate }) {
           pressure={datapathPressure}
         />
         <div className="overview-pulse">
-          <PulseFigure label="packets / s" value={rates?.packets} format={compact} series={series('packets')} />
-          <PulseFigure label="throughput" value={rates?.bytes} format={bytesRate} series={series('bytes')} />
-          <PulseFigure label="DNS queries / s" value={rates?.dns} format={compact} series={series('dns')} />
+          <PulseFigure label="packets / s" trend value={rates?.packets} format={compact} series={series('packets')} />
+          <PulseFigure label="throughput" trend value={rates?.bytes} format={bytesRate} series={series('bytes')} />
+          <PulseFigure label="DNS queries / s" trend value={rates?.dns} format={compact} series={series('dns')} />
           <PulseFigure
-            label="blocked / s"
+            label="blocked / s" trend
             value={rates?.blocked}
             format={compact}
             series={series('blocked')}
