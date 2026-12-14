@@ -14,6 +14,8 @@
 - **A cancelled request could fail the shared JWKS fetch for every waiter.** The OIDC key fetch ran under the leading request's context, so when that client disconnected the fetch aborted, the waiters saw no keys, and nobody could refetch until `MinRefresh` passed. The shared fetch now runs on a detached context with its own 30 s timeout.
 - **`LeaseHistory` ignored a limit above the retention cap.** A limit larger than the 1000 retained events fell back to 200 instead of being clamped, so asking for more returned less. It now clamps to the cap.
 - **A rejected deny-lease request spent the actor's rate budget.** `ApplyDenyset` recorded the request's operations against the rate rail before checking whether a rail rejected it, so a client retrying against a trip locked itself out for the whole window. Only an allowed request now counts.
+- **Flood-source findings with equal rates were ordered at random.** The per-source rate list was built from a map and sorted on rate alone, so sources flooding at the same rate swapped places, and which ones survived the cut changed, between calls. Ties now break on node, class and address.
+
 - **Exfil findings with equal scores were ordered at random.** Findings tied on score and namespace/pod (workload rows with no pod name, or pod names that concatenate to the same string) were ordered by map iteration, so the list and the cut at the limit changed between calls. Ties now break on namespace, pod, workload kind, workload name and node.
 
 - **Destination-risk lists came back in a different order on every call.** Destinations with equal score and packet count were ordered by map iteration, so which ones survived the limit changed too. Ties now break on the destination.
