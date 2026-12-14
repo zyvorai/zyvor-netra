@@ -64,8 +64,8 @@ func Build(agents []models.AgentStatus, targets []appcat.Category, limit int) Re
 		if !want[h.Category] {
 			continue
 		}
-		host := strings.ToLower(h.Host)
-		if host == "" || seen[host] {
+		host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(h.Host), "."))
+		if !appcat.ValidHostname(host) || seen[host] {
 			continue
 		}
 		seen[host] = true

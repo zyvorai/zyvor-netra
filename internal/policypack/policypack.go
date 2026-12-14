@@ -112,7 +112,7 @@ func Build(agents []models.AgentStatus, sanctioned []string, limit int) Result {
 
 	consider := func(host, ns, pod, kind, name string, labels map[string]string) {
 		host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
-		if host == "" || !strings.Contains(host, ".") {
+		if !strings.Contains(host, ".") || !appcat.ValidHostname(host) {
 			return
 		}
 		if !appcat.MatchHostSuffix(host, sanctioned) {

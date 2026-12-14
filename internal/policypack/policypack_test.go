@@ -52,3 +52,22 @@ func TestBuildSkipsUnsanctioned(t *testing.T) {
 		t.Fatalf("expected empty, got %+v", res)
 	}
 }
+
+func TestBuildSkipsHostThatIsNotAHostname(t *testing.T) {
+	agents := []models.AgentStatus{{
+		AgentReport: models.AgentReport{
+			Workloads: []models.WorkloadIdentity{{
+				Namespace: "prod", Pod: "api-1", Labels: map[string]string{"app": "api"}, CgroupID: 1,
+			}},
+			TLSMetadata: []models.TLSMetadataStat{
+				{CgroupID: 1, SNI: "x y\n.github.com", Namespace: "prod", Pod: "api-1"},
+				{CgroupID: 1, SNI: "$(id).github.com", Namespace: "prod", Pod: "api-1"},
+				{CgroupID: 1, SNI: "github.com", Namespace: "prod", Pod: "api-1"},
+			},
+		},
+	}}
+	res := Build(agents, []string{"github.com"}, 10)
+	if len(res.Packs) != 1 || len(res.Packs[0].FQDNs) != 1 || res.Packs[0].FQDNs[0] != "github.com" {
+		t.Fatalf("%+v", res.Packs)
+	}
+}
