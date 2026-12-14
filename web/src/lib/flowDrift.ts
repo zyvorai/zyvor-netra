@@ -65,7 +65,7 @@ export function humanBytes(n: number | undefined): string {
   const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
   let v = n;
   let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
+  while (v >= 1023.5 && i < units.length - 1) {
     v /= 1024;
     i++;
   }
@@ -74,8 +74,8 @@ export function humanBytes(n: number | undefined): string {
 
 export function humanSpan(seconds: number | undefined): string {
   if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return 'unknown';
-  if (seconds < 3600) return `${Math.round(seconds / 60)}m`;
-  if (seconds < 172800) return `${Math.round(seconds / 3600)}h`;
+  if (Math.round(seconds / 60) < 60) return `${Math.round(seconds / 60)}m`;
+  if (Math.round(seconds / 3600) < 48) return `${Math.round(seconds / 3600)}h`;
   return `${Math.round(seconds / 86400)}d`;
 }
 

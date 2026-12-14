@@ -4,8 +4,9 @@
 export function compact(n: number): string {
   if (!Number.isFinite(n)) return '—';
   const abs = Math.abs(n);
-  if (abs >= 1e9) return (n / 1e9).toFixed(1) + 'B';
-  if (abs >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+  // Thresholds sit just under each power so a value that rounds up carries into the next unit (999,950 is 1.0M, not 1000.0K).
+  if (abs >= 999.95e6) return (n / 1e9).toFixed(1) + 'B';
+  if (abs >= 999_950) return (n / 1e6).toFixed(1) + 'M';
   if (abs >= 1e4) return (n / 1e3).toFixed(1) + 'K';
   if (abs >= 100) return Math.round(n).toLocaleString();
   return n.toFixed(abs < 10 && n !== 0 && !Number.isInteger(n) ? 1 : 0);
@@ -21,7 +22,7 @@ export function bytes(n: number): string {
   if (!Number.isFinite(n)) return '—';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let i = 0;
-  while (n >= 1000 && i < units.length - 1) {
+  while (n >= 999.5 && i < units.length - 1) {
     n /= 1000;
     i++;
   }

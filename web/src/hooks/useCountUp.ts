@@ -6,6 +6,17 @@ const PREFERS_REDUCED_MOTION =
     : false;
 
 /**
+ * Where a count-up should start: the value on screen right now, or null when
+ * the screen already shows the target. Starting from the last *finished*
+ * value instead would, when a new target arrives mid-animation, jump the
+ * number backwards, and when the new target equals the last finished value
+ * would skip the animation and leave the half-way figure up for good.
+ */
+export function countUpStart(displayed: number, target: number): number | null {
+  return displayed === target || !Number.isFinite(displayed) ? null : displayed;
+}
+
+/**
  * Animates a numeric metric tile's displayed value from its previous value
  * up (or down) to `target` over `duration`ms via requestAnimationFrame,
  * rather than snapping instantly on every refresh. Non-finite/NaN targets
@@ -15,25 +26,36 @@ const PREFERS_REDUCED_MOTION =
 export function useCountUp(target: number, duration = 600): number {
   const [value, setValue] = useState(target);
   const fromRef = useRef(target);
+  const shownRef = useRef(target);
   const frameRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (!Number.isFinite(target)) {
+      shownRef.current = target;
       setValue(target);
       return;
     }
     if (PREFERS_REDUCED_MOTION) {
       fromRef.current = target;
+      shownRef.current = target;
       setValue(target);
       return;
     }
-    const from = fromRef.current;
-    if (from === target) return;
+    const from = countUpStart(shownRef.current, target);
+    if (from === null) {
+      if (shownRef.current !== target) {
+        shownRef.current = target;
+        setValue(target);
+      }
+      return;
+    }
     const start = performance.now();
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
-      setValue(from + (target - from) * eased);
+      const next = from + (target - from) * eased;
+      shownRef.current = next;
+      setValue(next);
       if (t < 1) {
         frameRef.current = requestAnimationFrame(tick);
       } else {
