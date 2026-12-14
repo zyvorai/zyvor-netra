@@ -1,3 +1,4 @@
+import { tcpEventRows } from '../lib/tcpEvents';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { groupDigits } from '../lib/groupDigits';
@@ -119,13 +120,11 @@ export default function Drops() {
         <h2 className="card-title">Retransmits / RST / state transitions</h2>
         <p>Observe-only TCP tracepoint ring. May 409 when the sensor is disabled.</p>
         <div className="list">
-          {!(tcpEvents?.events || tcpEvents?.items || []).length && <p className="empty-state">No TCP events in the ring (or sensor off).</p>}
-          {(tcpEvents?.events || tcpEvents?.items || []).slice(0, 12).map((e: any, i: number) => (
+          {!tcpEventRows(tcpEvents).length && <p className="empty-state">No TCP events in the ring (or sensor off).</p>}
+          {tcpEventRows(tcpEvents).slice(0, 12).map((e, i) => (
             <div className="agent wide" key={i}>
-              <b>{e.type || e.kind || e.state || 'tcp'}</b>
-              <small>
-                {[e.node, e.comm, e.dst || e.peer, e.count != null ? `n=${count(e.count)}` : ''].filter(Boolean).join(' · ')}
-              </small>
+              <b>{e.title}</b>
+              <small>{e.detail}</small>
             </div>
           ))}
         </div>
