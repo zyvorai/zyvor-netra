@@ -486,9 +486,9 @@ export default function Capture() {
         )}
         {rates.packetsPerSec.length >= 2 && (
           <p className="sparkline-row">
-            <Sparkline values={rates.packetsPerSec} />
+            <Sparkline values={rates.packetsPerSec} unit="packets per second" stepSec={1} />
             <small className="stage-cell-gloss">packets/sec, last {rates.packetsPerSec.length}s</small>
-            <Sparkline values={rates.bytesPerSec} />
+            <Sparkline values={rates.bytesPerSec} unit="bytes per second" stepSec={1} />
             <small className="stage-cell-gloss">bytes/sec, last {rates.bytesPerSec.length}s</small>
           </p>
         )}

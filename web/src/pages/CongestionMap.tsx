@@ -610,7 +610,7 @@ export default function CongestionMap() {
           <h2 className="card-title">{selectedStage.title}</h2>
           {sparklineValues.length >= 2 && worstNode && (
             <p className="sparkline-row">
-              <Sparkline values={sparklineValues} />
+              <Sparkline values={sparklineValues} name={`${selectedStage.title} on ${worstNode}`} />
               <small className="stage-cell-gloss">
                 trend on {worstNode} (worst node for this stage), last {sparklineValues.length} intervals
               </small>
