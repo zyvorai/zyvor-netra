@@ -10,6 +10,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **A crash mid-write could misalign a metrics rollup segment for good.** A partial record left at the end of a tier segment was kept when the segment was reopened for append, so every later record was read 24-byte-shifted and the segment returned garbage. The torn tail is now truncated to a record boundary on open.
 - **The DNS detector counted expired findings as active.** `Snapshot().ActiveFindings` included findings past their TTL until the next periodic sweep, while `Findings()` already hid them, so the counter and the list disagreed. The snapshot now applies the TTL like the list does.
 - **An SLO that breached again soon after recovering raised no new alert, and the reported burn rate could be the lowest.** The duplicate-suppression state was kept after an SLO stopped breaching, so a re-breach within ten sweep periods was swallowed. With several matching windows the last one set the reported burn rate instead of the highest. The state is now cleared on recovery and the highest rate is reported.
 - **Metric alert notifications and the saved silence file came out in random order.** `Evaluate` published events in Go map order and `saveSilences` wrote silences in map order, so the same input produced a different notification order and a different file on every run. Both are now sorted (events by node, chart and dimension; silences by ID).
