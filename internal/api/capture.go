@@ -52,6 +52,8 @@ type captureSession struct {
 	bytes       uint64
 	protoCounts map[string]uint64
 	startedAt   time.Time
+	// agents counts the agent connections feeding this session.
+	agents int
 }
 
 func (h *captureHub) session(node string) *captureSession {
@@ -107,10 +109,49 @@ func (s *captureSession) summary() models.CaptureSessionSummary {
 	}
 }
 
-func (h *captureHub) drop(node string) {
+// attachAgent registers an agent connection for the node. The first agent of a
+// session starts its counters afresh.
+func (h *captureHub) attachAgent(node string) *captureSession {
+	sess := h.session(node)
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	if sess.agents == 0 {
+		sess.frames, sess.bytes, sess.protoCounts, sess.startedAt = 0, 0, map[string]uint64{}, time.Now().UTC()
+	}
+	sess.agents++
+	return sess
+}
+
+// detachAgent ends an agent connection and drops the session once no agent and
+// no viewer is left. A viewer that is still watching keeps the session, so an
+// agent that reconnects feeds the same viewer.
+func (h *captureHub) detachAgent(node string, sess *captureSession) {
+	sess.mu.Lock()
+	sess.agents--
+	sess.mu.Unlock()
+	h.release(node, sess)
+}
+
+// release drops the node's session when it has neither an agent nor a viewer.
+func (h *captureHub) release(node string, sess *captureSession) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	delete(h.sessions, node)
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	if sess.agents <= 0 && len(sess.browsers) == 0 && h.sessions[node] == sess {
+		delete(h.sessions, node)
+	}
+}
+
+// summaryOf is the node's session summary without creating a session for it.
+func (h *captureHub) summaryOf(node string) models.CaptureSessionSummary {
+	h.mu.Lock()
+	sess := h.sessions[node]
+	h.mu.Unlock()
+	if sess == nil {
+		return (&captureSession{}).summary()
+	}
+	return sess.summary()
 }
 
 // captureWriteTimeout bounds one frame write to one browser.
@@ -347,7 +388,8 @@ func (s *Server) agentCaptureStream(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 	conn.SetReadLimit(1 << 20) // a frame is at most a few KiB; never buffer more than this from an agent
-	defer s.captureHub.drop(node)
+	sess := s.captureHub.attachAgent(node)
+	defer s.captureHub.detachAgent(node, sess)
 
 	var startedAt time.Time
 	if spec := s.store.Capture(node); spec != nil && alert.IsAutoCaptureRequestor(spec.Requestor) {
@@ -361,7 +403,6 @@ func (s *Server) agentCaptureStream(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.finalizeAutoArtifact(node, startedAt)
 
-	sess := s.captureHub.session(node)
 	for {
 		mt, data, err := conn.ReadMessage()
 		if err != nil {
@@ -388,7 +429,7 @@ func (s *Server) finalizeAutoArtifact(node string, startedAt time.Time) {
 	if !ok || meta.ID == "" || meta.Frames == 0 {
 		return
 	}
-	sum := s.captureHub.session(node).summary()
+	sum := s.captureHub.summaryOf(node)
 	if sum.Frames == 0 && meta.Frames > 0 {
 		sum.Frames = uint64(meta.Frames)
 		sum.Bytes = uint64(meta.Bytes)
@@ -419,7 +460,7 @@ func (s *Server) captureSummaries(w http.ResponseWriter, r *http.Request) {
 	}
 	active := []map[string]any{}
 	for _, spec := range s.store.Captures() {
-		sum := s.captureHub.session(spec.Node).summary()
+		sum := s.captureHub.summaryOf(spec.Node)
 		active = append(active, map[string]any{
 			"node": spec.Node, "backend": spec.Backend, "protocol": spec.Protocol,
 			"host": spec.Host, "port": spec.Port, "requestor": spec.Requestor,
@@ -489,7 +530,10 @@ func (s *Server) proxyCaptureStream(w http.ResponseWriter, r *http.Request) {
 	defer s.closeAtTokenExpiry(r, func() { closeSessionExpired(conn); _ = conn.Close() })()
 	sess := s.captureHub.session(node)
 	sess.subscribe(conn)
-	defer sess.unsubscribe(conn)
+	defer func() {
+		sess.unsubscribe(conn)
+		s.captureHub.release(node, sess)
+	}()
 	for {
 		if _, _, err := conn.ReadMessage(); err != nil {
 			return
