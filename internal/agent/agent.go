@@ -3220,16 +3220,9 @@ func (a *Agent) applyNetPol(cfg models.EBPFFastPathConfig) error {
 	if err := en.Put(uint32(0), on); err != nil {
 		return err
 	}
-	type key struct {
-		CgroupID  uint64
-		Peer      uint32
-		Port      uint16
-		Protocol  uint8
-		Direction uint8
-	}
-	var k key
+	var k netpolPeerKey
 	var v uint8
-	var keys []key
+	var keys []netpolPeerKey
 	it := dm.Iterate()
 	for it.Next(&k, &v) {
 		keys = append(keys, k)
@@ -3238,26 +3231,7 @@ func (a *Agent) applyNetPol(cfg models.EBPFFastPathConfig) error {
 		_ = dm.Delete(x)
 	}
 	for _, d := range cfg.NetPolDenies {
-		ip := net.ParseIP(d.PeerIPv4)
-		if ip == nil || ip.To4() == nil {
-			continue
-		}
-		proto := uint8(0)
-		switch strings.ToUpper(d.Protocol) {
-		case "TCP":
-			proto = 6
-		case "UDP":
-			proto = 17
-		}
-		dirs := []uint8{1, 2}
-		switch strings.ToLower(d.Direction) {
-		case "ingress":
-			dirs = []uint8{1}
-		case "egress":
-			dirs = []uint8{2}
-		}
-		for _, dir := range dirs {
-			q := key{CgroupID: d.CgroupID, Peer: native.Uint32(ip.To4()), Port: d.Port, Protocol: proto, Direction: dir}
+		for _, q := range netpolDenyKeys(d) {
 			if err := dm.Put(q, uint8(1)); err != nil {
 				return err
 			}
@@ -3285,55 +3259,14 @@ func (a *Agent) applyNetPolV2(cfg models.EBPFFastPathConfig) error {
 	resolved := a.workloadByCgroup
 	a.workloadMu.RUnlock()
 
-	type ruleKey struct {
-		CgroupID  uint64
-		Peer      uint32
-		Port      uint16
-		Protocol  uint8
-		Direction uint8
-	}
-	desired := map[ruleKey]uint8{}
+	desired := map[netpolPeerKey]uint8{}
 	for _, r := range cfg.NetPolRules {
 		// Empty PeerIPv4 is a port-only rule (peer=0 wildcard, matching
 		// netpol_v2_lookup4's any-peer fallback step in bpf/netra_tc.c) —
 		// the API layer (ebpfNetPolRuleAdd) already guarantees Port != 0
 		// whenever PeerIPv4 is empty, so this never silently produces a
-		// no-op rule with neither field set.
-		var peer uint32
-		if r.PeerIPv4 != "" {
-			ip := net.ParseIP(r.PeerIPv4)
-			if ip == nil || ip.To4() == nil {
-				continue
-			}
-			peer = native.Uint32(ip.To4())
-		}
-		// netpol_v2_lookup4 compares this key's raw bytes against .port
-		// (bpf/netra_tc.c), which is copied verbatim from the packet's
-		// big-endian wire bytes with no byte-swap. ruleKey is a typed Go
-		// struct, so cilium/ebpf marshals Port using the host's native
-		// (little-endian) byte order — storing r.Port's decimal value
-		// directly would therefore never match a real, non-palindromic
-		// port (e.g. 443) on any little-endian host. Round-tripping
-		// through a big-endian buffer then native.Uint16, mirroring the
-		// Peer field's native.Uint32(ip.To4()) trick two lines up, makes
-		// the final marshaled bytes equal the wire-order bytes instead.
-		var portBE [2]byte
-		binary.BigEndian.PutUint16(portBE[:], r.Port)
-		port := native.Uint16(portBE[:])
-		proto := uint8(0)
-		switch strings.ToUpper(r.Protocol) {
-		case "TCP":
-			proto = 6
-		case "UDP":
-			proto = 17
-		}
-		dirs := []uint8{1, 2}
-		switch strings.ToLower(r.Direction) {
-		case "ingress":
-			dirs = []uint8{1}
-		case "egress":
-			dirs = []uint8{2}
-		}
+		// no-op rule with neither field set. Key construction (wire-order
+		// port, one key per protocol for ANY) lives in netpolRuleKeys.
 		action := uint8(0)
 		if strings.EqualFold(r.Action, "deny") {
 			action = 1
@@ -3342,8 +3275,12 @@ func (a *Agent) applyNetPolV2(cfg models.EBPFFastPathConfig) error {
 			if !workload.Match(r.Selector, w) {
 				continue
 			}
-			for _, dir := range dirs {
-				desired[ruleKey{CgroupID: cg, Peer: peer, Port: port, Protocol: proto, Direction: dir}] = action
+			keys, ok := netpolRuleKeys(r, cg)
+			if !ok {
+				break
+			}
+			for _, k := range keys {
+				desired[k] = action
 			}
 		}
 	}
