@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A failed rollup write in `tsdb` Append skipped the later tiers.** When the per-minute rollup could not be written, `Append` returned before updating the hourly tier, so that sample was missing from it. Every tier now sees the sample and the first write error is still returned.
 - Console: three display bugs. Counts and sizes near a unit boundary printed `1000.0K`, `1000 KB`, `1024 KiB` or `60m` instead of rolling into the next unit (`compact`, `bytes`, flow-drift `humanBytes`/`humanSpan`). The animated metric tiles jumped backwards when a new value arrived mid-animation, and when the new value equalled the last finished one they stayed stuck on the half-way figure.
 - **`deploy-remote.sh` failed on a comma-separated interface list.** It passed `NETRA_AGENT_INTERFACES` / `NETRA_AGENT_XDP_INTERFACES` and the API and agent keys to helm with `--set`, which splits on commas (`eth0,eth1` aborted the deploy with `key "eth1" has no value`) and turns a key such as `1e3` or `true` into a number or boolean. They now go through `--set-string`; `scripts/ci-deploy-guards.sh` checks the rendered script.
 - **A metrics series created during an index save could be lost, so a restart reused its ID.** `tsdb` cleared its dirty flag after writing `series.json` even when a new series had been created while the file was being written, so that series was never persisted and its on-disk rollups were attributed to a different series after restart. The flag is now cleared before the snapshot is taken and restored if the write fails.

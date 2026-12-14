@@ -241,11 +241,14 @@ func (db *DB) Append(smp Sample) error {
 		s.firstT = smp.T
 	}
 	s.lastT, s.lastV, s.lastA = smp.T, smp.V, smp.Anomalous
+	var firstErr error
 	for i, res := range []int64{Tier1Resolution, Tier2Resolution} {
 		start := smp.T - smp.T%res
 		if s.agg[i].Count > 0 && s.agg[i].Start != start {
-			if err := db.tiers[i].write(s.id, s.agg[i]); err != nil {
-				return err
+			// A failed write must not stop the later tiers from seeing the
+			// sample, so remember the error and keep going.
+			if err := db.tiers[i].write(s.id, s.agg[i]); err != nil && firstErr == nil {
+				firstErr = err
 			}
 			s.agg[i] = Rollup{}
 		}
@@ -254,7 +257,7 @@ func (db *DB) Append(smp Sample) error {
 		}
 		s.agg[i].add(smp.V, smp.Anomalous)
 	}
-	return nil
+	return firstErr
 }
 
 // AppendBatch stores samples, skipping out-of-order ones. It returns the

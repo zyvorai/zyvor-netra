@@ -373,3 +373,32 @@ func TestSaveIndexKeepsDirtyForSeriesCreatedDuringSave(t *testing.T) {
 		t.Fatalf("restored %d series, want %d", got, want)
 	}
 }
+
+type failTier struct {
+	tierStore
+	fail bool
+}
+
+func (f *failTier) write(id uint32, r Rollup) error {
+	if f.fail {
+		return errors.New("disk full")
+	}
+	return f.tierStore.write(id, r)
+}
+
+func TestAppendTier1WriteFailureStillFeedsTier2(t *testing.T) {
+	db, _ := Open(Options{})
+	ft := &failTier{tierStore: db.tiers[0], fail: true}
+	db.tiers[0] = ft
+	s := cpuSeries("user")
+	base := int64(1_700_000_000) - int64(1_700_000_000)%3600
+	// The second sample is in a new minute and a new hour, so both tiers
+	// flush their previous bucket; tier 1 fails first.
+	_ = db.Append(Sample{Series: s, T: base + 10, V: 1})
+	_ = db.Append(Sample{Series: s, T: base + 3600 + 10, V: 2})
+	r2, _ := db.Rollups(2, []string{s.Key()}, base, base+7200)
+	rows := r2[s.Key()]
+	if len(rows) != 2 || rows[0].Count != 1 || rows[1].Count != 1 {
+		t.Fatalf("tier2 rows = %+v", rows)
+	}
+}
