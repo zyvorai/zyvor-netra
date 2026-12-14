@@ -105,3 +105,20 @@ func TestExtractIdentityRejectsDotSegments(t *testing.T) {
 		}
 	}
 }
+
+func TestListWorkloadsEscapesNodeInFieldSelector(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query().Get("fieldSelector")
+		_, _ = w.Write([]byte(`{"items":[]}`))
+	}))
+	defer srv.Close()
+	c := &Client{base: srv.URL, http: srv.Client()}
+	if _, err := c.ListWorkloads(context.Background(), `a,spec.hostNetwork=true\x`); err != nil {
+		t.Fatal(err)
+	}
+	want := `spec.nodeName=a\,spec.hostNetwork\=true\\x,` + activePodsSelector
+	if got != want {
+		t.Fatalf("selector=%q want %q", got, want)
+	}
+}

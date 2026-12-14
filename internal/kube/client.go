@@ -191,10 +191,16 @@ func (c *Client) DeletePolicy(ctx context.Context, ns, name string) error {
 	return err
 }
 
+// escapeFieldSelectorValue backslash-escapes the characters that are
+// syntax in a Kubernetes field selector, so a value cannot add terms.
+func escapeFieldSelectorValue(v string) string {
+	return strings.NewReplacer(`\`, `\\`, `,`, `\,`, `=`, `\=`).Replace(v)
+}
+
 func (c *Client) ListWorkloads(ctx context.Context, node string) ([]models.WorkloadIdentity, error) {
 	sel := activePodsSelector
 	if strings.TrimSpace(node) != "" {
-		sel = "spec.nodeName=" + strings.TrimSpace(node) + "," + sel
+		sel = "spec.nodeName=" + escapeFieldSelectorValue(strings.TrimSpace(node)) + "," + sel
 	}
 	p := "/api/v1/pods?" + url.Values{"fieldSelector": {sel}}.Encode()
 	type podItem struct {
