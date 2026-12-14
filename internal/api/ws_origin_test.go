@@ -80,7 +80,13 @@ func TestCaptureViewerRefusesOversizedMessages(t *testing.T) {
 	srv := New(slog.New(slog.NewTextHandler(io.Discard, nil)), nil, nil, store.New())
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
-	c, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(ts.URL, "http")+"/api/v1/vms/n1/capture/ws",
+	// The server closes as soon as it reads an oversized frame header. With the
+	// default 4 KiB write buffer the client sends a 16 KiB message in several
+	// chunks, and a later chunk could meet the closed socket ("broken pipe"),
+	// which made this test fail about one run in four under -race. A buffer
+	// larger than the message sends the whole frame in one write.
+	dialer := websocket.Dialer{WriteBufferSize: 64 << 10}
+	c, _, err := dialer.Dial("ws"+strings.TrimPrefix(ts.URL, "http")+"/api/v1/vms/n1/capture/ws",
 		http.Header{"Authorization": {"Bearer " + testAPIKey}})
 	if err != nil {
 		t.Fatal(err)
