@@ -642,11 +642,11 @@ func splitDomain(name string) (registered, sub string) {
 }
 
 func secondLevelLabel(registered string) string {
-	parts := strings.Split(registered, ".")
-	if len(parts) < 2 {
-		return registered
-	}
-	return parts[len(parts)-2]
+	// registered is the public-suffix-aware eTLD+1, so its first label is the
+	// registrable one (example in example.co.uk). Taking the second-to-last
+	// label would return the suffix part ("co") for multi-label suffixes.
+	label, _, _ := strings.Cut(registered, ".")
+	return label
 }
 
 func firstLabelOfSub(st *domainState) string {
