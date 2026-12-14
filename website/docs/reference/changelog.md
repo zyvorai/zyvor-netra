@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **TLS server names near the end of a packet were missed.** The ClientHello SNI parser required 95 bytes after the extension header even for a short name, so an SNI in the last ~100 bytes of the captured payload (a short hello, or a late extension) ended the search with no name. It now needs only the bytes the declared name occupies, and a name cut off by the end of the copied payload is rejected instead of reading stale buffer bytes. Covered by new cases in `bpf/tests/l7_parse_test.c`.
+
 - **A failed node-isolation update could leave rules behind.** If writing the new rule or exempt entries failed part-way, the half-written generation stayed in the maps, and the next attempt reused its number, so leftover exempt entries joined the new policy. The failed generation is now removed before `Apply` returns the error; the live generation is untouched.
 
 - **Selected-mode workload scope was empty during every sync.** The agent cleared the `enforced_cgroups` map before scanning cgroups and refilling it, so with `scopeMode: selected` nothing was in scope for the length of each sync, and for good if the scan failed. It now resolves first, adds the wanted cgroups, and only then removes the stale ones.

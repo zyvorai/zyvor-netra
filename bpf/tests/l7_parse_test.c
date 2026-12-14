@@ -189,6 +189,48 @@ static void tls_sni_invalid_candidate_keeps_searching(void)
     assert(strcmp(out, "example.com") == 0);
 }
 
+static void tls_sni_near_end_of_payload_is_found(void)
+{
+    // The extension ends exactly at the end of the copied payload (SNI is
+    // the last extension of a short hello). Fewer than 95 bytes follow the
+    // header; the parser used to demand 95 and gave up.
+    unsigned char p[43 + 9 + 11] = {0};
+    write_client_hello_header(p);
+    write_sni(p, 43, "example.com");
+    char out[96] = {0};
+    int n = netra_l7_tls_sni(work(p, sizeof(p)), out);
+    assert(n == 11);
+    assert(strcmp(out, "example.com") == 0);
+}
+
+static void tls_sni_late_short_name_near_buffer_end_is_found(void)
+{
+    // SNI late in a hello that fills the copy buffer: at 500 only 140
+    // bytes remain, but the name is short.
+    unsigned char p[NETRA_L7_SCAN + 20] = {0};
+    write_client_hello_header(p);
+    write_sni(p, 500, "a.io");
+    char out[96] = {0};
+    int n = netra_l7_tls_sni(work(p, sizeof(p)), out);
+    assert(n == 4);
+    assert(strcmp(out, "a.io") == 0);
+}
+
+static void tls_sni_truncated_name_is_rejected(void)
+{
+    // Declared name is longer than the bytes copied; the stale bytes past
+    // n must not be read as part of the name.
+    unsigned char p[160] = {0};
+    write_client_hello_header(p);
+    write_sni(p, 43, "example.com");
+    memset(p + 43 + 9, 'x', sizeof(p) - 52);
+    char out[96] = {0};
+    // Cut the payload after 5 name bytes; fill buf past n with valid chars.
+    struct netra_l7_work *w = work(p, sizeof(p));
+    w->n = 43 + 9 + 5;
+    assert(netra_l7_tls_sni(w, out) == 0);
+}
+
 // ---- HTTP method/host ---------------------------------------------------
 
 static void http_method_get(void)
@@ -322,6 +364,9 @@ int main(void)
     tls_sni_within_scan_window_is_found();
     tls_sni_past_scan_window_is_not_found();
     tls_sni_invalid_candidate_keeps_searching();
+    tls_sni_near_end_of_payload_is_found();
+    tls_sni_late_short_name_near_buffer_end_is_found();
+    tls_sni_truncated_name_is_rejected();
 
     http_method_get();
     http_method_unrecognized_returns_zero();
