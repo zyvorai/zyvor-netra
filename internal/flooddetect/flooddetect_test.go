@@ -236,3 +236,26 @@ func TestSuggestRefusesSharedAddressSpace(t *testing.T) {
 		t.Error("100.128.0.1 is public and should still be suggested")
 	}
 }
+
+// Sources flooding at the same rate were ordered by map iteration.
+func TestTrackerEqualRatesAreOrdered(t *testing.T) {
+	tr := NewTracker()
+	t0 := time.Unix(1_700_000_000, 0)
+	var a, b []models.ShieldSourceStat
+	for i := 1; i <= 40; i++ {
+		addr := fmt.Sprintf("203.0.113.%d", i)
+		a = append(a, src("syn", addr, 0, 0))
+		b = append(b, src("syn", addr, 10000, 0)) // 1000/s each
+	}
+	tr.Observe("n1", t0, a)
+	tr.Observe("n1", t0.Add(10*time.Second), b)
+	f := tr.Findings(t0.Add(10 * time.Second))
+	if len(f) != 40 {
+		t.Fatalf("got %d findings", len(f))
+	}
+	for i := 1; i < len(f); i++ {
+		if f[i-1].Address > f[i].Address && len(f[i-1].Address) == len(f[i].Address) {
+			t.Fatalf("not ordered: %s before %s", f[i-1].Address, f[i].Address)
+		}
+	}
+}

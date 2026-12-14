@@ -253,3 +253,44 @@ func TestSecondLevelLabel(t *testing.T) {
 		}
 	}
 }
+
+func TestDGAUsesFirstObservedSubdomain(t *testing.T) {
+	// The first subdomain seen is benign, every later one looks generated. The
+	// detector documents that it judges the first one, so there is no DGA
+	// finding; it used to pick a random entry of its subdomain map.
+	for run := 0; run < 10; run++ {
+		d := New(DefaultConfig())
+		base := time.Now()
+		d.Observe(Query{Name: "h0.example.com", Timestamp: base, Namespace: "ns", Pod: "p"})
+		for i := 0; i < 40; i++ {
+			name := fmt.Sprintf("x1k3j9q2w%dz%d.example.com", i, i%7)
+			d.Observe(Query{Name: name, Timestamp: base.Add(time.Duration(i+1) * time.Second), Namespace: "ns", Pod: "p"})
+		}
+		for _, f := range d.Findings() {
+			if f.Type == FindingDGA {
+				t.Fatalf("run %d: DGA finding from a later subdomain: %+v", run, f)
+			}
+		}
+	}
+}
+
+func TestFindingsOrderIsDeterministic(t *testing.T) {
+	d := New(DefaultConfig())
+	base := time.Now()
+	for p := 0; p < 12; p++ {
+		pod := fmt.Sprintf("pod-%02d", 11-p)
+		for i := 0; i < 30; i++ {
+			d.Observe(Query{Name: "nope.example.net", RCode: RCodeNXDomain, Timestamp: base.Add(time.Duration(i) * time.Second), Namespace: "ns", Pod: pod})
+		}
+	}
+	got := d.Findings()
+	if len(got) < 12 {
+		t.Fatalf("got %d findings", len(got))
+	}
+	for i := 1; i < len(got); i++ {
+		a, b := got[i-1], got[i]
+		if a.Score < b.Score || (a.Score == b.Score && a.Pod+string(a.Type) > b.Pod+string(b.Type)) {
+			t.Fatalf("findings not ordered at %d: %s/%s then %s/%s", i, a.Pod, a.Type, b.Pod, b.Type)
+		}
+	}
+}

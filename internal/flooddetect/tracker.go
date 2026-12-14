@@ -148,11 +148,27 @@ func (t *Tracker) Observe(node string, at time.Time, sources []models.ShieldSour
 			rates[i].Share = round2(rates[i].PerSec / tot)
 		}
 	}
-	sort.Slice(rates, func(i, j int) bool { return rates[i].PerSec > rates[j].PerSec })
+	sort.Slice(rates, func(i, j int) bool { return lessRate(rates[i], rates[j]) })
 	if len(rates) > MaxSourceFindings*2 {
 		rates = rates[:MaxSourceFindings*2]
 	}
 	t.rates[node] = nodeRates{at: at, rates: rates}
+}
+
+// lessRate orders by rate, highest first. Rates come out of maps, so equal
+// rates break on node, class and address to keep the order (and which sources
+// survive a cut) the same from call to call.
+func lessRate(a, b SourceRate) bool {
+	if a.PerSec != b.PerSec {
+		return a.PerSec > b.PerSec
+	}
+	if a.Node != b.Node {
+		return a.Node < b.Node
+	}
+	if a.Class != b.Class {
+		return a.Class < b.Class
+	}
+	return a.Address < b.Address
 }
 
 // Warming reports whether no node has produced a rate yet.
@@ -212,7 +228,7 @@ func (t *Tracker) Findings(now time.Time) []SourceFinding {
 		if sevRank(out[i].Severity) != sevRank(out[j].Severity) {
 			return sevRank(out[i].Severity) > sevRank(out[j].Severity)
 		}
-		return out[i].PerSec > out[j].PerSec
+		return lessRate(out[i].SourceRate, out[j].SourceRate)
 	})
 	if len(out) > MaxSourceFindings {
 		out = out[:MaxSourceFindings]

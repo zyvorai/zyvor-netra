@@ -56,3 +56,27 @@ func TestBuildDistinguishesNetPolFromCIDRDeny(t *testing.T) {
 		t.Fatalf("netpol-deny and cidr-deny must remain distinguishable, both reported as %q", r.Findings[0].Code)
 	}
 }
+
+// Equal packet counts and codes left the order (and which rows survive topN)
+// to the sort's whim.
+func TestEqualPacketFindingsAreOrdered(t *testing.T) {
+	var drops []models.PolicyDropStat
+	for i := 29; i >= 0; i-- {
+		drops = append(drops, models.PolicyDropStat{
+			Family: 4, Protocol: 6, Reason: 3, Packets: 5,
+			SrcAddr: "10.0.0." + string(rune('a'+i)), DstAddr: "10.9.9.9", DstPort: 80,
+		})
+	}
+	r := Build([]models.AgentStatus{{AgentReport: models.AgentReport{Node: "n1", PolicyDrops: drops}}}, models.EBPFFastPathConfig{}, 10)
+	if len(r.Findings) != 10 {
+		t.Fatalf("got %d findings", len(r.Findings))
+	}
+	for i := 1; i < len(r.Findings); i++ {
+		if r.Findings[i-1].Src > r.Findings[i].Src {
+			t.Fatalf("not ordered: %s before %s", r.Findings[i-1].Src, r.Findings[i].Src)
+		}
+	}
+	if r.Findings[0].Src != "10.0.0.a:0" && r.Findings[0].Src != "10.0.0.a" {
+		t.Fatalf("topN kept %s, want the lowest source", r.Findings[0].Src)
+	}
+}
