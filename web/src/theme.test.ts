@@ -120,6 +120,14 @@ describe('theme', () => {
     expect(listeners.size).toBe(0);
   });
 
+  it('a theme chosen elsewhere (the command palette) is not undone by a later OS change', () => {
+    const stop = followSystemTheme('system'); // the menu still thinks the preference is system
+    applyPreference('dark');
+    osChange(false);
+    expect(attrs.get('data-theme')).toBe('dark');
+    stop();
+  });
+
   it('the pre-paint script agrees with the app for every stored state', () => {
     const states: [string, string][][] = [
       [],
