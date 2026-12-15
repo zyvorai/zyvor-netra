@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix(agent): node isolation re-resolves the controller host name every minute (every 10s while it has no address) and applies the new always-allowed controller rules on the next tick. They were resolved once at attach, so a controller whose DNS address changed, or that failed to resolve at startup, could leave enforce blocking the agent's own path to its controller. A failed or empty lookup keeps the previous rules.
 - fix(agent): the TLS sampler rescan goroutine holds its own prober instead of reading the agent field that `Close` clears, and stops scanning once shutdown has begun, so a rescan tick during shutdown can no longer dereference a nil prober or log a spurious error.
 - fix(agent): capability, network-namespace and exe-hash change events are kept (up to 1024 per kind, oldest dropped first) and re-sent when a tick fails after they were computed, instead of being lost because the watchers had already moved their baselines. A report that reached the controller but whose response failed can deliver an event twice.
 - fix(api): the capture hub registers an agent or viewer atomically with dropping an empty session, so a viewer and an agent of the same node can no longer end up on different sessions (the viewer then saw no frames until it reconnected).

@@ -40,7 +40,7 @@ func (a *Agent) attachNodeIsolation(ifs []string) error {
 		return nil
 	}
 	a.nodeIso = iso
-	a.nodeIsoImplicit = controllerRules(a.server)
+	a.setControllerRules(controllerRules(a.server))
 	a.hooks = append(a.hooks, iso.Attached()...)
 	a.markAttached("netra_nodeiso_egress")
 	return nil
@@ -58,10 +58,10 @@ func (a *Agent) applyNodeIsolation(spec *models.NodeIsolationSpec, demoted strin
 		(spec.LeaseUntil == nil || !time.Now().Before(*spec.LeaseUntil)) {
 		demoted = "lease expired"
 	}
-	if err := a.nodeIso.Apply(spec, a.nodeIsoImplicit, demoted); err != nil {
+	if err := a.nodeIso.Apply(spec, a.controllerRulesNow(), demoted); err != nil {
 		a.log.Warn("apply node isolation", "error", err)
 		// Never leave a policy enforcing that could not be fully replaced.
-		if ferr := a.nodeIso.Apply(spec, a.nodeIsoImplicit, "apply failed"); ferr != nil {
+		if ferr := a.nodeIso.Apply(spec, a.controllerRulesNow(), "apply failed"); ferr != nil {
 			a.log.Error("node isolation shadow fallback", "error", ferr)
 		}
 	}
@@ -80,6 +80,60 @@ func (a *Agent) readNodeIsolation() *models.NodeIsolationStatus {
 		return &models.NodeIsolationStatus{Attached: a.nodeIso.Attached(), Unavailable: err.Error()}
 	}
 	return st
+}
+
+const (
+	// nodeIsoResolveEvery re-resolves the controller host this often, and
+	// nodeIsoResolveRetry while the last resolution produced no address.
+	nodeIsoResolveEvery = time.Minute
+	nodeIsoResolveRetry = 10 * time.Second
+)
+
+func (a *Agent) controllerRulesNow() []models.NodeIsolationRule {
+	a.nodeIsoMu.Lock()
+	defer a.nodeIsoMu.Unlock()
+	return a.nodeIsoImplicit
+}
+
+func (a *Agent) setControllerRules(r []models.NodeIsolationRule) {
+	a.nodeIsoMu.Lock()
+	a.nodeIsoImplicit = r
+	a.nodeIsoMu.Unlock()
+}
+
+// refreshControllerRules keeps the always-allowed controller rules current.
+// They were resolved once at attach, so a controller whose DNS name later
+// changed address (or that failed to resolve at startup) left enforce
+// blocking the agent's own path to its controller. A failed or empty
+// resolution keeps the previous rules, since under enforce even DNS may be
+// blocked. The tick applies the new rules on its next run.
+func (a *Agent) refreshControllerRules(ctx context.Context, resolve func(string) []models.NodeIsolationRule, every, retry time.Duration) {
+	if u, err := url.Parse(a.server); err != nil || u.Hostname() == "" {
+		return
+	} else if _, err := netip.ParseAddr(u.Hostname()); err == nil {
+		return // a literal address never changes
+	}
+	wait := every
+	if len(a.controllerRulesNow()) == 0 {
+		wait = retry
+	}
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if r := resolve(a.server); len(r) > 0 {
+			a.setControllerRules(r)
+		}
+		wait = every
+		if len(a.controllerRulesNow()) == 0 {
+			wait = retry
+		}
+		t.Reset(wait)
+	}
 }
 
 // controllerRules allows TCP to every address of the controller URL, so an

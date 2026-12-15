@@ -118,6 +118,9 @@ type Agent struct {
 	nodeIsoWhy      string
 	nodeIsoSpec     *models.NodeIsolationSpec
 	nodeIsoImplicit []models.NodeIsolationRule
+	// nodeIsoMu guards nodeIsoImplicit: the resolver goroutine replaces it
+	// while the tick reads it.
+	nodeIsoMu sync.Mutex
 	// dropInfoObject/dropInfo are the standalone drop-attribution sensor
 	// (bpf/netra_dropinfo.c). dropInfoWhy is why it is not running when it
 	// tried to and could not (surfaced in the report; empty when off).
@@ -312,6 +315,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	a.startMetrics(ctx)
 	if a.l7Sampler != nil {
 		go a.l7Sampler.Run(ctx, a.l7Counters.Observe)
+	}
+	if a.nodeIso != nil {
+		go a.refreshControllerRules(ctx, controllerRules, nodeIsoResolveEvery, nodeIsoResolveRetry)
 	}
 	if a.sslProber != nil {
 		go a.sslProber.Run(ctx, a.observeTLS)
