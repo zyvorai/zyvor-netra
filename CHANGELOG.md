@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix(agent): capability, network-namespace and exe-hash change events are kept (up to 1024 per kind, oldest dropped first) and re-sent when a tick fails after they were computed, instead of being lost because the watchers had already moved their baselines. A report that reached the controller but whose response failed can deliver an event twice.
 - fix(api): the capture hub registers an agent or viewer atomically with dropping an empty session, so a viewer and an agent of the same node can no longer end up on different sessions (the viewer then saw no frames until it reconnected).
 - fix(afcapture): the AF_PACKET read loop backs off (10ms doubling to 1s, reset on success) instead of busy-looping when the socket keeps returning an error, and exits promptly on session cancel; `EINTR` is retried immediately.
 - **Fixed**: service-credential checks no longer cost a bcrypt compare per credential on every request. A verified token is remembered for a minute and a rejected one for 30 seconds (keyed by its SHA-256, never stored), a JWT-shaped token is verified against OIDC first so OIDC users skip the credential hashes, and the number of compares running at once is capped at half the CPUs: over the cap a request gets `503` with `Retry-After` instead of queueing, so a flood of bad tokens can no longer take every core. Static keys are unaffected.

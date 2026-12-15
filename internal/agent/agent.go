@@ -214,6 +214,13 @@ type Agent struct {
 	progStats io.Closer
 	// prevCaps remembers CapEff by pid^startTime for observe-only cap-change watch.
 	prevCaps map[uint64]uint64
+	// pendCap/pendNS/pendExe hold change events that were computed but not yet
+	// accepted by the controller: the watchers advance their baselines when
+	// they emit, so an event dropped by a failed read or report POST would
+	// otherwise never be seen again.
+	pendCap []models.CapChangeEvent
+	pendNS  []models.NamespaceChangeEvent
+	pendExe []models.ExeHashChangeEvent
 	// prevNetNS mirrors prevCaps for observe-only network-namespace-change watch.
 	prevNetNS map[uint64]uint64
 	// prevExeHash mirrors prevCaps for observe-only exe-hash-change watch.
@@ -1099,9 +1106,9 @@ func (a *Agent) syncAndReport(ctx context.Context) error {
 	}
 	processMeta := a.readProcessMeta(pidsFromTCPHealth(tcpHealth))
 	a.enrichSocketOwnership(tcpHealth, processMeta)
-	capChanges := a.watchCapChanges(processMeta, cgroupsByPID(tcpHealth))
-	namespaceChanges := a.watchNamespaceChanges(processMeta, cgroupsByPID(tcpHealth))
-	exeHashChanges := a.watchExeHashChanges(processMeta, cgroupsByPID(tcpHealth))
+	capChanges := carryPending(&a.pendCap, a.watchCapChanges(processMeta, cgroupsByPID(tcpHealth)))
+	namespaceChanges := carryPending(&a.pendNS, a.watchNamespaceChanges(processMeta, cgroupsByPID(tcpHealth)))
+	exeHashChanges := carryPending(&a.pendExe, a.watchExeHashChanges(processMeta, cgroupsByPID(tcpHealth)))
 	tcpPressure, err := a.readTCPPressure()
 	if err != nil {
 		return err
@@ -1264,7 +1271,24 @@ func (a *Agent) syncAndReport(ctx context.Context) error {
 	}
 	commitNetlink()
 	commitBPFAttach()
+	a.pendCap, a.pendNS, a.pendExe = nil, nil, nil
 	return nil
+}
+
+// maxPendingChanges bounds how many undelivered change events are kept per
+// kind while the controller is unreachable; the oldest are dropped first.
+const maxPendingChanges = 1024
+
+// carryPending appends fresh events to the undelivered ones in *pending and
+// remembers the combined list (bounded) until the report that carries it is
+// accepted, so a failed tick re-sends them on the next one.
+func carryPending[T any](pending *[]T, fresh []T) []T {
+	all := append(*pending, fresh...)
+	if len(all) > maxPendingChanges {
+		all = append([]T(nil), all[len(all)-maxPendingChanges:]...)
+	}
+	*pending = all
+	return all
 }
 
 func stackSamplesFor(node string, tops models.HostProcessTops) []models.StackSample {
