@@ -13,7 +13,7 @@
 // Payload is read from linear data when present, else via bpf_skb_load_bytes
 // into a per-CPU scratch map (stack alone cannot hold a 256-byte sample under
 // the 512-byte combined-frame limit). load_bytes size must be constant, so we
-// try 256→128→64→6. Rate-limit key is destination tuple (cgroup_id may be 0).
+// try 256→128→64→6. Rate-limit key is the destination tuple, not the cgroup id (which may be 0).
 
 #include <linux/bpf.h>
 #include <linux/in.h>
@@ -30,7 +30,7 @@ static long (*bpf_map_update_elem)(void *map, const void *key, const void *value
 static __u64 (*bpf_ktime_get_ns)(void) = (void *)BPF_FUNC_ktime_get_ns;
 static void *(*bpf_ringbuf_reserve)(void *ringbuf, __u64 size, __u64 flags) = (void *)BPF_FUNC_ringbuf_reserve;
 static void (*bpf_ringbuf_submit)(void *data, __u64 flags) = (void *)BPF_FUNC_ringbuf_submit;
-static __u64 (*bpf_get_current_cgroup_id)(void) = (void *)BPF_FUNC_get_current_cgroup_id;
+static __u64 (*bpf_skb_cgroup_id)(const void *skb) = (void *)BPF_FUNC_skb_cgroup_id;
 static long (*bpf_skb_load_bytes)(const void *skb, __u32 offset, void *to, __u32 len) = (void *)BPF_FUNC_skb_load_bytes;
 
 #define TLS_HELLO_COPY 256
@@ -114,7 +114,7 @@ fill_hello(struct __sk_buff *skb, __u32 payload_off, unsigned char *payload, voi
 }
 
 static __always_inline int
-emit_from_scratch(struct tls_hello_scratch *sc, __u16 n, __u64 rate_key)
+emit_from_scratch(struct __sk_buff *skb, struct tls_hello_scratch *sc, __u16 n, __u64 rate_key)
 {
 	if (n < 6)
 		return 1;
@@ -133,7 +133,9 @@ emit_from_scratch(struct tls_hello_scratch *sc, __u16 n, __u64 rate_key)
 	if (!e)
 		return 1;
 	__builtin_memset(e, 0, sizeof(*e));
-	e->cgroup_id = bpf_get_current_cgroup_id();
+	/* The cgroup of the socket that owns the packet, not of whatever task the
+	 * egress hook happens to run in (softirq, retransmit, another task). */
+	e->cgroup_id = bpf_skb_cgroup_id(skb);
 	e->ts_ns = now;
 	e->copy_len = n;
 	__builtin_memcpy(e->data, sc->data, TLS_HELLO_COPY);
@@ -169,7 +171,7 @@ static __always_inline int sample_v4(struct __sk_buff *skb)
 		return 1;
 	__u16 n = fill_hello(skb, payload_off, payload, data_end, sc);
 	__u64 rate_key = ((__u64)ip->daddr << 16) | (__u64)tcp->dest;
-	return emit_from_scratch(sc, n, rate_key);
+	return emit_from_scratch(skb, sc, n, rate_key);
 }
 
 static __always_inline int sample_v6(struct __sk_buff *skb)
@@ -197,7 +199,7 @@ static __always_inline int sample_v6(struct __sk_buff *skb)
 		return 1;
 	__u16 n = fill_hello(skb, payload_off, payload, data_end, sc);
 	__u64 rate_key = ((__u64)ip6->daddr.s6_addr32[3] << 16) | (__u64)tcp->dest;
-	return emit_from_scratch(sc, n, rate_key);
+	return emit_from_scratch(skb, sc, n, rate_key);
 }
 
 SEC("cgroup_skb/egress")

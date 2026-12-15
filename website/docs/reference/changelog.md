@@ -10,6 +10,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Fixed**: the TLS fingerprint sampler attributes each ClientHello to the cgroup of the socket that sent it (`bpf_skb_cgroup_id`). It used the cgroup of whichever task the egress hook happened to run in, which could be a softirq or an unrelated task and so mislabel the workload.
 - **Fixed**: the edge-intel per-flow counters (retransmits, SYN retransmits, RST and FIN counts, RTT sample count and total) are now updated atomically. The flow entry is shared by the ingress and egress hooks, which can run on different CPUs, and plain increments there could lose counts.
 - **Fixed**: the edge-intel RTT sampler compares TCP ack numbers as 32-bit serial numbers. Near the 2^32 wrap an ack that had wrapped was treated as older than the data it acknowledged, so those round trips were never sampled.
 - **Fixed**: the TLS fingerprint sampler no longer exports stale bytes from an earlier packet. Its per-CPU scratch buffer is cleared before each ClientHello is copied, so a short hello's event carries zeros, not the tail of a longer one seen before on that CPU.
