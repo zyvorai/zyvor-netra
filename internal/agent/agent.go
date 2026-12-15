@@ -167,6 +167,9 @@ type Agent struct {
 	scans         map[string]models.MapScanStat
 	activeCapture *models.CaptureSpec
 	captureCancel context.CancelFunc
+	// captureDone closes when the running stream goroutine exits, so applyCapture
+	// can restart a stream that died (dial/write failure) under an unchanged spec.
+	captureDone chan struct{}
 	// captureBackendErr records why the most recent applyCapture failed to
 	// start the requested backend (e.g. "afpacket:CAP_NET_RAW", "ebpf:
 	// capture_spec map unavailable"), or "" when the active/most recent
@@ -1374,11 +1377,13 @@ func (a *Agent) applyGates(cfg models.EBPFFastPathConfig) error {
 //     never missing.
 func (a *Agent) applyConfigWith(cfg models.EBPFFastPathConfig, gates func(models.EBPFFastPathConfig) error) error {
 	a.enforceUntil = time.Time{}
-	if cfg.Mode == "enforce" && cfg.EnforceUntil != nil {
-		a.enforceUntil = cfg.EnforceUntil.UTC()
-	}
 	mode := uint32(0)
-	if cfg.Mode == "enforce" {
+	// Enforcement is leased: enforce without a lease, or with one that has
+	// already lapsed (controller clock ahead of this node, or a stale
+	// config), stays observe. Writing it anyway enforced forever when there
+	// was no lease, and flapped enforce/observe on every tick otherwise.
+	if cfg.Mode == "enforce" && cfg.EnforceUntil != nil && time.Now().Before(*cfg.EnforceUntil) {
+		a.enforceUntil = cfg.EnforceUntil.UTC()
 		mode = 1
 	}
 	cm := a.setMap("config_map")
@@ -1834,36 +1839,22 @@ func (a *Agent) applyWorkloadScopes(cfg models.EBPFFastPathConfig) error {
 // cgroup, the strictest (lowest) PerSecond wins, consistent with "these are
 // caps, not quotas that sum."
 func (a *Agent) applyConnRateLimits(cfg models.EBPFFastPathConfig) error {
-	m := a.collection.Maps["conn_rate_limits"]
+	m := a.setMap("conn_rate_limits")
 	if m == nil {
 		return fmt.Errorf("conn_rate_limits unavailable")
 	}
-	var oldKey uint64
-	var oldVal uint32
-	var stale []uint64
-	it := m.Iterate()
-	for it.Next(&oldKey, &oldVal) {
-		stale = append(stale, oldKey)
-	}
-	if err := mapIterErr(it.Err()); err != nil {
-		return err
-	}
-	for _, k := range stale {
-		_ = m.Delete(k)
-	}
-	if len(cfg.ConnRateLimits) == 0 {
-		return nil
-	}
-	a.workloadMu.RLock()
-	byCgroup := a.workloadByCgroup
-	a.workloadMu.RUnlock()
-	effective := effectiveConnRateLimits(byCgroup, cfg.ConnRateLimits)
-	for cgroupID, pps := range effective {
-		if err := m.Put(cgroupID, pps); err != nil {
-			return err
+	var want []entry[uint64, uint32]
+	if len(cfg.ConnRateLimits) > 0 {
+		a.workloadMu.RLock()
+		byCgroup := a.workloadByCgroup
+		a.workloadMu.RUnlock()
+		for cgroupID, pps := range effectiveConnRateLimits(byCgroup, cfg.ConnRateLimits) {
+			want = append(want, entry[uint64, uint32]{cgroupID, pps})
 		}
 	}
-	return nil
+	// Add-before-remove: clearing first left every cgroup unlimited for the
+	// length of each sync, and for good if a later write failed.
+	return syncMap(m, want)
 }
 
 // effectiveConnRateLimits matches every rule's Selector against every
@@ -2941,8 +2932,18 @@ func (a *Agent) readInterfaceFlowStats() ([]models.InterfaceFlowStat, error) {
 	return out, nil
 }
 
+type shieldKey4 struct {
+	Generation uint32
+	Addr       uint32
+}
+
+type shieldKey6 struct {
+	Generation uint32
+	Addr       [16]byte
+}
+
 func (a *Agent) applyShield(cfg *models.ShieldConfig) error {
-	m := a.collection.Maps["shield_cfg"]
+	m := a.setMap("shield_cfg")
 	if m == nil {
 		return nil
 	}
@@ -2977,109 +2978,80 @@ func (a *Agent) applyShield(cfg *models.ShieldConfig) error {
 			r.BurstSeconds = 2
 		}
 	}
-	if err := m.Put(uint32(0), r); err != nil {
-		return err
-	}
-	pm := a.collection.Maps["shield_protected4"]
+	pm := a.setMap("shield_protected4")
 	if pm == nil || cfg == nil {
-		return nil
+		return m.Put(uint32(0), r)
 	}
-	var k struct {
-		Generation uint32
-		Addr       uint32
-	}
-	var v uint8
-	var keys []struct {
-		Generation uint32
-		Addr       uint32
-	}
-	it := pm.Iterate()
-	for it.Next(&k, &v) {
-		keys = append(keys, k)
-	}
-	for _, x := range keys {
-		_ = pm.Delete(x)
-	}
+	var want4 []entry[shieldKey4, uint8]
 	for _, s := range cfg.ProtectedIPv4 {
 		ip := net.ParseIP(s)
 		if ip == nil || ip.To4() == nil {
 			continue
 		}
-		var q struct {
-			Generation uint32
-			Addr       uint32
+		want4 = append(want4, entry[shieldKey4, uint8]{shieldKey4{r.Generation, native.Uint32(ip.To4())}, 1})
+	}
+	var want6 []entry[shieldKey6, uint8]
+	for _, s := range cfg.ProtectedIPv6 {
+		ip := net.ParseIP(s)
+		if ip == nil || ip.To4() != nil {
+			continue
 		}
+		var q shieldKey6
 		q.Generation = r.Generation
-		q.Addr = native.Uint32(ip.To4())
-		if err := pm.Put(q, uint8(1)); err != nil {
+		copy(q.Addr[:], ip.To16())
+		want6 = append(want6, entry[shieldKey6, uint8]{q, 1})
+	}
+	pm6 := a.setMap("shield_protected6")
+	// The protected keys carry the generation, so the new generation's keys are
+	// added first, then the config flips to it, and only then are the old
+	// generation's keys removed. Deleting every key before refilling left the
+	// protected set empty (shield not applying) on every sync.
+	add4, add6 := want4, want6
+	if err := addEntries(pm, add4); err != nil {
+		return err
+	}
+	if pm6 != nil {
+		if err := addEntries(pm6, add6); err != nil {
 			return err
 		}
 	}
-	if pm6 := a.collection.Maps["shield_protected6"]; pm6 != nil {
-		var k6 struct {
-			Generation uint32
-			Addr       [16]byte
-		}
-		var v6 uint8
-		var keys6 []struct {
-			Generation uint32
-			Addr       [16]byte
-		}
-		it6 := pm6.Iterate()
-		for it6.Next(&k6, &v6) {
-			keys6 = append(keys6, k6)
-		}
-		for _, x := range keys6 {
-			_ = pm6.Delete(x)
-		}
-		for _, s := range cfg.ProtectedIPv6 {
-			ip := net.ParseIP(s)
-			if ip == nil || ip.To4() != nil {
-				continue
-			}
-			var q6 struct {
-				Generation uint32
-				Addr       [16]byte
-			}
-			q6.Generation = r.Generation
-			copy(q6.Addr[:], ip.To16())
-			if err := pm6.Put(q6, uint8(1)); err != nil {
-				return err
-			}
-		}
+	if err := m.Put(uint32(0), r); err != nil {
+		return err
+	}
+	if err := syncMap(pm, want4); err != nil {
+		return err
+	}
+	if pm6 != nil {
+		return syncMap(pm6, want6)
 	}
 	return nil
 }
 
 func (a *Agent) applyNetPol(cfg models.EBPFFastPathConfig) error {
-	en := a.collection.Maps["netpol_enabled"]
-	dm := a.collection.Maps["netpol_deny4"]
+	en := a.setMap("netpol_enabled")
+	dm := a.setMap("netpol_deny4")
 	if en == nil || dm == nil {
 		return nil
 	}
-	on := uint32(0)
-	if cfg.NetPolEnabled {
-		on = 1
-	}
-	if err := en.Put(uint32(0), on); err != nil {
-		return err
-	}
-	var k netpolPeerKey
-	var v uint8
-	var keys []netpolPeerKey
-	it := dm.Iterate()
-	for it.Next(&k, &v) {
-		keys = append(keys, k)
-	}
-	for _, x := range keys {
-		_ = dm.Delete(x)
-	}
+	var want []entry[netpolPeerKey, uint8]
 	for _, d := range cfg.NetPolDenies {
 		for _, q := range netpolDenyKeys(d) {
-			if err := dm.Put(q, uint8(1)); err != nil {
-				return err
-			}
+			want = append(want, entry[netpolPeerKey, uint8]{q, 1})
 		}
+	}
+	// Turning off: flip the flag first so a half-updated deny set is not
+	// consulted. Turning on: flag last, once the set is complete. Either way
+	// the set is updated add-before-remove, never cleared and refilled.
+	if !cfg.NetPolEnabled {
+		if err := en.Put(uint32(0), uint32(0)); err != nil {
+			return err
+		}
+	}
+	if err := syncMap(dm, want); err != nil {
+		return err
+	}
+	if cfg.NetPolEnabled {
+		return en.Put(uint32(0), uint32(1))
 	}
 	return nil
 }
@@ -3314,7 +3286,7 @@ func (a *Agent) applyCapture(ctx context.Context, desired *models.CaptureSpec) e
 		}
 		return nil
 	}
-	if a.activeCapture != nil && *a.activeCapture == *desired {
+	if a.activeCapture != nil && *a.activeCapture == *desired && !a.captureStreamEnded() {
 		return nil
 	}
 	value, err := buildCaptureSpecValue(*desired)
@@ -3459,8 +3431,27 @@ func (a *Agent) startCaptureStream(parentCtx context.Context, desired models.Cap
 	}
 	a.captureBackendErr = ""
 	a.captureCancel = cancel
-	go a.runCaptureStream(ctx, be)
+	done := make(chan struct{})
+	a.captureDone = done
+	go func() {
+		defer close(done)
+		a.runCaptureStream(ctx, be)
+	}()
 	return nil
+}
+
+// captureStreamEnded reports whether the stream goroutine started for the
+// active capture has already exited.
+func (a *Agent) captureStreamEnded() bool {
+	if a.captureDone == nil {
+		return false
+	}
+	select {
+	case <-a.captureDone:
+		return true
+	default:
+		return false
+	}
 }
 
 func (a *Agent) stopCaptureStream() {
@@ -3705,10 +3696,19 @@ func envDuration(key string, fallback time.Duration) time.Duration {
 		return fallback
 	}
 	d, err := time.ParseDuration(raw)
-	if err != nil {
+	if err != nil || d < 0 {
 		return fallback
 	}
 	return d
+}
+
+// envPositiveDuration is envDuration for intervals that feed a ticker, where
+// zero would panic (time.NewTicker) or spin.
+func envPositiveDuration(key string, fallback time.Duration) time.Duration {
+	if d := envDuration(key, fallback); d > 0 {
+		return d
+	}
+	return fallback
 }
 
 // attachTCPEvents loads bpf/netra_tcpevents.c and attaches its four tracepoint

@@ -85,3 +85,13 @@ func syncMap[K comparable, V any](m mapOps, want []entry[K, V]) error {
 	}
 	return nil
 }
+
+// addEntries writes every wanted entry without removing anything.
+func addEntries[K comparable, V any](m mapOps, want []entry[K, V]) error {
+	for _, e := range want {
+		if err := m.Put(e.k, e.v); err != nil {
+			return err
+		}
+	}
+	return nil
+}

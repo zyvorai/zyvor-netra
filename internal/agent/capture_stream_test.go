@@ -15,6 +15,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/zyvorai/netra/internal/capture"
+	"github.com/zyvorai/netra/internal/models"
 )
 
 // stuckBackend never closes its Frames channel, like a backend whose
@@ -56,5 +57,24 @@ func TestRunCaptureStreamReturnsOnCancel(t *testing.T) {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("runCaptureStream still blocked after its context was cancelled")
+	}
+}
+
+// A stream that ended on its own (dial failure, write error) must not leave
+// the unchanged desired spec looking active forever.
+func TestApplyCaptureRestartsEndedStream(t *testing.T) {
+	spec := models.CaptureSpec{Node: "n", Protocol: "tcp", Port: 443, ExpiresAt: time.Now().Add(time.Hour)}
+	a := &Agent{activeCapture: &spec}
+	live := make(chan struct{})
+	a.captureDone = live
+	if err := a.applyCapture(context.Background(), &spec); err != nil {
+		t.Fatalf("running stream with unchanged spec must be a no-op, got %v", err)
+	}
+	ended := make(chan struct{})
+	close(ended)
+	a.captureDone = ended
+	// No capture_spec map on this host: reaching it proves a restart was attempted.
+	if err := a.applyCapture(context.Background(), &spec); err == nil {
+		t.Fatal("an ended stream with an unchanged spec must be restarted, not skipped")
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/zyvorai/netra/internal/models"
 )
@@ -110,6 +111,8 @@ func modeIdx(log []string) []int {
 	return idx
 }
 
+var testLease = time.Now().Add(24 * time.Hour)
+
 func newOrderAgent(f *fakeMaps) *Agent { return &Agent{mapSrc: f.src} }
 
 // observe -> enforce: the mode flips to enforce only after every set is fully
@@ -129,7 +132,7 @@ func TestApplyConfigEnforceModeWrittenLast(t *testing.T) {
 		}
 	}
 	gatesAt := -1
-	cfg := models.EBPFFastPathConfig{Mode: "enforce", BlockedIPv4: []string{"1.1.1.1"}}
+	cfg := models.EBPFFastPathConfig{Mode: "enforce", EnforceUntil: &testLease, BlockedIPv4: []string{"1.1.1.1"}}
 	err := a.applyConfigWith(cfg, func(models.EBPFFastPathConfig) error { gatesAt = len(f.log); return nil })
 	if err != nil {
 		t.Fatal(err)
@@ -172,7 +175,7 @@ func TestApplyConfigFailureDoesNotEnableEnforce(t *testing.T) {
 	f := newFakeMaps()
 	f.get("config_map").data[uint32(0)] = uint32(0)
 	a := newOrderAgent(f)
-	cfg := models.EBPFFastPathConfig{Mode: "enforce"}
+	cfg := models.EBPFFastPathConfig{Mode: "enforce", EnforceUntil: &testLease}
 	err := a.applyConfigWith(cfg, func(models.EBPFFastPathConfig) error { return errors.New("boom") })
 	if err == nil {
 		t.Fatal("expected error")
@@ -196,7 +199,7 @@ func TestApplyConfigInPlaceUpdateAddBeforeRemove(t *testing.T) {
 			t.Errorf("still-wanted 2.2.2.2 missing after %q", op)
 		}
 	}
-	cfg := models.EBPFFastPathConfig{Mode: "enforce", BlockedIPv4: []string{"2.2.2.2", "3.3.3.3"}}
+	cfg := models.EBPFFastPathConfig{Mode: "enforce", EnforceUntil: &testLease, BlockedIPv4: []string{"2.2.2.2", "3.3.3.3"}}
 	if err := a.applyConfigWith(cfg, func(models.EBPFFastPathConfig) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +235,7 @@ func TestApplyConfigCIDRKeepsWantedEntries(t *testing.T) {
 			t.Errorf("still-wanted 10.0.0.0/8 missing after %q", op)
 		}
 	}
-	cfg := models.EBPFFastPathConfig{Mode: "enforce", BlockedCIDRs: []models.EBPFCIDRRule{{CIDR: "10.0.0.0/8", Direction: "egress"}}}
+	cfg := models.EBPFFastPathConfig{Mode: "enforce", EnforceUntil: &testLease, BlockedCIDRs: []models.EBPFCIDRRule{{CIDR: "10.0.0.0/8", Direction: "egress"}}}
 	if err := a.applyConfigWith(cfg, func(models.EBPFFastPathConfig) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
