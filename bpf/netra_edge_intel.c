@@ -291,8 +291,8 @@ static __always_inline void edge_rtt_sample(struct edge_flow_value *value, __u32
     __u64 now = bpf_ktime_get_ns();
     __u64 rtt = now - sent_ns;
     *last_ack = ack;
-    value->rtt_samples++;
-    value->rtt_total_ns += rtt;
+    __sync_fetch_and_add(&value->rtt_samples, 1);
+    __sync_fetch_and_add(&value->rtt_total_ns, rtt);
     if (rtt > value->rtt_max_ns)
         value->rtt_max_ns = rtt;
     if (rtt < value->rtt_min_ns)
@@ -329,8 +329,8 @@ static __always_inline void edge_observe_out(struct __sk_buff *skb)
     if (tcp->syn && !tcp->ack) {
         edge_count(EDGE_COUNT_SYN);
         if (value->syn_ns && !value->established && value->syn_origin == 1) {
-            value->syn_retransmits++;
-            value->retransmits++;
+            __sync_fetch_and_add(&value->syn_retransmits, 1);
+            __sync_fetch_and_add(&value->retransmits, 1);
             edge_count(EDGE_COUNT_RETRANSMIT);
         } else if (!value->syn_ns || value->established) {
             value->syn_ns = now;
@@ -344,7 +344,7 @@ static __always_inline void edge_observe_out(struct __sk_buff *skb)
     if (payload_len > 0) {
         __u32 end = seq + payload_len;
         if (value->last_out_seq == seq && value->last_out_end == end) {
-            value->retransmits++;
+            __sync_fetch_and_add(&value->retransmits, 1);
             edge_count(EDGE_COUNT_RETRANSMIT);
         }
         value->last_out_seq = seq;
@@ -353,8 +353,8 @@ static __always_inline void edge_observe_out(struct __sk_buff *skb)
     }
     if (tcp->ack && value->last_in_ns && value->last_in_end && netra_seq_geq(ack, value->last_in_end))
         edge_rtt_sample(value, ack, value->last_in_ns, &value->last_ack_from_local);
-    if (tcp->rst) { value->rst_count++; edge_count(EDGE_COUNT_RST); }
-    if (tcp->fin) { value->fin_count++; edge_count(EDGE_COUNT_FIN); }
+    if (tcp->rst) { __sync_fetch_and_add(&value->rst_count, 1); edge_count(EDGE_COUNT_RST); }
+    if (tcp->fin) { __sync_fetch_and_add(&value->fin_count, 1); edge_count(EDGE_COUNT_FIN); }
 }
 
 static __always_inline void edge_observe_in(struct __sk_buff *skb)
@@ -375,8 +375,8 @@ static __always_inline void edge_observe_in(struct __sk_buff *skb)
     if (tcp->syn && !tcp->ack) {
         edge_count(EDGE_COUNT_SYN);
         if (value->syn_ns && !value->established && value->syn_origin == 2) {
-            value->syn_retransmits++;
-            value->retransmits++;
+            __sync_fetch_and_add(&value->syn_retransmits, 1);
+            __sync_fetch_and_add(&value->retransmits, 1);
             edge_count(EDGE_COUNT_RETRANSMIT);
         } else if (!value->syn_ns || value->established) {
             value->syn_ns = now;
@@ -390,7 +390,7 @@ static __always_inline void edge_observe_in(struct __sk_buff *skb)
     if (payload_len > 0) {
         __u32 end = seq + payload_len;
         if (value->last_in_seq == seq && value->last_in_end == end) {
-            value->retransmits++;
+            __sync_fetch_and_add(&value->retransmits, 1);
             edge_count(EDGE_COUNT_RETRANSMIT);
         }
         value->last_in_seq = seq;
@@ -399,8 +399,8 @@ static __always_inline void edge_observe_in(struct __sk_buff *skb)
     }
     if (tcp->ack && value->last_out_ns && value->last_out_end && netra_seq_geq(ack, value->last_out_end))
         edge_rtt_sample(value, ack, value->last_out_ns, &value->last_ack_from_remote);
-    if (tcp->rst) { value->rst_count++; edge_count(EDGE_COUNT_RST); }
-    if (tcp->fin) { value->fin_count++; edge_count(EDGE_COUNT_FIN); }
+    if (tcp->rst) { __sync_fetch_and_add(&value->rst_count, 1); edge_count(EDGE_COUNT_RST); }
+    if (tcp->fin) { __sync_fetch_and_add(&value->fin_count, 1); edge_count(EDGE_COUNT_FIN); }
 }
 
 // Always TC_ACT_UNSPEC: this program never has a verdict opinion, so a
