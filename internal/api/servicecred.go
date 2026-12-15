@@ -17,7 +17,7 @@ import (
 // bcryptCost is the work factor for hashing service credential keys at load.
 // Cost 10 keeps verify under a few ms on typical controller hardware while
 // remaining expensive for offline guessing.
-const bcryptCost = 10
+var bcryptCost = 10
 
 // serviceCred is one scoped API credential loaded from
 // NETRA_SERVICE_CREDENTIALS_FILE.
