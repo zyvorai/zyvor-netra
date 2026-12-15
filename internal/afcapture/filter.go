@@ -88,6 +88,10 @@ func compileFilter(spec capture.SpecValue) ([]bpf.RawInstruction, error) {
 		b.jumpIfTo(bpf.JumpEqual, ipprotoTCP, isTCPUDP, fallthroughLabel)
 		b.jumpIfTo(bpf.JumpEqual, ipprotoUDP, isTCPUDP, reject)
 		b.mark(isTCPUDP)
+		// A non-first fragment carries payload, not a TCP/UDP header: its bytes
+		// must not be read as ports (the eBPF path leaves them 0 there).
+		b.emit(bpf.LoadAbsolute{Off: 20, Size: 2}) // flags + fragment offset
+		b.jumpIfTo(bpf.JumpBitsSet, 0x1fff, reject, fallthroughLabel)
 		b.emit(bpf.LoadMemShift{Off: 14}) // X = IP header length (ip->ihl * 4)
 		portOK := b.newLabel()
 		b.emit(bpf.LoadIndirect{Off: 14, Size: 2}) // src port, at [14+X : 16+X]
