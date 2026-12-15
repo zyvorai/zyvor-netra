@@ -20,6 +20,12 @@ import (
 // POST /api/v1/agents/metrics. Nil disables the /api/v1/metrics/* surface.
 func (s *Server) WithMetrics(h *metricstream.Hub) *Server {
 	s.metricsHub = h
+	if h != nil {
+		// A certificate bound to one node may only feed that node's series.
+		h.AuthorizeNode = func(w http.ResponseWriter, r *http.Request, node string) bool {
+			return s.requireAgentNode(w, r, node)
+		}
+	}
 	return s
 }
 

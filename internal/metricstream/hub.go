@@ -45,6 +45,10 @@ type Hub struct {
 	Annotate func(node string, samples []tsdb.Sample)
 	// OnIngest, when set, runs after each stored batch. It must not block.
 	OnIngest func(node string, samples []tsdb.Sample)
+	// AuthorizeNode, when set, decides whether the caller may submit a batch
+	// for the node the batch names (per-node certificate binding). It writes
+	// the refusal itself and returns false to stop the request.
+	AuthorizeNode func(w http.ResponseWriter, r *http.Request, node string) bool
 }
 
 // NodeInfo describes one node's store.
@@ -158,6 +162,9 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b, err := Decode(r.Body, strings.EqualFold(r.Header.Get("Content-Encoding"), "gzip"))
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if h.AuthorizeNode != nil && !h.AuthorizeNode(w, r, b.Node) {
 		return
 	}
 	resp, err := h.Ingest(b)
