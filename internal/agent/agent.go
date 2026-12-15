@@ -2405,6 +2405,11 @@ func (a *Agent) noteTLSHelloCgroup(ja3 string, cgroupID uint64) {
 	if a.tlsFPCgroups == nil {
 		a.tlsFPCgroups = map[string]uint64{}
 	}
+	// The detector keeps at most 2048 fingerprints; keep this side table within
+	// a small multiple of that instead of growing with every distinct JA3.
+	if _, ok := a.tlsFPCgroups[ja3]; !ok && len(a.tlsFPCgroups) >= 4096 {
+		a.tlsFPCgroups = map[string]uint64{}
+	}
 	a.tlsFPCgroups[ja3] = cgroupID
 }
 
@@ -2416,8 +2421,13 @@ func (a *Agent) drainTLSFingerprints(limit int) []models.TLSFingerprintStat {
 	if len(snap) == 0 {
 		return nil
 	}
+	cgByJA3 := make(map[string]uint64, len(snap))
 	a.workloadMu.RLock()
-	cgByJA3 := a.tlsFPCgroups
+	for _, o := range snap {
+		if cg := a.tlsFPCgroups[o.JA3]; cg != 0 {
+			cgByJA3[o.JA3] = cg
+		}
+	}
 	a.workloadMu.RUnlock()
 	out := make([]models.TLSFingerprintStat, 0, len(snap))
 	for _, o := range snap {
