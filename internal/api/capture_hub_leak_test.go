@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -63,4 +64,41 @@ func TestCaptureViewerKeepsItsSessionWhenTheAgentLeaves(t *testing.T) {
 	if len(hub.sessions) != 0 {
 		t.Fatal("idle session kept")
 	}
+}
+
+// attachAgent / attachViewer must register atomically with release(): a
+// session handed back to a caller is always the one in the map, so a viewer
+// and an agent of the same node never end up on different sessions.
+func TestCaptureHubAttachIsAtomicWithRelease(t *testing.T) {
+	hub := newCaptureHub()
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			for i := 0; i < 2000; i++ {
+				var sess *captureSession
+				conn := &websocket.Conn{}
+				if g%2 == 0 {
+					sess = hub.attachAgent("n1")
+				} else {
+					sess = hub.attachViewer("n1", conn)
+				}
+				hub.mu.Lock()
+				cur := hub.sessions["n1"]
+				hub.mu.Unlock()
+				if cur != sess {
+					t.Errorf("attached to a session that is not the node's live session")
+					return
+				}
+				if g%2 == 0 {
+					hub.detachAgent("n1", sess)
+				} else {
+					sess.unsubscribe(conn)
+					hub.release("n1", sess)
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
 }

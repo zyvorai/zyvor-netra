@@ -56,9 +56,8 @@ type captureSession struct {
 	agents int
 }
 
-func (h *captureHub) session(node string) *captureSession {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+// sessionLocked is session with h.mu already held.
+func (h *captureHub) sessionLocked(node string) *captureSession {
 	s, ok := h.sessions[node]
 	if !ok {
 		s = &captureSession{browsers: map[*websocket.Conn]struct{}{}, protoCounts: map[string]uint64{}, startedAt: time.Now().UTC()}
@@ -112,13 +111,28 @@ func (s *captureSession) summary() models.CaptureSessionSummary {
 // attachAgent registers an agent connection for the node. The first agent of a
 // session starts its counters afresh.
 func (h *captureHub) attachAgent(node string) *captureSession {
-	sess := h.session(node)
+	// Look up and register under h.mu: release() deletes an empty session
+	// under the same lock, so registering after dropping it would hand back a
+	// session that is no longer in the map and that no viewer can find.
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	sess := h.sessionLocked(node)
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
 	if sess.agents == 0 {
 		sess.frames, sess.bytes, sess.protoCounts, sess.startedAt = 0, 0, map[string]uint64{}, time.Now().UTC()
 	}
 	sess.agents++
+	return sess
+}
+
+// attachViewer subscribes a browser to the node's session, creating it if
+// needed, atomically with respect to release().
+func (h *captureHub) attachViewer(node string, c *websocket.Conn) *captureSession {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	sess := h.sessionLocked(node)
+	sess.subscribe(c)
 	return sess
 }
 
@@ -528,8 +542,7 @@ func (s *Server) proxyCaptureStream(w http.ResponseWriter, r *http.Request) {
 	defer conn.Close()
 	conn.SetReadLimit(4 << 10) // a viewer only listens; anything larger than a control frame is not one
 	defer s.closeAtTokenExpiry(r, func() { closeSessionExpired(conn); _ = conn.Close() })()
-	sess := s.captureHub.session(node)
-	sess.subscribe(conn)
+	sess := s.captureHub.attachViewer(node, conn)
 	defer func() {
 		sess.unsubscribe(conn)
 		s.captureHub.release(node, sess)
