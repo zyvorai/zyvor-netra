@@ -10,6 +10,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Fixed**: the L7 payload sampler's per-flow rate limiter hashes the whole address and port tuple. It read only the first and last address octets, so distinct hosts that shared them (and IPv6 peers differing elsewhere) shared one rate-limit slot and silently lost samples to each other.
 - **Fixed**: the TLS fingerprint sampler attributes each ClientHello to the cgroup of the socket that sent it (`bpf_skb_cgroup_id`). It used the cgroup of whichever task the egress hook happened to run in, which could be a softirq or an unrelated task and so mislabel the workload.
 - **Fixed**: the edge-intel per-flow counters (retransmits, SYN retransmits, RST and FIN counts, RTT sample count and total) are now updated atomically. The flow entry is shared by the ingress and egress hooks, which can run on different CPUs, and plain increments there could lose counts.
 - **Fixed**: the edge-intel RTT sampler compares TCP ack numbers as 32-bit serial numbers. Near the 2^32 wrap an ack that had wrapped was treated as older than the data it acknowledged, so those round trips were never sampled.

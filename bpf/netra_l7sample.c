@@ -27,6 +27,8 @@
 #include <linux/ipv6.h>
 #include <linux/tcp.h>
 
+#include "netra_flowhash.h"
+
 #define SEC(NAME) __attribute__((section(NAME), used))
 #define __uint(name, val) int (*name)[val]
 #define __type(name, val) val *name
@@ -312,9 +314,7 @@ static __always_inline int sample(struct __sk_buff *skb, __u8 dir)
     __u32 avail = skb->len - payload_off;
     stat_inc(L7S_STAT_ELIGIBLE);
     // Directional flow hash: distinct per direction so each side is limited on its own.
-    __u64 flow = ((__u64)saddr[0] << 56) | ((__u64)saddr[3] << 48) | ((__u64)daddr[0] << 40) | ((__u64)daddr[3] << 32) |
-                 ((__u64)sport << 16) | dport;
-    flow ^= ((__u64)saddr[12] << 24) ^ ((__u64)daddr[12] << 8) ^ ((__u64)dir << 63);
+    __u64 flow = netra_flow_hash(saddr, daddr, sport, dport, dir);
     emit(skb, family, dir, proto, to_server, sport, dport, saddr, daddr, flow, payload_off, avail);
     return 1;
 }
