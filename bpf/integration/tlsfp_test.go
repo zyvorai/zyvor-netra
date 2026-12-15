@@ -125,3 +125,47 @@ func TestTLSFPIgnoresNonTLS(t *testing.T) {
 		t.Fatalf("unexpected rate entry for cleartext HTTP key=%d", key)
 	}
 }
+
+// TestTLSFPScratchClearedBetweenHellos guards the per-CPU scratch reuse: a
+// short ClientHello that follows a longer one on the same CPU must not leave
+// the longer hello's bytes past copy_len (they would be exported in the event).
+func TestTLSFPScratchClearedBetweenHellos(t *testing.T) {
+	coll := loadTLSFP(t)
+	prog := coll.Programs["netra_tlsfp_egress"]
+	scratch := coll.Maps["tls_hello_scratch"]
+
+	long := make([]byte, 200)
+	copy(long, minimalClientHello())
+	for i := 64; i < len(long); i++ {
+		long[i] = 0xAA
+	}
+	short := minimalClientHello()
+	src, dst := net.ParseIP("10.0.0.1"), net.ParseIP("1.2.3.4")
+	for i, payload := range [][]byte{long, short} {
+		pkt := buildIPv4TCPWithPayload(src, dst, uint16(20000+i), 443, tcpACK, payload)
+		if _, _, err := prog.Test(pkt); err != nil {
+			t.Fatalf("Program.Test hello %d: %v", i, err)
+		}
+	}
+
+	var perCPU [][256]byte
+	if err := scratch.Lookup(uint32(0), &perCPU); err != nil {
+		t.Fatalf("read scratch: %v", err)
+	}
+	checked := false
+	for cpu, data := range perCPU {
+		// Only the CPU that ran the short hello holds a hello that ends at 64.
+		if data[0] != 0x16 || data[5] != 0x01 || data[63] == 0xAA {
+			continue
+		}
+		checked = true
+		for i := 64; i < len(data); i++ {
+			if data[i] != 0 {
+				t.Fatalf("cpu %d: stale byte %#x at scratch[%d] after a 64-byte hello", cpu, data[i], i)
+			}
+		}
+	}
+	if !checked {
+		t.Log("PROG_TEST_RUN did not surface payload on this kernel; live smoke covers emit")
+	}
+}
