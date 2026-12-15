@@ -4,10 +4,14 @@
 package api
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
+	"sync"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -99,23 +103,169 @@ func trimList(in []string) []string {
 	return out
 }
 
-func (s *Server) matchServiceCred(tok string) (principal, bool) {
-	if s == nil || tok == "" || len(s.serviceCreds) == 0 {
-		return principal{}, false
+// credCompare is the bcrypt check; a variable so tests can count calls.
+var credCompare = bcrypt.CompareHashAndPassword
+
+// credResult is the outcome of matching a bearer token against the service
+// credentials.
+type credResult int
+
+const (
+	credNoMatch credResult = iota
+	credMatch
+	credBusy // too many bcrypt compares already running; nothing was decided
+)
+
+const (
+	credPosTTL   = time.Minute      // a verified token skips bcrypt for this long
+	credNegTTL   = 30 * time.Second // a rejected token is not re-hashed for this long
+	credCacheMax = 2048             // entries per table; a full table stops caching, never grows
+)
+
+// credCache keeps bcrypt (about 50ms of CPU per credential) off the hot path.
+// It is keyed by the SHA-256 of the token, so no token is held in memory, and
+// bounded. A concurrency cap stops a flood of distinct bad tokens from taking
+// every core: callers over the cap are told to retry, not queued.
+type credCache struct {
+	mu    sync.Mutex
+	pos   map[[32]byte]credHit
+	neg   map[[32]byte]time.Time
+	sem   chan struct{}
+	clock func() time.Time // tests; nil means time.Now
+}
+
+type credHit struct {
+	idx int
+	id  string
+	exp time.Time
+}
+
+func (c *credCache) now() time.Time {
+	if c.clock != nil {
+		return c.clock()
 	}
+	return time.Now()
+}
+
+// acquire takes one bcrypt slot without waiting.
+func (c *credCache) acquire() bool {
+	c.mu.Lock()
+	if c.sem == nil {
+		n := runtime.GOMAXPROCS(0) / 2
+		if n < 1 {
+			n = 1
+		}
+		c.sem = make(chan struct{}, n)
+	}
+	sem := c.sem
+	c.mu.Unlock()
+	select {
+	case sem <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (c *credCache) release() {
+	c.mu.Lock()
+	sem := c.sem
+	c.mu.Unlock()
+	<-sem
+}
+
+func (c *credCache) lookup(key [32]byte, now time.Time) (hit credHit, pos, neg bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if h, ok := c.pos[key]; ok {
+		if now.Before(h.exp) {
+			return h, true, false
+		}
+		delete(c.pos, key)
+	}
+	if exp, ok := c.neg[key]; ok {
+		if now.Before(exp) {
+			return credHit{}, false, true
+		}
+		delete(c.neg, key)
+	}
+	return credHit{}, false, false
+}
+
+func (c *credCache) remember(key [32]byte, hit *credHit, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if hit != nil {
+		if c.pos == nil {
+			c.pos = map[[32]byte]credHit{}
+		}
+		if len(c.pos) >= credCacheMax {
+			for k, h := range c.pos {
+				if !now.Before(h.exp) {
+					delete(c.pos, k)
+				}
+			}
+			if len(c.pos) >= credCacheMax {
+				return
+			}
+		}
+		hit.exp = now.Add(credPosTTL)
+		c.pos[key] = *hit
+		return
+	}
+	if c.neg == nil {
+		c.neg = map[[32]byte]time.Time{}
+	}
+	if len(c.neg) >= credCacheMax {
+		for k, exp := range c.neg {
+			if !now.Before(exp) {
+				delete(c.neg, k)
+			}
+		}
+		if len(c.neg) >= credCacheMax {
+			return
+		}
+	}
+	c.neg[key] = now.Add(credNegTTL)
+}
+
+func (s *Server) credPrincipal(c serviceCred) principal {
+	return principal{
+		kind:       "service",
+		name:       "svc:" + c.ID,
+		role:       c.Role,
+		Namespaces: append([]string(nil), c.Namespaces...),
+		Clusters:   append([]string(nil), c.Clusters...),
+		Tenants:    append([]string(nil), c.Tenants...),
+	}
+}
+
+func (s *Server) matchServiceCred(tok string) (principal, credResult) {
+	if s == nil || tok == "" || len(s.serviceCreds) == 0 {
+		return principal{}, credNoMatch
+	}
+	key := sha256.Sum256([]byte(tok))
+	now := s.credCache.now()
+	if hit, pos, neg := s.credCache.lookup(key, now); pos {
+		// serviceCreds is fixed after startup; the ID check is a guard, not a hot path.
+		if hit.idx < len(s.serviceCreds) && s.serviceCreds[hit.idx].ID == hit.id {
+			return s.credPrincipal(s.serviceCreds[hit.idx]), credMatch
+		}
+	} else if neg {
+		return principal{}, credNoMatch
+	}
+	if !s.credCache.acquire() {
+		return principal{}, credBusy
+	}
+	defer s.credCache.release()
 	tokBytes := []byte(tok)
-	for _, c := range s.serviceCreds {
-		if bcrypt.CompareHashAndPassword(c.Hash, tokBytes) != nil {
+	for i, c := range s.serviceCreds {
+		if credCompare(c.Hash, tokBytes) != nil {
 			continue
 		}
-		return principal{
-			kind:       "service",
-			name:       "svc:" + c.ID,
-			role:       c.Role,
-			Namespaces: append([]string(nil), c.Namespaces...),
-			Clusters:   append([]string(nil), c.Clusters...),
-			Tenants:    append([]string(nil), c.Tenants...),
-		}, true
+		s.credCache.remember(key, &credHit{idx: i, id: c.ID}, s.credCache.now())
+		return s.credPrincipal(c), credMatch
 	}
-	return principal{}, false
+	s.credCache.remember(key, nil, s.credCache.now())
+	return principal{}, credNoMatch
 }

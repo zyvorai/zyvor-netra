@@ -242,6 +242,7 @@ const (
 	authDenied                 // 401: no or invalid credentials
 	authForbidden              // 403: valid token, no Netra role
 	authUnavailable            // 503: IdP keys unreachable
+	authBusy                   // 503: too many service-credential hashes already running
 )
 
 // authenticate resolves the caller from the bearer credential. Static keys
@@ -258,33 +259,40 @@ func (s *Server) authenticate(r *http.Request) (principal, authResult) {
 	if s.chatopsAPIKey != "" && secureEq(tok, s.chatopsAPIKey) {
 		return principal{kind: "chatops", role: oidcauth.RoleAdmin}, authOK
 	}
-	if p, ok := s.matchServiceCred(tok); ok {
-		return p, authOK
-	}
-	if s.oidc == nil || !oidcauth.Looks(tok) {
-		return principal{}, authDenied
-	}
-	id, err := s.oidc.Verify(r.Context(), tok)
-	switch {
-	case err == nil:
-		return principal{
-			kind: "oidc", name: id.Name, role: id.Role,
-			Namespaces: id.Namespaces, Clusters: id.Clusters, Tenants: id.Tenants,
-			denyAll: id.NoAccess,
-			expires: id.Expires,
-		}, authOK
-	case errors.Is(err, oidcauth.ErrNoRole):
-		return principal{}, authForbidden
-	case errors.Is(err, oidcauth.ErrKeysUnavailable):
-		return principal{}, authUnavailable
-	default:
-		// The reason (expired, wrong audience, bad signature) stays in the
-		// log; the client only learns that the token was not accepted.
-		if s.log != nil {
-			s.log.Debug("oidc token rejected", "error", err)
+	// A token shaped like a JWT is verified first when OIDC is configured:
+	// that is cheap, while every service credential costs a bcrypt compare. A
+	// token that does not verify still gets the service credentials (a key may
+	// happen to look like a JWT), and only then is the OIDC outcome reported.
+	oidcRes := authDenied
+	if s.oidc != nil && oidcauth.Looks(tok) {
+		id, err := s.oidc.Verify(r.Context(), tok)
+		switch {
+		case err == nil:
+			return principal{
+				kind: "oidc", name: id.Name, role: id.Role,
+				Namespaces: id.Namespaces, Clusters: id.Clusters, Tenants: id.Tenants,
+				denyAll: id.NoAccess,
+				expires: id.Expires,
+			}, authOK
+		case errors.Is(err, oidcauth.ErrNoRole):
+			oidcRes = authForbidden
+		case errors.Is(err, oidcauth.ErrKeysUnavailable):
+			oidcRes = authUnavailable
+		default:
+			// The reason (expired, wrong audience, bad signature) stays in the
+			// log; the client only learns that the token was not accepted.
+			if s.log != nil {
+				s.log.Debug("oidc token rejected", "error", err)
+			}
 		}
-		return principal{}, authDenied
 	}
+	switch p, res := s.matchServiceCred(tok); res {
+	case credMatch:
+		return p, authOK
+	case credBusy:
+		return principal{}, authBusy
+	}
+	return principal{}, oidcRes
 }
 
 // closeAtTokenExpiry ends a long-lived session (a shell, a log follow, a VM

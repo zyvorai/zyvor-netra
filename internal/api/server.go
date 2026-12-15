@@ -75,6 +75,7 @@ type Server struct {
 	agentMTLSBind       bool      // NETRA_AGENT_MTLS_BIND_NODE
 	mtlsDeny            *mtls.DenyList
 	serviceCreds        []serviceCred
+	credCache           credCache // bcrypt result cache and concurrency cap for serviceCreds
 	chatopsAPIKey       string
 	metricsToken        string
 	oidc                *oidcauth.Verifier
@@ -534,6 +535,10 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			return
 		case authUnavailable:
 			errorJSON(w, http.StatusServiceUnavailable, "identity provider keys unavailable; retry")
+			return
+		case authBusy:
+			w.Header().Set("Retry-After", "1")
+			errorJSON(w, http.StatusServiceUnavailable, "too many credential checks in flight; retry")
 			return
 		default:
 			s.metricsData.authFailures.Add(1)
