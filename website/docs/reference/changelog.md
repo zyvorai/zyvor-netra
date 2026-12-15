@@ -10,6 +10,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- fix(agent): the TLS sampler rescan goroutine holds its own prober instead of reading the agent field that `Close` clears, and stops scanning once shutdown has begun, so a rescan tick during shutdown can no longer dereference a nil prober or log a spurious error.
 - fix(agent): capability, network-namespace and exe-hash change events are kept (up to 1024 per kind, oldest dropped first) and re-sent when a tick fails after they were computed, instead of being lost because the watchers had already moved their baselines. A report that reached the controller but whose response failed can deliver an event twice.
 - fix(api): the capture hub registers an agent or viewer atomically with dropping an empty session, so a viewer and an agent of the same node can no longer end up on different sessions (the viewer then saw no frames until it reconnected).
 - fix(afcapture): the AF_PACKET read loop backs off (10ms doubling to 1s, reset on success) instead of busy-looping when the socket keeps returning an error, and exits promptly on session cancel; `EINTR` is retried immediately.
