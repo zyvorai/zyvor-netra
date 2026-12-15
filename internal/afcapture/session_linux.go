@@ -131,6 +131,7 @@ func readLoop(ctx context.Context, conn *packet.Conn, out chan<- capture.Frame, 
 		return
 	}
 	buf := make([]byte, readBufSize)
+	var backoff readBackoff
 	for {
 		var (
 			n    int
@@ -144,9 +145,23 @@ func readLoop(ctx context.Context, conn *packet.Conn, out chan<- capture.Frame, 
 		if cerr != nil {
 			return // socket closed (session ending) or a fatal RawConn error
 		}
-		if rerr != nil || n <= 0 {
+		if rerr == unix.EINTR {
 			continue
 		}
+		if rerr != nil || n <= 0 {
+			// A persistent error (interface down, ENOBUFS) would otherwise
+			// spin this goroutine at 100% CPU: wait, backing off, and stop
+			// promptly if the session ends meanwhile.
+			t := time.NewTimer(backoff.next())
+			select {
+			case <-t.C:
+			case <-ctx.Done():
+				t.Stop()
+				return
+			}
+			continue
+		}
+		backoff.reset()
 		if !limiter.allow() {
 			continue // matched the filter but over the session's MaxPPS cap
 		}
