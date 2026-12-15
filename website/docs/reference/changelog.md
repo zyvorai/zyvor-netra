@@ -10,6 +10,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Fixed**: the edge-intel RTT sampler compares TCP ack numbers as 32-bit serial numbers. Near the 2^32 wrap an ack that had wrapped was treated as older than the data it acknowledged, so those round trips were never sampled.
 - **Fixed**: the TLS fingerprint sampler no longer exports stale bytes from an earlier packet. Its per-CPU scratch buffer is cleared before each ClientHello is copied, so a short hello's event carries zeros, not the tail of a longer one seen before on that CPU.
 - Console Overview: a one-sentence verdict (with tone dot) now sits under the hero, the four live pulse tiles show a trend arrow computed from their own sparkline history (steady within 5%), and the "refreshes every 5s" indicator announces its state politely (live, delayed, loading) only when the state changes. Tile rows and sparkline space are reserved so nothing jumps while data loads; figures use tabular numerals and motion respects reduced-motion.
 
