@@ -93,6 +93,10 @@ static __always_inline __u16
 fill_hello(struct __sk_buff *skb, __u32 payload_off, unsigned char *payload, void *data_end,
 	   struct tls_hello_scratch *sc)
 {
+	/* The scratch is per-CPU and reused across packets: clear it so bytes
+	 * past a short hello's copy_len never carry a previous packet's payload
+	 * into the exported event. */
+	__builtin_memset(sc->data, 0, TLS_HELLO_COPY);
 	if (payload && (void *)(payload + 6) <= data_end &&
 	    payload[0] == 0x16 && payload[5] == 0x01) {
 		__u16 n = 0;
