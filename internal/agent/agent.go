@@ -2405,6 +2405,11 @@ func (a *Agent) noteTLSHelloCgroup(ja3 string, cgroupID uint64) {
 	if a.tlsFPCgroups == nil {
 		a.tlsFPCgroups = map[string]uint64{}
 	}
+	// The detector keeps at most 2048 fingerprints; keep this side table within
+	// a small multiple of that instead of growing with every distinct JA3.
+	if _, ok := a.tlsFPCgroups[ja3]; !ok && len(a.tlsFPCgroups) >= 4096 {
+		a.tlsFPCgroups = map[string]uint64{}
+	}
 	a.tlsFPCgroups[ja3] = cgroupID
 }
 
@@ -2416,8 +2421,13 @@ func (a *Agent) drainTLSFingerprints(limit int) []models.TLSFingerprintStat {
 	if len(snap) == 0 {
 		return nil
 	}
+	cgByJA3 := make(map[string]uint64, len(snap))
 	a.workloadMu.RLock()
-	cgByJA3 := a.tlsFPCgroups
+	for _, o := range snap {
+		if cg := a.tlsFPCgroups[o.JA3]; cg != 0 {
+			cgByJA3[o.JA3] = cg
+		}
+	}
 	a.workloadMu.RUnlock()
 	out := make([]models.TLSFingerprintStat, 0, len(snap))
 	for _, o := range snap {
@@ -3475,6 +3485,15 @@ func (a *Agent) stopCaptureStream() {
 func (a *Agent) runCaptureStream(ctx context.Context, be captureBackend) {
 	defer be.Close()
 	go func() { <-ctx.Done(); _ = be.Close() }()
+	// Once this loop stops reading (including when the dial below fails),
+	// drain the backend so a producer blocked on a full channel can exit
+	// (its Close, run above, ends the producer).
+	defer func() {
+		go func() {
+			for range be.Frames() {
+			}
+		}()
+	}()
 
 	wsURL := strings.NewReplacer("https://", "wss://", "http://", "ws://").Replace(a.server) +
 		"/api/v1/agents/capture/stream?node=" + url.QueryEscape(a.node)
@@ -3489,14 +3508,6 @@ func (a *Agent) runCaptureStream(ctx context.Context, be captureBackend) {
 	}
 	defer conn.Close()
 
-	// Once this loop stops reading, drain the backend so a producer blocked
-	// on a full channel can exit (its Close, run above, ends the producer).
-	defer func() {
-		go func() {
-			for range be.Frames() {
-			}
-		}()
-	}()
 	for {
 		var frame capture.Frame
 		select {

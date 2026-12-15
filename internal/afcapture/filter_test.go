@@ -198,3 +198,26 @@ func TestCompileFilter_SnapLenBoundsReturnValue(t *testing.T) {
 		t.Errorf("expected the filter's return value to equal SnapLen=40, got %d", n)
 	}
 }
+
+// A non-first IPv4 fragment carries payload where the L4 header would be, so a
+// port filter must not match on those bytes (bpf/netra_capture.c leaves the
+// ports 0 for such fragments).
+func TestCompileFilter_PortFilterRejectsNonFirstFragment(t *testing.T) {
+	spec := capture.SpecValue{Enabled: 1, Port: 443}
+	frag := buildIPv4TCP(t, "10.0.0.1", "10.0.0.2", 443, 5000, ipprotoTCP)
+	binary.BigEndian.PutUint16(frag[14+6:14+8], 0x00b9) // fragment offset 185
+	if n := runFilter(t, spec, frag); n != 0 {
+		t.Error("a port filter matched payload bytes of a non-first IPv4 fragment")
+	}
+	first := buildIPv4TCP(t, "10.0.0.1", "10.0.0.2", 443, 5000, ipprotoTCP)
+	binary.BigEndian.PutUint16(first[14+6:14+8], 0x2000) // MF set, offset 0
+	if n := runFilter(t, spec, first); n == 0 {
+		t.Error("the first fragment carries the header and must still match")
+	}
+	// Without a port filter a later fragment still matches on host/protocol.
+	hostSpec := capture.SpecValue{Enabled: 1}
+	hostV4(&hostSpec, "10.0.0.1")
+	if n := runFilter(t, hostSpec, frag); n == 0 {
+		t.Error("a host-only filter must still match a non-first fragment")
+	}
+}
