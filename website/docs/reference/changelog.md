@@ -10,6 +10,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- fix(afcapture): the AF_PACKET read loop backs off (10ms doubling to 1s, reset on success) instead of busy-looping when the socket keeps returning an error, and exits promptly on session cancel; `EINTR` is retried immediately.
 - **Fixed**: service-credential checks no longer cost a bcrypt compare per credential on every request. A verified token is remembered for a minute and a rejected one for 30 seconds (keyed by its SHA-256, never stored), a JWT-shaped token is verified against OIDC first so OIDC users skip the credential hashes, and the number of compares running at once is capped at half the CPUs: over the cap a request gets `503` with `Retry-After` instead of queueing, so a flood of bad tokens can no longer take every core. Static keys are unaffected.
 - **Fixed**: `netractl policy apply --confirm-risk high FILE` (flags before the file) no longer treats `high` as the file name, and `netractl netpol quarantine` validates every `--allow-peer` before enabling NetPol v2 or adding rules, so a typo no longer leaves a half-applied quarantine.
 - Fixed: choosing a theme from the command palette while the Appearance menu was on System was undone by the next operating-system theme change, because the menu kept following the OS from its stale preference.
