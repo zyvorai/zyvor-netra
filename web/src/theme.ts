@@ -48,7 +48,10 @@ export function applyPreference(preference: ThemePreference) {
 export function followSystemTheme(preference: ThemePreference): () => void {
   const query = darkQuery();
   if (preference !== 'system' || !query) return () => {};
-  const onChange = () => paint(resolveTheme('system'));
+  // Re-read the stored choice: the command palette can change it without the caller's `preference` updating.
+  const onChange = () => {
+    if (readStoredPreference() === 'system') paint(resolveTheme('system'));
+  };
   query.addEventListener('change', onChange);
   return () => query.removeEventListener('change', onChange);
 }
