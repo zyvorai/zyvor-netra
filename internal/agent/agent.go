@@ -3475,6 +3475,15 @@ func (a *Agent) stopCaptureStream() {
 func (a *Agent) runCaptureStream(ctx context.Context, be captureBackend) {
 	defer be.Close()
 	go func() { <-ctx.Done(); _ = be.Close() }()
+	// Once this loop stops reading (including when the dial below fails),
+	// drain the backend so a producer blocked on a full channel can exit
+	// (its Close, run above, ends the producer).
+	defer func() {
+		go func() {
+			for range be.Frames() {
+			}
+		}()
+	}()
 
 	wsURL := strings.NewReplacer("https://", "wss://", "http://", "ws://").Replace(a.server) +
 		"/api/v1/agents/capture/stream?node=" + url.QueryEscape(a.node)
@@ -3489,14 +3498,6 @@ func (a *Agent) runCaptureStream(ctx context.Context, be captureBackend) {
 	}
 	defer conn.Close()
 
-	// Once this loop stops reading, drain the backend so a producer blocked
-	// on a full channel can exit (its Close, run above, ends the producer).
-	defer func() {
-		go func() {
-			for range be.Frames() {
-			}
-		}()
-	}()
 	for {
 		var frame capture.Frame
 		select {
