@@ -5,6 +5,9 @@ import { countTone } from '../components/kit/tone';
 import { classifyMissingMaps } from '../lib/missingMaps';
 import { navigate } from '../hooks/useInvestigation';
 import ErrorNote from '../components/ui/ErrorNote';
+import EmptyState from '../components/kit/EmptyState';
+import { SkeletonRows } from '../components/kit/Skeleton';
+import { loadPhase } from '../lib/pageState';
 
 type FleetNode = {
   node?: string; stale?: boolean; mode?: string; ageSeconds?: number; hooks?: number; programs?: number; attached?: number; workloads?: number; destinations?: number; events?: number;
@@ -33,6 +36,8 @@ export default function Fleet() {
     setInv(i); setCov(c); setClusters(cl); setTenants(te); setFlows(fl); setErr('');
   }).catch((e) => setErr(String(e)));
   useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, []);
+  const phase = loadPhase(inv !== undefined && cov !== undefined, err);
+  const loading = phase === 'loading';
   const flowRows = flows?.records || flows?.items || flows?.flows || [];
 
   const agents = inv?.agentCount ?? 0;
@@ -61,7 +66,8 @@ export default function Fleet() {
         <p>Compact per-node agent inventory. Observe-only.</p>
         <ErrorNote error={err} onRetry={() => void load()} />
         <div className="list">
-          {(inv?.nodes || []).length === 0 && <p className="empty-state">No agents reporting yet.</p>}
+          {loading && <SkeletonRows rows={2} label="Loading agent inventory" />}
+          {!loading && inv && (inv.nodes || []).length === 0 && <EmptyState what="Per-node agent inventory." why="No agent has reported to this controller yet." />}
           {(inv?.nodes || []).map((n, i) => (
             <div className="agent wide" key={n.node || i}>
               <b>{n.node}</b>
@@ -77,10 +83,11 @@ export default function Fleet() {
 
       <section className="card span3">
         <p className="eyebrow">PROGRAM COVERAGE</p>
-        <h2 className="card-title">{!cov?.nodes?.length ? 'Coverage unknown' : cov.quiet ? 'All programs attached' : `${cov.detachedPrograms ?? 0} detached · ${cov.missingMapEntries ?? 0} missing maps`}</h2>
+        <h2 className="card-title">{loading ? 'Checking coverage…' : !cov?.nodes?.length ? 'Coverage unknown' : cov.quiet ? 'All programs attached' : `${cov.detachedPrograms ?? 0} detached · ${cov.missingMapEntries ?? 0} missing maps`}</h2>
         <p>Per-node hook/program coverage matrix: attached vs detached programs, missing maps, stale agents. Observe-only — never attaches or detaches anything itself.</p>
         <div className="list">
-          {(cov?.nodes || []).length === 0 && <p className="empty-state">No coverage data yet.</p>}
+          {loading && <SkeletonRows rows={2} label="Loading program coverage" />}
+          {!loading && cov && (cov.nodes || []).length === 0 && <EmptyState what="Attached versus detached programs per node." why="No agent has reported coverage yet." />}
           {(cov?.nodes || []).map((n) => (
             <div className="agent wide" key={n.node}>
               <b>{n.node}</b>
@@ -131,7 +138,7 @@ export default function Fleet() {
         <h2 className="card-title">{(tenants?.tenants || tenants?.items || []).length} tenant rollups</h2>
         <p>MSSP-style risk rollup from local + peer clusters. Full board also under Threat boards → Fleet.</p>
         <div className="list">
-          {(tenants?.tenants || tenants?.items || []).length === 0 && <p className="empty-state">No tenant labels yet — set <code>NETRA_CLUSTER_TENANT</code> on peers.</p>}
+          {(tenants?.tenants || tenants?.items || []).length === 0 && <EmptyState what="Tenant labels across the fleet." why="No controller or peer has a tenant label." action={<>Set <code>NETRA_CLUSTER_TENANT</code> on each controller.</>} />}
           {(tenants?.tenants || tenants?.items || []).map((t: any, i: number) => (
             <div className="agent wide" key={t.tenant || t.name || i}>
               <b>{t.tenant || t.name || `tenant ${i + 1}`}</b>

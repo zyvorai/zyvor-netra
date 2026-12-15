@@ -1,0 +1,335 @@
+/* Responsive layer: narrow windows and tablets (320px-1024px).
+
+   Imported last from main.tsx, after styles.css, apple-story.css and
+   metrics.css. Everything that changes layout lives inside a max-width (or
+   pointer) query, so above 1024px nothing here applies except the safe-area
+   rules, and those use max()/env() that resolve to the existing values on
+   screens without insets.
+
+   Cascade rules this file relies on (a past bug was a later equal-specificity
+   rule silently undoing a compact override):
+   - It is imported after the other sheets, so equal specificity wins here.
+   - Overrides of selectors that styles.css repeats in several places (the
+     button tiers, .navlinks button, .nav .digest-chip, .nav-inner) are
+     prefixed with `:root`, which adds one class of specificity, so they win
+     wherever the original rule sits in its sheet.
+   - A global rule here must not sit before a narrower media rule of the same
+     specificity that it would then override: where styles.css shrinks a value
+     in a media query (the connection drawer padding), the safe-area rule is
+     repeated inside the same query below.
+   - Breakpoints mirror web/src/lib/responsive.ts: 1020 strip, 900 menu,
+     600 phone. Keep them in step. */
+
+/* ---- Safe-area insets (notches, rounded corners, home indicator) ---------
+   Needs viewport-fit=cover in index.html. env() is 0 on screens without
+   insets, so max() returns the original padding and desktop is unchanged. */
+:root .nav .nav-inner {
+  padding-left: max(clamp(16px, 3vw, 40px), env(safe-area-inset-left));
+  padding-right: max(clamp(16px, 3vw, 40px), env(safe-area-inset-right));
+}
+:root main {
+  padding-left: max(clamp(16px, 3vw, 40px), env(safe-area-inset-left));
+  padding-right: max(clamp(16px, 3vw, 40px), env(safe-area-inset-right));
+  padding-bottom: calc(112px + env(safe-area-inset-bottom));
+}
+.toast-host {
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+}
+.connection-drawer {
+  padding-right: max(32px, env(safe-area-inset-right));
+  padding-bottom: max(32px, env(safe-area-inset-bottom));
+}
+
+/* Strip layout (901px-1020px) uses a 12px gutter in styles.css; keep it. */
+@media (max-width: 1020px) {
+  :root .nav .nav-inner {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+}
+
+@media (max-width: 700px) {
+  /* styles.css drops the drawer padding to 20px here; match it. */
+  .connection-drawer {
+    padding-right: max(20px, env(safe-area-inset-right));
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 1024px) {
+  /* ---- Horizontal scroll containers with a visible edge shadow ----------
+     Classic scroll shadows: two "cover" gradients are attached to the content
+     (background-attachment: local) and hide the shadow once the scroller is at
+     that edge; two shadow gradients stay fixed to the box. So a shadow shows
+     on exactly the side that has more to scroll to. --edge-cover must equal
+     the container's own background, or the cover would show as a patch. Only
+     the image/position/size/repeat/attachment longhands are set, never the
+     background shorthand, so each container keeps its own background-color.
+     No visible effect when the content fits. */
+  .table-wrap,
+  .datatable-scroll,
+  .investigation-table,
+  .terminalbody,
+  .congestion-grid,
+  .scroll-x {
+    --edge-cover: var(--surface-1);
+    --edge-shadow: rgba(0, 0, 0, 0.22);
+    background-image:
+      linear-gradient(to right, var(--edge-cover) 30%, transparent),
+      linear-gradient(to left, var(--edge-cover) 30%, transparent),
+      radial-gradient(farthest-side at 0 50%, var(--edge-shadow), transparent),
+      radial-gradient(farthest-side at 100% 50%, var(--edge-shadow), transparent);
+    background-position: left center, right center, left center, right center;
+    background-repeat: no-repeat;
+    background-size: 28px 100%, 28px 100%, 12px 100%, 12px 100%;
+    background-attachment: local, local, scroll, scroll;
+    overscroll-behavior-x: contain;
+  }
+  /* Plain cards share --bg-elevated; the terminal is dark in both themes.
+     These come after the group above and have the same specificity. */
+  .datatable-scroll,
+  .congestion-grid,
+  .scroll-x { --edge-cover: var(--bg-elevated); }
+  .terminalbody { --edge-cover: var(--terminal-bg); --edge-shadow: rgba(0, 0, 0, 0.7); }
+  /* Darker shadow on dark surfaces. Extra :root[...] keeps it above the rules
+     before it. */
+  :root[data-theme="dark"] .table-wrap,
+  :root[data-theme="dark"] .datatable-scroll,
+  :root[data-theme="dark"] .investigation-table,
+  :root[data-theme="dark"] .congestion-grid,
+  :root[data-theme="dark"] .scroll-x { --edge-shadow: rgba(0, 0, 0, 0.6); }
+  /* A table in a wrapper keeps a width where its columns stay readable. */
+  .table-wrap table { min-width: 560px; }
+  .table-wrap:focus-visible,
+  .datatable-scroll:focus-visible { outline-offset: -2px; }
+
+  /* ---- Long mono strings: wrap instead of widening the page ---------------
+     Addresses, IDs and hashes have no break opportunities, so allow a break
+     anywhere inside them. min-width: 0 lets grid/flex parents shrink. */
+  code,
+  pre,
+  .mono,
+  .mono-cell,
+  .connection-tuple {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  pre { max-width: 100%; overflow-x: auto; }
+  /* Single-line variant for dense rows: ellipsis, with the full value in the
+     element's title attribute. */
+  .mono-trunc {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The simulation row keeps its port column on one line (styles.css); the
+     target column is the one that shrinks. Restated because the code rule
+     above has the same specificity and comes later. */
+  .insightrow.simrow code { overflow-wrap: normal; }
+}
+
+/* ---- Collapsed menu (<= 900px) -------------------------------------------
+   Below 900px the section strip is replaced by a Menu button (disclosure:
+   aria-expanded + aria-controls="nav-menu"; Escape closes and returns focus).
+   The strip rule in styles.css (<= 1020px) sets --nav-h: 96px and wraps the
+   nav into two rows; the rules here come later with the same or higher
+   specificity, so they replace that layout instead of stacking on it. */
+.nav-menu-button { display: none; }
+
+@media (max-width: 900px) {
+  :root { --nav-h: 56px; }
+  :root .nav { height: var(--nav-h); }
+  :root .nav .nav-inner {
+    flex-wrap: nowrap;
+    align-content: normal;
+    gap: 4px;
+  }
+  :root .nav .brand { order: 1; min-width: 0; }
+  :root .nav .nav-actions { order: 2; margin-left: auto; min-width: 0; gap: 2px; }
+  :root .nav .nav-menu-button {
+    order: 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: var(--hit-min);
+    height: var(--hit-min);
+    min-height: var(--hit-min);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--nav-link);
+  }
+  :root .nav .nav-menu-button:hover,
+  :root .nav .nav-menu-button[aria-expanded="true"] {
+    background: var(--hover-fill);
+    color: var(--nav-link-active);
+  }
+
+  /* The links become a panel under the bar. Closed: display none, which also
+     takes the links out of the accessibility tree and the tab order. The
+     panel background is opaque (--material-bg) because a backdrop-filter
+     inside the nav's own backdrop-filter would not blur the page anyway. */
+  :root .nav .navlinks {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    order: 4;
+    height: auto;
+    flex-basis: auto;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 8px max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    max-height: calc(100vh - var(--nav-h));
+    max-height: calc(100dvh - var(--nav-h));
+    background: var(--material-bg);
+    border-bottom: 1px solid var(--hairline-1);
+    box-shadow: var(--shadow-3);
+  }
+  :root .nav .navlinks.menu-open { display: flex; }
+  /* The strip's right-edge fade is meaningless in a column. */
+  :root .nav .navlinks::after { content: none; }
+
+  :root .nav .navlinks > button,
+  :root .nav .navgroup > button {
+    width: 100%;
+    height: auto;
+    min-height: var(--hit-min);
+    justify-content: flex-start;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+    font-size: 15px;
+  }
+  :root .nav .navgroup { display: block; position: static; }
+  :root .nav .navgroup > button { justify-content: space-between; }
+  /* Chevron on group buttons; turns over when the group is expanded. */
+  :root .nav .navgroup > button::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-left: 12px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg) translateY(-2px);
+    transition: transform 0.2s var(--ease-apple);
+  }
+  :root .nav .navgroup > button[aria-expanded="true"]::after { transform: rotate(-135deg); }
+
+  /* Mega panels become accordion bodies: in flow, no fade, shown by class. The
+     base rule hides with opacity/visibility/pointer-events, so reset all. */
+  :root .nav .mega-panel {
+    display: none;
+    position: static;
+    transform: none;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    margin: 2px 0 6px;
+    padding: 2px 0 2px 12px;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid var(--hairline-1);
+    border-radius: 0;
+    box-shadow: none;
+    transition: none;
+  }
+  :root .nav .mega-panel.open { display: block; transform: none; }
+  :root .nav .mega-panel.wide { min-width: 0; max-width: none; }
+  :root .nav .mega-grid { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  :root .nav .mega-grid button { min-height: var(--hit-min); width: 100%; }
+
+  /* Fixed-width bits that would force sideways page scroll. */
+  .packetdetail .layer > div { flex-wrap: wrap; }
+  .packetdetail .layer > div > span:first-child { min-width: 0; flex: 0 0 100%; }
+  .tokenbox { min-width: 0; }
+}
+
+/* ---- Phones (<= 600px) ---------------------------------------------------- */
+@media (max-width: 600px) {
+  /* Metric bands go 2-up (styles.css auto-fits 132px tiles down to here). */
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card,
+  .investigation .card { padding: 16px; }
+  .hero,
+  .page-hero { margin: 4px 0 16px; }
+  .revisionrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .agent { grid-template-columns: minmax(0, 1fr) auto; }
+  .ask-netra-field { min-width: 0; flex-basis: 100%; }
+  .toolbar input,
+  .ruleform input { min-width: 0; }
+  /* Toasts span the width instead of floating in a corner. */
+  .toast-host { left: max(16px, env(safe-area-inset-left)); max-width: none; }
+  .nav .digest-chip { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* ---- Very narrow phones (<= 360px) ---------------------------------------- */
+@media (max-width: 360px) {
+  .metrics { grid-template-columns: minmax(0, 1fr); }
+  /* Brand mark, four actions and the menu button need the room: drop the
+     wordmark (the button keeps its aria-label) and the digest chip. */
+  :root .nav .brand { font-size: 0; gap: 0; }
+  :root .nav .nav-actions .digest-chip { display: none; }
+  .theme-menu__panel { width: min(184px, calc(100vw - 24px)); }
+}
+
+/* ---- Touch targets (>= var(--hit-min), 44px) ------------------------------
+   Only on coarse pointers, so the compact desktop tiers (36px chips, 34px nav
+   pills, 30px digest chip) stay as designed. `:root` raises specificity above
+   the compact-tier rules in styles.css and the `.nav .digest-chip` size. */
+@media (pointer: coarse) {
+  :root .navlinks button,
+  :root .nav .navlinks > button,
+  :root .chips button,
+  :root .revisionrow button,
+  :root .flowrow.rules button,
+  :root .datarow.rules button,
+  :root .metric-table button,
+  :root .nav .digest-chip,
+  :root .login-copy,
+  :root .theme-menu__panel button,
+  :root .palette__list li,
+  :root .toolbar select,
+  :root .toolbar input,
+  :root .tokenbox input,
+  :root .filters input,
+  :root .buildergrid input,
+  :root .buildergrid select {
+    min-height: var(--hit-min);
+  }
+  /* A fixed `height` would still cap the pills below the minimum. */
+  :root .navlinks button,
+  :root .nav .navlinks > button,
+  :root .nav .digest-chip { height: auto; }
+  :root .theme-toggle {
+    width: var(--hit-min);
+    height: var(--hit-min);
+    min-height: var(--hit-min);
+  }
+  :root .metric-table button { padding: 8px 14px; }
+  :root .login-copy { display: inline-flex; align-items: center; }
+  /* Native checkboxes and radios: grow the hit area through their label. */
+  :root label:has(> input[type="checkbox"]),
+  :root label:has(> input[type="radio"]) {
+    min-height: var(--hit-min);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  /* Hover-only highlight would stick after a tap. */
+  .datarow:hover { background: transparent; }
+}

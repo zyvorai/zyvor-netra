@@ -7,6 +7,10 @@ import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
 import { navigate } from '../hooks/useInvestigation';
 import ErrorNote from '../components/ui/ErrorNote';
+import CollectingBanner from '../components/kit/CollectingBanner';
+import EmptyState from '../components/kit/EmptyState';
+import { SkeletonRows } from '../components/kit/Skeleton';
+import { collectingState } from '../lib/pageState';
 
 type KernelFinding = {
   severity: string;
@@ -469,8 +473,10 @@ export default function CongestionMap() {
 
   const ks = kernel?.summary || {};
   const hot = [...summaries.values()].filter((x: any) => x.severity === 'critical' || x.severity === 'warning').length;
+  const collecting = collectingState(nodes.map((n) => (n.window ? Boolean(n.window.warming) : true)));
   return (
-    <div className="grid">
+    <div className="grid" aria-busy={!kernel && !err}>
+      <CollectingBanner state={collecting} />
       <PagePulse
         headline={kernel ? ((ks.critical || 0) ? `${ks.critical} critical pressure point${ks.critical === 1 ? '' : 's'} in the stack.` : (ks.warnings || 0) ? `${ks.warnings} stack warning${ks.warnings === 1 ? '' : 's'}, nothing critical.` : 'No layer of the stack is under pressure.') : undefined}
         tone={kernel ? ((ks.critical || 0) ? 'bad' : (ks.warnings || 0) ? 'warn' : 'ok') : undefined}
@@ -518,7 +524,8 @@ export default function CongestionMap() {
             <option value="1h">1 hour</option>
           </select>
         </label>
-        {!nodes.length && !err && <p className="empty-state">No kernel-network reports yet.</p>}
+        {!kernel && !err && <SkeletonRows rows={3} rowHeight={56} label="Loading network stack" />}
+        {kernel && !nodes.length && <EmptyState what="Every layer of the kernel network stack, colored by pressure." why="No agent has sent a kernel-network report yet." />}
         {Boolean(nodes.length) && (
           <div className="congestion-grid" tabIndex={0} role="group" aria-label="Network stack stages">
             <span className="congestion-col-label" style={{ gridColumn: 1 }}>
@@ -603,7 +610,7 @@ export default function CongestionMap() {
           <h2 className="card-title">{selectedStage.title}</h2>
           {sparklineValues.length >= 2 && worstNode && (
             <p className="sparkline-row">
-              <Sparkline values={sparklineValues} />
+              <Sparkline values={sparklineValues} name={`${selectedStage.title} on ${worstNode}`} />
               <small className="stage-cell-gloss">
                 trend on {worstNode} (worst node for this stage), last {sparklineValues.length} intervals
               </small>

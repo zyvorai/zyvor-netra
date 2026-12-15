@@ -1,8 +1,9 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, Monitor, Moon, Sun } from 'lucide-react';
+import { Check, Monitor, Moon, Rows3, Sun } from 'lucide-react';
 import { applyPreference, followSystemTheme, readStoredPreference, type ThemePreference } from '../theme';
+import { applyDensity, paintedDensity, type Density } from '../lib/density';
 import { usePaintedTheme } from '../hooks/usePaintedTheme';
 
 const OPTIONS = [
@@ -15,6 +16,7 @@ const OPTIONS = [
 export default function ThemeMenu() {
   const [preference, setPreference] = useState<ThemePreference>(readStoredPreference);
   const painted = usePaintedTheme();
+  const [density, setDensity] = useState<Density>(paintedDensity);
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -45,6 +47,13 @@ export default function ThemeMenu() {
     close();
   };
 
+  const toggleDensity = () => {
+    const next: Density = density === 'compact' ? 'comfortable' : 'compact';
+    applyDensity(next);
+    setDensity(next);
+    close();
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape' || event.key === 'Tab') {
       event.stopPropagation();
@@ -52,7 +61,7 @@ export default function ThemeMenu() {
       close();
       return;
     }
-    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitemcheckbox"]') ?? []);
     const index = items.indexOf(document.activeElement as HTMLElement);
     const next =
       event.key === 'ArrowDown' ? (index + 1) % items.length
@@ -89,6 +98,12 @@ export default function ThemeMenu() {
               {preference === value && <Check size={15} aria-hidden />}
             </button>
           ))}
+          <hr className="theme-menu__rule" />
+          <button type="button" role="menuitemcheckbox" aria-checked={density === 'compact'} tabIndex={-1} data-testid="density-toggle" onClick={toggleDensity}>
+            <Rows3 size={15} aria-hidden />
+            <span>Compact density</span>
+            {density === 'compact' && <Check size={15} aria-hidden />}
+          </button>
         </div>
       )}
     </div>

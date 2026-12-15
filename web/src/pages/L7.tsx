@@ -8,6 +8,10 @@ import { useRate } from '../components/kit/useSeries';
 import { useSeries } from '../components/kit/useSeries';
 import { navigate } from '../hooks/useInvestigation';
 import ErrorNote from '../components/ui/ErrorNote';
+import CollectingBanner from '../components/kit/CollectingBanner';
+import EmptyState from '../components/kit/EmptyState';
+import { SkeletonRows } from '../components/kit/Skeleton';
+import { collectingState } from '../lib/pageState';
 
 export default function L7() {
   const [data, setData] = useState<any>();
@@ -48,7 +52,11 @@ export default function L7() {
   const tlsSeries = useSeries(tlsRate, tlsRate === undefined ? undefined : data);
   const connections = useMemo(() => (data?.connections || []).slice(0, 200), [data]);
 
-  return <div className="grid">
+  const empty = (rows: any[] | undefined) => (data ? !(rows || []).length : undefined);
+  const collecting = collectingState([empty(data?.tls), empty(data?.http), empty(data?.httpStatus), empty(connections), sampled ? !l7SampleRows(sampled).length : undefined]);
+  const loadingFirst = !data && !err;
+
+  return <div className="grid" aria-busy={loadingFirst}>
     {err && <section className="card span3"><ErrorNote error={err} onRetry={() => void load()} /></section>}
 
     <PagePulse
@@ -65,6 +73,8 @@ export default function L7() {
         { label: 'blocked attempts', value: data ? `${sum.connectBlocked || 0} / ${sum.connectAttempts || 0}` : undefined, tone: data && (sum.connectBlocked || 0) ? 'warn' : undefined },
       ]}
     />
+
+    <CollectingBanner state={collecting} />
 
     <section className="card span3">
       <p className="eyebrow">PROTOCOL DOWNGRADES</p><h2 className="card-title">TLS→cleartext correlation, baseline-relative</h2>
@@ -164,7 +174,7 @@ export default function L7() {
 
     <section className="card span3">
       <p className="eyebrow">TLS CLIENTHELLO</p><h2 className="card-title">Parsed SNI metadata</h2>
-      {(data?.tls || []).length === 0 && <p className="empty-state">No TLS ClientHello samples yet.</p>}
+      {(data?.tls || []).length === 0 && (loadingFirst ? <SkeletonRows rows={2} label="Loading TLS samples" /> : <EmptyState what="TLS ClientHello server names (SNI), no payloads." why="No handshake has been sampled yet." />)}
       {(data?.tls || []).length > 0 && <div className="datatable-scroll" tabIndex={0} role="group" aria-label="Scrollable table">
         <div className="datahead obs"><span>WORKLOAD</span><span>SNI</span><span>HANDSHAKES</span><span>BLOCKED</span><span>CGROUP</span></div>
         {(data?.tls || []).map((x:any, i:number) => {
@@ -179,7 +189,7 @@ export default function L7() {
 
     <section className="card span3">
       <p className="eyebrow">CLEARTEXT HTTP/1</p><h2 className="card-title">Method + host only</h2>
-      {(data?.http || []).length === 0 && <p className="empty-state">No cleartext HTTP/1 samples yet.</p>}
+      {(data?.http || []).length === 0 && (loadingFirst ? <SkeletonRows rows={2} label="Loading HTTP samples" /> : <EmptyState what="Cleartext HTTP/1 request lines, no bodies." why="No unencrypted HTTP/1 request has been sampled yet." />)}
       {(data?.http || []).length > 0 && <div className="datatable-scroll" tabIndex={0} role="group" aria-label="Scrollable table">
         <div className="datahead obs"><span>WORKLOAD</span><span>METHOD</span><span>HOST</span><span>REQUESTS</span><span>CGROUP</span></div>
         {(data?.http || []).map((x:any, i:number) => {
@@ -195,7 +205,7 @@ export default function L7() {
     <section className="card span3">
       <p className="eyebrow">HTTP/1 STATUS</p><h2 className="card-title">Status line at the start of the packet</h2>
       <p>Cleartext HTTP/1.0 and HTTP/1.1 only. A split status line, HTTP/2, and HTTP/3 are not counted. The reason phrase is not stored.</p>
-      {(data?.httpStatus || []).length === 0 && <p className="empty-state">No HTTP/1 status lines yet.</p>}
+      {(data?.httpStatus || []).length === 0 && (loadingFirst ? <SkeletonRows rows={2} label="Loading HTTP status lines" /> : <EmptyState what="HTTP/1 response status lines." why="No cleartext response has been sampled yet." />)}
       {(data?.httpStatus || []).length > 0 && <div className="datatable-scroll" tabIndex={0} role="group" aria-label="Scrollable table">
         <div className="datahead obs"><span>WORKLOAD</span><span>STATUS</span><span>CLASS</span><span>COUNT</span><span>CGROUP</span></div>
         {(data?.httpStatus || []).map((x: any, i: number) => {
@@ -214,7 +224,7 @@ export default function L7() {
 
     <section className="card span3">
       <p className="eyebrow">SOCKET ATTEMPTS</p><h2 className="card-title">Exact destination counters</h2>
-      {connections.length === 0 && <p className="empty-state">No socket attempt samples yet.</p>}
+      {connections.length === 0 && (loadingFirst ? <SkeletonRows rows={2} label="Loading socket attempts" /> : <EmptyState what="Outbound socket connect attempts." why="No attempt has been sampled yet." />)}
       {connections.length > 0 && <div className="datatable-scroll" tabIndex={0} role="group" aria-label="Scrollable table">
         <div className="datahead obs"><span>WORKLOAD</span><span>PROTO</span><span>REMOTE</span><span>ATTEMPTS</span><span>BLOCKED</span></div>
         {connections.map((x:any, i:number) => {

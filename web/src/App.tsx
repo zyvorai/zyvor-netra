@@ -61,6 +61,7 @@ import ToastHost from './components/ui/ToastHost';
 import ConfirmHost from './components/ui/ConfirmHost';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import CommandPalette from './components/ui/CommandPalette';
+import ShortcutSheet from './components/ui/ShortcutSheet';
 import NoAgentsBanner from './components/ui/NoAgentsBanner';
 import { isSearchShortcut, pageLabel } from './lib/palette';
 
@@ -486,6 +487,7 @@ export default function App() {
       <ToastHost />
       <ConfirmHost />
       <CommandPalette onGo={goPage} />
+      <ShortcutSheet onGo={goPage} />
       <Nav
         page={page}
         setPage={goPage}
@@ -500,7 +502,7 @@ export default function App() {
             fadeRise entrance animations — otherwise PageHero, being
             the same component type at the same tree position across page
             switches, would just update props with no visible transition. */}
-        <div key={page}>
+        <div key={page} className="route-enter">
           <NoAgentsBanner page={page} onGo={goPage} />
           {hero && <PageHero eyebrow={hero.eyebrow} title={hero.title} lede={hero.lede} />}
           <ErrorBoundary pageLabel={pageLabel(page)}>{body}</ErrorBoundary>

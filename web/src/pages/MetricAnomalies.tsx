@@ -8,6 +8,7 @@ import { navigate, useRoute } from '../hooks/useInvestigation';
 import { useMetricStream } from '../hooks/useMetricStream';
 import { formatValue, streamId, windows, type MetricResult } from '../lib/metrics';
 import { fixed } from '../components/kit/format';
+import { meterFraction } from '../lib/viz';
 import ErrorNote from '../components/ui/ErrorNote';
 
 type Ranked = { node: string; context: string; chart: string; dimension: string; units?: string; anomalyRate: number; score: number };
@@ -127,10 +128,21 @@ export default function MetricAnomalies() {
                 <tr key={n.node}>
                   <td>{n.node}</td>
                   <td>
-                    <div className="metric-bar" title={formatValue(n.anomalyRate, '%')}>
-                      <span style={{ width: `${Math.min(100, n.anomalyRate * 5)}%` }} />
+                    <div className={`viz-meter${n.anomalyRate >= 10 ? ' viz-meter--high' : ''}`}>
+                      <div
+                        className="viz-meter__track"
+                        role="meter"
+                        aria-label={`Anomaly rate for ${n.node}`}
+                        aria-valuemin={0}
+                        aria-valuemax={20}
+                        aria-valuenow={Math.min(20, Math.max(0, n.anomalyRate))}
+                        aria-valuetext={`${formatValue(n.anomalyRate, '%')}${n.anomalyRate >= 10 ? ', elevated' : ''}`}
+                        title={formatValue(n.anomalyRate, '%')}
+                      >
+                        <span className="viz-meter__fill" style={{ width: `${meterFraction(n.anomalyRate, 20) * 100}%` }} />
+                      </div>
+                      <span className="viz-meter__value">{formatValue(n.anomalyRate, '%')}{n.anomalyRate >= 10 ? ' ▲' : ''}</span>
                     </div>
-                    {formatValue(n.anomalyRate, '%')}
                   </td>
                   <td className="num">
                     {n.anomalousDimensions} / {n.dimensions}

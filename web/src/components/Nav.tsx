@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import DigestChip from './DigestChip';
 import ThemeMenu from './ThemeMenu';
 import { OPEN_PALETTE_EVENT } from './ui/CommandPalette';
+import '../styles/palette.css';
 
 import { api } from '../api';
+import { hoverOpensMenus, matchesCoarsePointer, matchesMenuLayout } from '../lib/responsive';
 import { hubbleIsOff, versionLabel, visibleNavGroups, type Page } from '../lib/navGroups';
 
 export type { Page };
@@ -23,6 +25,8 @@ export default function Nav({
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [hubbleOff, setHubbleOff] = useState(false);
   const [version, setVersion] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
@@ -35,12 +39,18 @@ export default function Nav({
     closeTimer.current = null;
   };
 
+  // Hover opens panels only with a fine pointer on the wide layouts; on touch
+  // and in the collapsed menu, panels open by click alone.
+  const hoverEnabled = () => hoverOpensMenus(matchesMenuLayout() ? 'menu' : 'full', matchesCoarsePointer());
+
   const scheduleOpen = (label: string) => {
+    if (!hoverEnabled()) return;
     clearTimers();
     openTimer.current = setTimeout(() => setOpenGroup(label), OPEN_DELAY_MS);
   };
 
   const scheduleClose = () => {
+    if (!hoverEnabled()) return;
     clearTimers();
     closeTimer.current = setTimeout(() => setOpenGroup(null), CLOSE_DELAY_MS);
   };
@@ -67,15 +77,23 @@ export default function Nav({
   }, []);
 
   useEffect(() => {
-    if (!openGroup) return;
+    if (!openGroup && !menuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       const label = openGroup;
       setOpenGroup(null);
-      triggerRefs.current[label]?.focus();
+      if (label) {
+        triggerRefs.current[label]?.focus();
+      } else {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
     };
     const onPointerDown = (e: MouseEvent) => {
-      if (navRef.current && !navRef.current.contains(e.target as Node)) setOpenGroup(null);
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenGroup(null);
+        setMenuOpen(false);
+      }
     };
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('mousedown', onPointerDown);
@@ -83,7 +101,7 @@ export default function Nav({
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('mousedown', onPointerDown);
     };
-  }, [openGroup]);
+  }, [openGroup, menuOpen]);
 
   return (
     <nav className="nav" aria-label="Global" ref={navRef}>
@@ -92,7 +110,20 @@ export default function Nav({
           <img src="/netra-logomark.svg" alt="" className="brand-mark" aria-hidden />
           Netra
         </button>
-        <div className="navlinks">
+        <button
+          type="button"
+          ref={menuButtonRef}
+          className="nav-menu-button"
+          aria-expanded={menuOpen}
+          aria-controls="nav-menu"
+          aria-label="Menu"
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+            {menuOpen ? <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" /> : <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />}
+          </svg>
+        </button>
+        <div className={`navlinks${menuOpen ? ' menu-open' : ''}`} id="nav-menu">
           {visibleNavGroups(hubbleOff).map((g) =>
             g.children ? (
               <div
@@ -130,6 +161,7 @@ export default function Nav({
                         onClick={() => {
                           setPage(c.page);
                           setOpenGroup(null);
+                          setMenuOpen(false);
                         }}
                       >
                         <span className="mega-link-label">{c.label}</span>
@@ -145,7 +177,10 @@ export default function Nav({
                 type="button"
                 className={page === g.page ? 'active' : ''}
                 aria-current={page === g.page ? 'page' : undefined}
-                onClick={() => setPage(g.page as Page)}
+                onClick={() => {
+                  setPage(g.page as Page);
+                  setMenuOpen(false);
+                }}
               >
                 {g.label}
               </button>
@@ -158,8 +193,8 @@ export default function Nav({
             type="button"
             className="theme-toggle"
             onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-            aria-label="Go to page (Ctrl+K)"
-            title="Go to page (Ctrl+K or ⌘K)"
+            aria-label="Search pages and actions (Ctrl+K)"
+            title="Search pages and actions (Ctrl+K or ⌘K) · ? for shortcuts"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
               <circle cx="11" cy="11" r="7" />

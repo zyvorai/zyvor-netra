@@ -21,6 +21,16 @@
         ? 'dark'
         : 'light';
   document.documentElement.setAttribute('data-theme', theme);
+  // Density: ?density= beats the stored choice. Keep in step with src/lib/density.ts.
+  var density = null;
+  try {
+    var q = new URLSearchParams(location.search).get('density');
+    var d = q === 'compact' || q === 'comfortable' ? q : localStorage.getItem('netra-density');
+    density = d === 'compact' ? 'compact' : null;
+  } catch (e) {
+    /* default */
+  }
+  document.documentElement.setAttribute('data-density', density || 'comfortable');
   var meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme === 'dark' ? '#000000' : '#f5f5f7');
 })();

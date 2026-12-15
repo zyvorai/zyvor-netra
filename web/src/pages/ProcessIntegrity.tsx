@@ -6,6 +6,9 @@ import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { navigate } from '../hooks/useInvestigation';
 import ErrorNote from '../components/ui/ErrorNote';
+import EmptyState from '../components/kit/EmptyState';
+import { SkeletonRows } from '../components/kit/Skeleton';
+import { loadPhase } from '../lib/pageState';
 import { summarizeDrift } from '../lib/processDrift';
 
 type Finding = {
@@ -25,15 +28,22 @@ type Finding = {
 function FindingsList({ title, empty, data }: { title: string; empty: string; data: any }) {
   const { rows, coverageGap: gap } = summarizeDrift(data);
   return (
-    <section className="card span3">
+    <section className="card span3" aria-busy={data === undefined}>
       <p className="eyebrow">{title}</p>
       <h2 className="card-title">
-        {rows.length} finding{rows.length === 1 ? '' : 's'}
+        {data === undefined ? 'Loading…' : <>{rows.length} finding{rows.length === 1 ? '' : 's'}</>}
         {data?.enabled === false ? ' · sensor off' : ''}
       </h2>
       {gap && <p className="warning">Coverage gap after agent restart — in-memory diffs reset.</p>}
       <div className="list">
-        {rows.length === 0 && <p className="empty-state">{empty}</p>}
+        {data === undefined && <SkeletonRows rows={1} label={`Loading ${title.toLowerCase()}`} />}
+        {data !== undefined && rows.length === 0 && (
+          <EmptyState
+            what={empty}
+            why={data?.enabled === false ? 'The sensor is off on this controller.' : 'Nothing has changed since the first process snapshot.'}
+            action={data?.enabled === false ? <>Set <code>NETRA_PROCMETA_ENABLED</code> on the agents.</> : undefined}
+          />
+        )}
         {rows.slice(0, 80).map((raw, i) => {
           const f: Finding = raw;
           return (
