@@ -568,6 +568,10 @@ func policyFile(args []string) (string, error) {
 			}
 			return args[i+1], nil
 		}
+		if args[i] == "--confirm-risk" {
+			i++ // its value is not the file
+			continue
+		}
 		if !strings.HasPrefix(args[i], "--") {
 			return args[i], nil
 		}
@@ -712,9 +716,13 @@ func netpolQuarantine(args []string) error {
 		return fmt.Errorf("quarantine requires at least one selector flag (--namespace/--pod/--kind/--workload/--label)")
 	}
 
-	if err := request("PUT", "/api/v1/ebpf/netpol/v2/config", mustJSON(map[string]bool{"enabled": true})); err != nil {
-		return fmt.Errorf("enable netpol v2: %w", err)
+	// Parse every peer before the first mutating call, so a typo in the
+	// last --allow-peer cannot leave v2 enabled and earlier rules added.
+	type peerRule struct {
+		raw, host, proto string
+		port             uint64
 	}
+	var peers []peerRule
 	for _, peer := range allowPeers {
 		host, port, proto := peer, uint64(0), "ANY"
 		if h, rest, ok := strings.Cut(peer, ":"); ok {
@@ -729,12 +737,19 @@ func netpolQuarantine(args []string) error {
 				proto = protoStr
 			}
 		}
-		body := map[string]any{"selector": selector, "peerIpv4": host, "action": "allow", "direction": "egress", "protocol": proto}
-		if port != 0 {
-			body["port"] = uint16(port)
+		peers = append(peers, peerRule{peer, host, proto, port})
+	}
+
+	if err := request("PUT", "/api/v1/ebpf/netpol/v2/config", mustJSON(map[string]bool{"enabled": true})); err != nil {
+		return fmt.Errorf("enable netpol v2: %w", err)
+	}
+	for _, pr := range peers {
+		body := map[string]any{"selector": selector, "peerIpv4": pr.host, "action": "allow", "direction": "egress", "protocol": pr.proto}
+		if pr.port != 0 {
+			body["port"] = uint16(pr.port)
 		}
 		if err := request("POST", "/api/v1/ebpf/netpol/rules", mustJSON(body)); err != nil {
-			return fmt.Errorf("add allow rule for %s: %w", peer, err)
+			return fmt.Errorf("add allow rule for %s: %w", pr.raw, err)
 		}
 	}
 
