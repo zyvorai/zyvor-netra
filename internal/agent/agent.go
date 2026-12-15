@@ -315,7 +315,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 	if a.sslProber != nil {
 		go a.sslProber.Run(ctx, a.observeTLS)
-		go a.rescanTLS(ctx)
+		go a.rescanTLS(ctx, a.sslProber)
 	}
 	t := time.NewTicker(3 * time.Second)
 	defer t.Stop()

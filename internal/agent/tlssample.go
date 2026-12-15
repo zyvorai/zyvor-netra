@@ -71,8 +71,11 @@ func (a *Agent) observeTLS(e sslprobe.Event) {
 }
 
 // rescanTLS looks for libssl files that appeared since the last scan: a container
-// started later brings its own copy of the library.
-func (a *Agent) rescanTLS(ctx context.Context) {
+// started later brings its own copy of the library. It takes the prober as an
+// argument rather than reading a.sslProber: Agent.Close clears that field while
+// this goroutine may still be between ticks, and the prober itself reports a
+// closed state safely.
+func (a *Agent) rescanTLS(ctx context.Context, p *sslprobe.Prober) {
 	t := time.NewTicker(envPositiveDuration("NETRA_TLS_UPROBES_RESCAN", 30*time.Second))
 	defer t.Stop()
 	for {
@@ -80,7 +83,10 @@ func (a *Agent) rescanTLS(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if added, err := a.sslProber.Scan(); err != nil {
+			if ctx.Err() != nil {
+				return // shutting down: the prober is about to be closed
+			}
+			if added, err := p.Scan(); err != nil {
 				a.log.Warn("TLS sampler rescan", "error", err)
 			} else if len(added) > 0 {
 				a.log.Info("TLS sampler attached to new libraries", "libraries", added)
