@@ -45,6 +45,8 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Ibpf bpf/tests/icmp_parse_test.c -o "${OU
 "${OUT}/netra-icmp-test"
 cc -std=c11 -O2 -Wall -Wextra -Werror -Ibpf bpf/tests/l7_parse_test.c -o "${OUT}/netra-l7-parse-test"
 "${OUT}/netra-l7-parse-test"
+cc -std=c11 -O2 -Wall -Wextra -Werror -Ibpf bpf/tests/flowhash_test.c -o "${OUT}/netra-flowhash-test"
+"${OUT}/netra-flowhash-test"
 cc -std=c11 -O2 -Wall -Wextra -Werror -Ibpf bpf/tests/tcpseq_test.c -o "${OUT}/netra-tcpseq-test"
 "${OUT}/netra-tcpseq-test"
 cc -std=c11 -O2 -Wall -Wextra -Werror bpf/tests/abi_layout_test.c -o "${OUT}/netra-abi-layout-test"
