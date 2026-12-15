@@ -10,6 +10,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- **Fixed**: service-credential checks no longer cost a bcrypt compare per credential on every request. A verified token is remembered for a minute and a rejected one for 30 seconds (keyed by its SHA-256, never stored), a JWT-shaped token is verified against OIDC first so OIDC users skip the credential hashes, and the number of compares running at once is capped at half the CPUs: over the cap a request gets `503` with `Retry-After` instead of queueing, so a flood of bad tokens can no longer take every core. Static keys are unaffected.
 - **Fixed**: `netractl policy apply --confirm-risk high FILE` (flags before the file) no longer treats `high` as the file name, and `netractl netpol quarantine` validates every `--allow-peer` before enabling NetPol v2 or adding rules, so a typo no longer leaves a half-applied quarantine.
 - Fixed: choosing a theme from the command palette while the Appearance menu was on System was undone by the next operating-system theme change, because the menu kept following the OS from its stale preference.
 - **Fixed**: an integer environment setting (`NETRA_METRICS_MAX_SERIES` and the other metrics limits) that is a digit string too large for an int now falls back to its default. It wrapped around to an arbitrary number before.
