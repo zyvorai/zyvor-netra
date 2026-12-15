@@ -4,6 +4,7 @@
 
 - **Fixed**: `netractl policy apply --confirm-risk high FILE` (flags before the file) no longer treats `high` as the file name, and `netractl netpol quarantine` validates every `--allow-peer` before enabling NetPol v2 or adding rules, so a typo no longer leaves a half-applied quarantine.
 - Fixed: choosing a theme from the command palette while the Appearance menu was on System was undone by the next operating-system theme change, because the menu kept following the OS from its stale preference.
+- **Fixed**: an integer environment setting (`NETRA_METRICS_MAX_SERIES` and the other metrics limits) that is a digit string too large for an int now falls back to its default. It wrapped around to an arbitrary number before.
 - **Fixed**: the AF_PACKET capture backend's port filter no longer matches payload bytes of a non-first IPv4 fragment as if they were ports, the same fix the eBPF capture path already has. Host and protocol filters still match those fragments.
 - **Fixed**: the agent's JA3-to-cgroup table for TLS fingerprints is bounded (it grew with every distinct fingerprint seen) and is no longer read without the lock while the ring-buffer reader writes it, which could crash the agent with a concurrent map read and write.
 - **Fixed**: when the agent's capture stream could not connect to the controller, the capture backend was never drained, so its producer goroutine blocked on a full channel and leaked on every retry. The backend is now drained on every exit path, including a failed dial.

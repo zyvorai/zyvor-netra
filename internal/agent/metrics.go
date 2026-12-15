@@ -6,6 +6,7 @@ package agent
 import (
 	"context"
 	"os"
+	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -64,12 +65,14 @@ func metricsConfig() (collectors.Config, tsdb.Options) {
 
 func envInt(key string, d int) int {
 	if v := os.Getenv(key); v != "" {
-		var n int
 		for _, c := range v {
 			if c < '0' || c > '9' {
 				return d
 			}
-			n = n*10 + int(c-'0')
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil { // too large for an int
+			return d
 		}
 		return n
 	}
