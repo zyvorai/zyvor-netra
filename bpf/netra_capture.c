@@ -175,6 +175,10 @@ static __always_inline int parse_headers(struct __sk_buff *skb, struct parsed *p
         __builtin_memset(p->dst, 0, 16);
         __builtin_memcpy(p->src, &ip->saddr, 4);
         __builtin_memcpy(p->dst, &ip->daddr, 4);
+        // A non-first fragment carries payload, not a TCP/UDP header: reading ports
+        // there would match filters on arbitrary payload bytes. Leave the ports 0.
+        if ((__builtin_bswap16(ip->frag_off) & 0x1fff) != 0)
+            return 1;
         void *l4 = (void *)ip + (ip->ihl * 4);
         if (ip->protocol == IPPROTO_TCP) {
             struct tcphdr *tcp = l4;
