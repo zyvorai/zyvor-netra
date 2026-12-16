@@ -10,6 +10,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- test(netra-doctor): the binary now has tests for its `-json` report, its human output and its exit code (2 when any check fails), run by re-executing the test binary against an empty `-root`.
 - fix(insights): Zero Trust SNI allow-list drafts break handshake-count ties by host name, so the three hosts kept per workload (and their order) no longer change from one request to the next. Adds the first dedicated tests for `ZeroTrust` (stale agents, unlabelled workloads, de-duplication, IPv6 /128, the limit, SNI top-three).
 - fix(agent): a shield protected-IP map that is full of the previous generation's keys can now take a new generation: on a failed write the stale generation's keys are dropped once and the write retried. Before, the add step could never succeed on a full map and the shield config stayed on the old generation. In that case there is a brief gap in which the old generation's protection is gone before the new one is live.
 - fix(web): the Firewall page no longer holds its one-request-at-a-time guard while it reloads its nine feeds after a mode change or a default-deny apply, so the next click is not silently dropped while a slow feed (such as the workloads list on a controller without the Kubernetes API) is still loading. This is the likely cause of the intermittent `web-e2e` failure at the rule-removal step.
