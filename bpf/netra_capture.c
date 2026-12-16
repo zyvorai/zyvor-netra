@@ -29,6 +29,9 @@
 #include <linux/tcp.h>
 #include <linux/udp.h>
 
+#define NETRA_BPF 1
+#include "netra_ipv6.h"
+
 #ifndef IPPROTO_ICMP
 #define IPPROTO_ICMP 1
 #endif
@@ -153,11 +156,40 @@ struct parsed {
     __u16 dst_port;
 };
 
+struct vlan_hdr {
+    __u16 tci;
+    __u16 encap_proto;
+};
+
+static __always_inline void parse_ports(void *l4, void *data_end, __u8 proto, struct parsed *p)
+{
+    if (proto == IPPROTO_TCP) {
+        struct tcphdr *tcp = l4;
+        if ((void *)(tcp + 1) > data_end)
+            return;
+        p->src_port = tcp->source;
+        p->dst_port = tcp->dest;
+    } else if (proto == IPPROTO_UDP) {
+        struct udphdr *udp = l4;
+        if ((void *)(udp + 1) > data_end)
+            return;
+        p->src_port = udp->source;
+        p->dst_port = udp->dest;
+    }
+}
+
 // parse_headers reads only what's needed for filter matching, directly off
 // the skb's linear data (same bounds-checked pointer style as netra_tc.c's
-// handle_v4/handle_v6) — it never touches the ringbuf or the rate map, so a
-// packet that fails to parse simply fails every filter and is skipped, it
-// is never treated as a match.
+// handle_v4/handle_v6) — it never touches the ringbuf or the rate map.
+//
+// Return 0 means the frame is too short/malformed to parse: it never matches
+// any filter. Return 1 with p->family == 0 means a well-formed frame whose
+// ethertype is not IPv4/IPv6 (ARP, LLDP, ...): family/protocol/ports stay 0,
+// so a fully wildcard filter captures it while spec_matches rejects every
+// filter that names a family, protocol, host or port. Up to two 802.1Q/802.1ad
+// VLAN tags are skipped before the ethertype switch. IPv6 extension headers
+// are walked with the bounded netra_ipv6_walk, so protocol and ports come from
+// the real upper-layer header and non-first fragments never expose ports.
 static __always_inline int parse_headers(struct __sk_buff *skb, struct parsed *p)
 {
     void *data = (void *)(long)skb->data;
@@ -165,8 +197,20 @@ static __always_inline int parse_headers(struct __sk_buff *skb, struct parsed *p
     struct ethhdr *eth = data;
     if ((void *)(eth + 1) > data_end)
         return 0;
-    if (eth->h_proto == __builtin_bswap16(ETH_P_IP)) {
-        struct iphdr *ip = (void *)(eth + 1);
+    __u16 proto = eth->h_proto;
+    void *l3 = (void *)(eth + 1);
+#pragma unroll
+    for (int i = 0; i < 2; i++) {
+        if (proto != __builtin_bswap16(0x8100) && proto != __builtin_bswap16(0x88a8))
+            break;
+        struct vlan_hdr *vh = l3;
+        if ((void *)(vh + 1) > data_end)
+            return 0;
+        proto = vh->encap_proto;
+        l3 = (void *)(vh + 1);
+    }
+    if (proto == __builtin_bswap16(ETH_P_IP)) {
+        struct iphdr *ip = l3;
         if ((void *)(ip + 1) > data_end || ip->version != 4 || ip->ihl < 5)
             return 0;
         p->family = CAP_FAMILY_V4;
@@ -179,47 +223,27 @@ static __always_inline int parse_headers(struct __sk_buff *skb, struct parsed *p
         // there would match filters on arbitrary payload bytes. Leave the ports 0.
         if ((__builtin_bswap16(ip->frag_off) & 0x1fff) != 0)
             return 1;
-        void *l4 = (void *)ip + (ip->ihl * 4);
-        if (ip->protocol == IPPROTO_TCP) {
-            struct tcphdr *tcp = l4;
-            if ((void *)(tcp + 1) > data_end)
-                return 1;
-            p->src_port = tcp->source;
-            p->dst_port = tcp->dest;
-        } else if (ip->protocol == IPPROTO_UDP) {
-            struct udphdr *udp = l4;
-            if ((void *)(udp + 1) > data_end)
-                return 1;
-            p->src_port = udp->source;
-            p->dst_port = udp->dest;
-        }
+        parse_ports((void *)ip + (ip->ihl * 4), data_end, ip->protocol, p);
         return 1;
     }
-    if (eth->h_proto == __builtin_bswap16(ETH_P_IPV6)) {
-        struct ipv6hdr *ip6 = (void *)(eth + 1);
+    if (proto == __builtin_bswap16(ETH_P_IPV6)) {
+        struct ipv6hdr *ip6 = l3;
         if ((void *)(ip6 + 1) > data_end)
             return 0;
         p->family = CAP_FAMILY_V6;
-        p->protocol = ip6->nexthdr;
         __builtin_memcpy(p->src, &ip6->saddr, 16);
         __builtin_memcpy(p->dst, &ip6->daddr, 16);
-        void *l4 = (void *)(ip6 + 1);
-        if (ip6->nexthdr == IPPROTO_TCP) {
-            struct tcphdr *tcp = l4;
-            if ((void *)(tcp + 1) > data_end)
-                return 1;
-            p->src_port = tcp->source;
-            p->dst_port = tcp->dest;
-        } else if (ip6->nexthdr == IPPROTO_UDP) {
-            struct udphdr *udp = l4;
-            if ((void *)(udp + 1) > data_end)
-                return 1;
-            p->src_port = udp->source;
-            p->dst_port = udp->dest;
-        }
+        struct netra_ipv6_l4 walk;
+        netra_ipv6_walk((unsigned char *)(ip6 + 1), data_end, ip6->nexthdr, &walk);
+        p->protocol = walk.proto;
+        if (walk.l4_parseable && !walk.nonfirst_fragment)
+            parse_ports(walk.l4, data_end, walk.proto, p);
         return 1;
     }
-    return 0;
+    // Other ethertype: capturable only by a wildcard filter (family stays 0).
+    p->family = 0;
+    p->protocol = 0;
+    return 1;
 }
 
 static __always_inline int spec_matches(const struct capture_spec *s, const struct parsed *p)
