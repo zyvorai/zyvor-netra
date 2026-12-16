@@ -54,6 +54,19 @@ static __u64 (*bpf_ktime_get_ns)(void) = (void *)BPF_FUNC_ktime_get_ns;
 #define EDGE_COUNT_FIN         5u
 #define EDGE_COUNT_FLOW_MISS   6u
 
+// Orientation caveat: "local" is the egress source / ingress destination of the
+// interface this program is attached to, not a canonical endpoint. A flow that
+// is forwarded across two attached interfaces is therefore seen under two keys
+// (one per interface), each with its own local/remote roles and syn_origin, and
+// the same packet is observed once per interface. The per-flow state is
+// deliberately NOT canonicalised (e.g. by ordering the two endpoints): that
+// would make the same packet hit one key twice, so every duplicate would look
+// like a retransmit and zero-length RTT samples would appear. Aggregate counts
+// and histograms for forwarded traffic can thus be double-counted when several
+// interfaces are attached; host-terminated flows are unaffected. The flow map
+// is BPF-internal (the agent only reads edge_tcp_hist and edge_tcp_counts), so
+// any future change to key semantics is not an ABI break, but needs per-
+// interface dedupe first.
 struct edge_flow_key {
     __u8 family;
     __u8 reserved0[3];
