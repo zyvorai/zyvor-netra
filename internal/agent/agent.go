@@ -3047,11 +3047,11 @@ func (a *Agent) applyShield(cfg *models.ShieldConfig) error {
 	// generation's keys removed. Deleting every key before refilling left the
 	// protected set empty (shield not applying) on every sync.
 	add4, add6 := want4, want6
-	if err := addEntries(pm, add4); err != nil {
+	if err := addEntriesEvict(pm, add4, func(k shieldKey4) bool { return k.Generation != r.Generation }); err != nil {
 		return err
 	}
 	if pm6 != nil {
-		if err := addEntries(pm6, add6); err != nil {
+		if err := addEntriesEvict(pm6, add6, func(k shieldKey6) bool { return k.Generation != r.Generation }); err != nil {
 			return err
 		}
 	}
