@@ -91,7 +91,6 @@ PY
 fi
 
 # ------------------------------------------------------------------ main mode
-RES_FILE=""
 cleanup() {
   ip netns pids $NS 2>/dev/null | xargs -r kill 2>/dev/null
   ip link del $VA 2>/dev/null
@@ -104,7 +103,7 @@ result() { echo "K19 RESULT: $*"; exit 0; }
 [[ $EUID -eq 0 ]] || result "INCONCLUSIVE must run as root"
 for t in ip tc python3 clang go; do command -v $t >/dev/null || result "INCONCLUSIVE missing tool: $t"; done
 [[ -r /sys/kernel/btf/vmlinux ]] || result "INCONCLUSIVE no kernel BTF"
-ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"; cd "$ROOT"
+ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"; cd "$ROOT" || exit 1
 mkdir -p "$W"; export K19_WORKDIR="$W"
 ip link show $VA >/dev/null 2>&1 && result "INCONCLUSIVE $VA already exists (not ours); refusing to touch it"
 ip netns list 2>/dev/null | grep -qw $NS && result "INCONCLUSIVE netns $NS already exists; refusing to touch it"
