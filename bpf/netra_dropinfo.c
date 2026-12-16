@@ -46,6 +46,10 @@ static __u64 (*bpf_ktime_get_ns)(void) = (void *)BPF_FUNC_ktime_get_ns;
 struct sk_buff {
     unsigned char *head;
     __u16 network_header;
+    // sk_buff_data_t: on 64-bit kernels an offset from head to the end of the linear
+    // data. On a 32-bit kernel without NET_SKBUFF_DATA_USES_OFFSET it is a pointer;
+    // the comparisons below then see a huge value and degrade to no bounds check.
+    __u32 tail;
 } __core;
 
 // Reads one member of a kernel struct through a CO-RE-relocated address.
@@ -154,9 +158,12 @@ static __always_inline int fill_tuple(struct sk_buff *skb, __u16 ethertype, stru
 {
     unsigned char *head = 0;
     __u16 nh = 0;
-    if (CORE_READ(head, skb, head) || CORE_READ(nh, skb, network_header))
+    __u32 tail = 0;
+    if (CORE_READ(head, skb, head) || CORE_READ(nh, skb, network_header) ||
+        CORE_READ(tail, skb, tail))
         return FILL_READ_ERR;
-    if (!head || nh == NH_UNSET)
+    // network_header is 0 on a freshly allocated skb and 0xffff when unset.
+    if (!head || nh == 0 || nh == NH_UNSET)
         return FILL_NO_HEADER;
     const unsigned char *ip = head + nh;
 
@@ -168,6 +175,10 @@ static __always_inline int fill_tuple(struct sk_buff *skb, __u16 ethertype, stru
 
     if (ethertype == ETH_P_IP_HOST) {
         __u8 h[20];
+        // Only the linear area (head..head+tail) is trustworthy; beyond it the bytes
+        // may be stale for a nonlinear skb.
+        if (tail < (__u32)nh + 20)
+            return FILL_NO_HEADER;
         if (bpf_probe_read_kernel(h, sizeof(h), ip))
             return FILL_READ_ERR;
         if ((h[0] >> 4) != 4)
@@ -183,6 +194,8 @@ static __always_inline int fill_tuple(struct sk_buff *skb, __u16 ethertype, stru
         l4off = ihl;
     } else if (ethertype == ETH_P_IPV6_HOST) {
         __u8 h[40];
+        if (tail < (__u32)nh + 40)
+            return FILL_NO_HEADER;
         if (bpf_probe_read_kernel(h, sizeof(h), ip))
             return FILL_READ_ERR;
         if ((h[0] >> 4) != 6)
@@ -197,7 +210,8 @@ static __always_inline int fill_tuple(struct sk_buff *skb, __u16 ethertype, stru
     }
 
     __u16 sport = 0, dport = 0;
-    if (!frag && (proto == IPPROTO_TCP_ || proto == IPPROTO_UDP_)) {
+    if (!frag && (proto == IPPROTO_TCP_ || proto == IPPROTO_UDP_) &&
+        tail >= (__u32)nh + l4off + 4) {
         __u8 p[4];
         if (bpf_probe_read_kernel(p, sizeof(p), ip + l4off) == 0) {
             sport = ((__u16)p[0] << 8) | p[1];
