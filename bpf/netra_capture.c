@@ -255,7 +255,7 @@ static __always_inline int rate_allow(struct capture_rate *r, __u32 max_pps, __u
         r->window_count = 0;
     }
     if (r->window_count >= max_pps) {
-        __sync_fetch_and_add(&r->dropped_by_rate_cap, 1);
+        r->dropped_by_rate_cap++;
         return 0;
     }
     r->window_count++;
@@ -287,7 +287,7 @@ static __always_inline int handle_capture(struct __sk_buff *skb, __u8 direction)
 
     struct capture_event *e = bpf_ringbuf_reserve(&capture_events, sizeof(*e), 0);
     if (!e) {
-        __sync_fetch_and_add(&rate->dropped_by_rate_cap, 1); // ringbuf full counts the same as a rate drop for status purposes
+        rate->dropped_by_rate_cap++; // ringbuf full counts the same as a rate drop for status purposes
         return TC_ACT_UNSPEC;
     }
     __u32 orig_len = skb->len;
@@ -318,8 +318,8 @@ static __always_inline int handle_capture(struct __sk_buff *skb, __u8 direction)
     }
     e->cap_len = cap_len;
     bpf_ringbuf_submit(e, 0);
-    __sync_fetch_and_add(&rate->captured_packets, 1);
-    __sync_fetch_and_add(&rate->captured_bytes, cap_len);
+    rate->captured_packets++;
+    rate->captured_bytes += cap_len;
     return TC_ACT_UNSPEC;
 }
 
