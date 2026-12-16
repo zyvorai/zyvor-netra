@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/zyvorai/netra/internal/ringread"
 	"log/slog"
 	"runtime"
 	"sort"
@@ -255,20 +256,13 @@ func (p *Prober) Run(ctx context.Context, fn func(Event)) {
 	}
 	defer rd.Close()
 	go func() { <-ctx.Done(); _ = rd.Close() }()
-	for {
-		rec, err := rd.Read()
-		if err != nil {
-			if ctx.Err() == nil && !errors.Is(err, ringbuf.ErrClosed) {
-				p.log.Warn("read ssl_events", "error", err)
-			}
-			return
-		}
+	ringread.Run(ctx, rd, "ssl_events", p.log, func(rec ringbuf.Record) {
 		ev, err := DecodeEvent(rec.RawSample)
 		if err != nil {
-			continue
+			return
 		}
 		fn(ev)
-	}
+	})
 }
 
 // KernelStats reads the in-kernel counters, summed across CPUs.

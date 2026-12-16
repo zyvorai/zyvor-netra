@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/zyvorai/netra/internal/safehttp"
 	"io"
 	"net/http"
 	"strings"
@@ -82,7 +83,7 @@ type MetricsRollup struct {
 func AggregateMetrics(ctx context.Context, localName, localTenant string, local MetricsSummary, peers []Peer, client *http.Client) MetricsRollup {
 	now := time.Now().UTC()
 	if client == nil {
-		client = &http.Client{Timeout: 8 * time.Second}
+		client = &http.Client{Timeout: 8 * time.Second, CheckRedirect: safehttp.SameOriginRedirect}
 	}
 	if localName == "" {
 		localName = "local"

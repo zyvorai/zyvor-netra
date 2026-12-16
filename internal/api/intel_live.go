@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/zyvorai/netra/internal/ainet"
 	"github.com/zyvorai/netra/internal/intel"
@@ -38,11 +39,11 @@ func (s *Server) intelFeedPut(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, err.Error())
 		return
 	}
-	source := strings.TrimSpace(r.Header.Get("X-Netra-Intel-Source"))
+	source := cleanLabel(r.Header.Get("X-Netra-Intel-Source"))
 	if source == "" {
 		source = "operator"
 	}
-	note := strings.TrimSpace(r.URL.Query().Get("note"))
+	note := cleanLabel(r.URL.Query().Get("note"))
 	if len(source) > 512 || len(note) > 1024 {
 		errorJSON(w, 400, "intel source/note too long")
 		return
@@ -246,4 +247,16 @@ func (s *Server) autoMitigatePreview(w http.ResponseWriter, _ *http.Request) {
 	}
 	agents := s.store.AgentStatuses(time.Now(), s.agentStaleAfter)
 	writeJSON(w, 200, s.autoMitigate.Preview(agents))
+}
+
+// cleanLabel trims s and replaces control characters (escape sequences, tabs,
+// newlines) with spaces, so a free-text label stored with a feed cannot inject
+// terminal escapes or fake log lines wherever the status is printed.
+func cleanLabel(s string) string {
+	return strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s))
 }

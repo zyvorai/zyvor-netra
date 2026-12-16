@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zyvorai/netra/internal/capture"
 	"github.com/zyvorai/netra/internal/models"
 )
 
@@ -69,5 +70,41 @@ func TestApplyCapture_UnknownBackendRejected(t *testing.T) {
 	}
 	if err := a.applyCapture(context.Background(), desired); err == nil {
 		t.Fatal("expected an error for an unrecognized backend value")
+	}
+}
+
+// A session whose stream cannot start must not leave the kernel side capturing
+// into a ring buffer nobody reads, and a later "no capture wanted" must still
+// clear the map even though activeCapture was never set.
+func TestApplyCapture_FailedStartDisarmsTheSpecMap(t *testing.T) {
+	var writes []capture.SpecValue
+	a := &Agent{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	a.captureSpecPut = func(v capture.SpecValue) error { writes = append(writes, v); return nil }
+	desired := &models.CaptureSpec{Node: "n1", Backend: "ebpf", Protocol: "tcp", ExpiresAt: time.Now().Add(time.Minute)}
+	// No capture_events map: startCaptureStream fails after the spec was written.
+	if err := a.applyCapture(context.Background(), desired); err == nil {
+		t.Fatal("expected the stream start to fail without a capture_events map")
+	}
+	if len(writes) != 2 || writes[0] == (capture.SpecValue{}) || writes[1] != (capture.SpecValue{}) {
+		t.Fatalf("want enable then disable, got %d writes: %+v", len(writes), writes)
+	}
+	if a.captureSpecArmed {
+		t.Fatal("spec still marked armed after the failed start")
+	}
+	// Nothing wanted and nothing armed: no further map traffic.
+	if err := a.applyCapture(context.Background(), nil); err != nil || len(writes) != 2 {
+		t.Fatalf("idle nil desire wrote to the map: err=%v writes=%d", err, len(writes))
+	}
+}
+
+func TestApplyCapture_NilDesireClearsAnArmedSpec(t *testing.T) {
+	var writes []capture.SpecValue
+	a := &Agent{log: slog.New(slog.NewTextHandler(io.Discard, nil)), captureSpecArmed: true}
+	a.captureSpecPut = func(v capture.SpecValue) error { writes = append(writes, v); return nil }
+	if err := a.applyCapture(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(writes) != 1 || writes[0] != (capture.SpecValue{}) || a.captureSpecArmed {
+		t.Fatalf("armed spec was not cleared: writes=%+v armed=%v", writes, a.captureSpecArmed)
 	}
 }

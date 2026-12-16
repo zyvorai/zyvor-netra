@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/zyvorai/netra/internal/ringread"
+	"github.com/zyvorai/netra/internal/safehttp"
 	"io"
 	"log/slog"
 	"net"
@@ -190,14 +192,18 @@ type Agent struct {
 	lastSync          time.Time
 	failsafeAfter     time.Duration
 	enforceUntil      time.Time
-	cgroupEnabled     bool
-	workloadMu        sync.RWMutex
-	workloadByCgroup  map[uint64]models.WorkloadIdentity
-	cgroupCache       map[uint64]cgroupmeta.Identity
-	lastCgroupScan    time.Time
-	cgroupScanEvery   time.Duration
-	scopeMode         string
-	selectedCgroups   int
+	// captureSpecArmed is true while capture_spec holds an enabled spec;
+	// captureSpecPut replaces the map write in tests.
+	captureSpecArmed bool
+	captureSpecPut   func(capture.SpecValue) error
+	cgroupEnabled    bool
+	workloadMu       sync.RWMutex
+	workloadByCgroup map[uint64]models.WorkloadIdentity
+	cgroupCache      map[uint64]cgroupmeta.Identity
+	lastCgroupScan   time.Time
+	cgroupScanEvery  time.Duration
+	scopeMode        string
+	selectedCgroups  int
 
 	// procMetaEnabled gates /proc-derived process metadata enrichment
 	// (internal/procmeta). Off by default: resolving a host PID's /proc
@@ -254,7 +260,7 @@ type Agent struct {
 
 func New(log *slog.Logger) *Agent {
 	server := strings.TrimRight(env("NETRA_SERVER", "http://netra.netra-system.svc:30870"), "/")
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: safehttp.SameOriginRedirect}
 	wsDialer := *websocket.DefaultDialer
 	// NETRA_CA_FILE trusts a private CA for the controller's certificate and
 	// NETRA_CLIENT_CERT/NETRA_CLIENT_KEY present the agent's own (mutual TLS, see
@@ -2335,17 +2341,10 @@ func (a *Agent) readEvents(ctx context.Context) {
 	}
 	defer rd.Close()
 	go func() { <-ctx.Done(); _ = rd.Close() }()
-	for {
-		record, err := rd.Read()
-		if err != nil {
-			if ctx.Err() == nil {
-				a.log.Warn("read eBPF ring buffer", "error", err)
-			}
-			return
-		}
+	ringread.Run(ctx, rd, "events", a.log, func(record ringbuf.Record) {
 		b := record.RawSample
 		if len(b) < 196 {
-			continue
+			return
 		}
 		family := b[68]
 		src, dst := "", ""
@@ -2362,7 +2361,7 @@ func (a *Agent) readEvents(ctx context.Context) {
 		case a.events <- e:
 		default:
 		}
-	}
+	})
 }
 func (a *Agent) drainEvents(limit int) []models.FastPathEvent {
 	out := make([]models.FastPathEvent, 0, limit)
@@ -2398,32 +2397,25 @@ func (a *Agent) readTLSHelloEvents(ctx context.Context) {
 	}
 	defer rd.Close()
 	go func() { <-ctx.Done(); _ = rd.Close() }()
-	for {
-		record, err := rd.Read()
-		if err != nil {
-			if ctx.Err() == nil {
-				a.log.Warn("read tls_hello_events", "error", err)
-			}
-			return
-		}
+	ringread.Run(ctx, rd, "tls_hello_events", a.log, func(record ringbuf.Record) {
 		b := record.RawSample
 		if len(b) < tlsHelloEventSize {
-			continue
+			return
 		}
 		cgroupID := native.Uint64(b[0:8])
 		copyLen := int(native.Uint16(b[16:18]))
 		if copyLen <= 0 || copyLen > 256 {
-			continue
+			return
 		}
 		hello := b[20 : 20+copyLen]
 		fp, err := tlsfp.ParseClientHello(hello)
 		if err != nil || fp == nil || fp.JA3 == "" {
-			continue
+			return
 		}
 		a.tlsFP.Observe("", *fp)
 		// Stash cgroup on a side channel via Observe is node-only; enrich at drain.
 		a.noteTLSHelloCgroup(fp.JA3, cgroupID)
-	}
+	})
 }
 
 func (a *Agent) noteTLSHelloCgroup(ja3 string, cgroupID uint64) {
@@ -3315,16 +3307,16 @@ func buildCaptureSpecValue(spec models.CaptureSpec) (capture.SpecValue, error) {
 // the capture_spec-map-unavailable guard below must never apply to them.
 func (a *Agent) applyCapture(ctx context.Context, desired *models.CaptureSpec) error {
 	if desired == nil {
-		if a.activeCapture == nil {
+		// captureSpecArmed covers a session whose stream never started: the spec
+		// was written to the kernel map but activeCapture was never set, and the
+		// map would otherwise stay enabled for good.
+		if a.activeCapture == nil && !a.captureSpecArmed {
 			return nil
 		}
 		a.stopCaptureStream()
 		a.activeCapture = nil
 		a.captureBackendErr = ""
-		if m := a.captureMap("capture_spec"); m != nil {
-			return m.Put(uint32(0), capture.SpecValue{})
-		}
-		return nil
+		return a.clearCaptureSpec()
 	}
 	if a.activeCapture != nil && *a.activeCapture == *desired && !a.captureStreamEnded() {
 		return nil
@@ -3338,14 +3330,14 @@ func (a *Agent) applyCapture(ctx context.Context, desired *models.CaptureSpec) e
 		return err
 	}
 	if backendName == models.CaptureBackendEBPF {
-		m := a.captureMap("capture_spec")
-		if m == nil {
+		if !a.captureSpecAvailable() {
 			a.captureBackendErr = "ebpf:capture_spec map unavailable"
 			return fmt.Errorf("capture_spec map unavailable (packet-capture engine not attached on this node)")
 		}
-		if err := m.Put(uint32(0), value); err != nil {
+		if err := a.putCaptureSpec(value); err != nil {
 			return err
 		}
+		a.captureSpecArmed = true
 		if rate := a.captureMap("capture_rate"); rate != nil {
 			_ = rate.Put(uint32(0), capture.RateValue{}) // fresh counters for the new session
 		}
@@ -3353,9 +3345,44 @@ func (a *Agent) applyCapture(ctx context.Context, desired *models.CaptureSpec) e
 	a.stopCaptureStream() // in case this is a mid-flight filter change, not a fresh start
 	d := *desired
 	if err := a.startCaptureStream(ctx, d, value); err != nil {
+		if backendName == models.CaptureBackendEBPF {
+			// Nothing is reading the ring buffer: do not leave the kernel side
+			// capturing into it.
+			_ = a.clearCaptureSpec()
+		}
 		return err
 	}
 	a.activeCapture = &d
+	return nil
+}
+
+// putCaptureSpec writes the capture spec to the kernel map (or the test hook).
+func (a *Agent) putCaptureSpec(v capture.SpecValue) error {
+	if a.captureSpecPut != nil {
+		return a.captureSpecPut(v)
+	}
+	m := a.captureMap("capture_spec")
+	if m == nil {
+		return fmt.Errorf("capture_spec map unavailable")
+	}
+	return m.Put(uint32(0), v)
+}
+
+func (a *Agent) captureSpecAvailable() bool {
+	return a.captureSpecPut != nil || a.captureMap("capture_spec") != nil
+}
+
+// clearCaptureSpec disables kernel-side capture. A node without the map has
+// nothing to clear.
+func (a *Agent) clearCaptureSpec() error {
+	if !a.captureSpecAvailable() {
+		a.captureSpecArmed = false
+		return nil
+	}
+	if err := a.putCaptureSpec(capture.SpecValue{}); err != nil {
+		return err
+	}
+	a.captureSpecArmed = false
 	return nil
 }
 
@@ -3400,17 +3427,10 @@ func newRingbufCaptureBackend(m *ebpf.Map, log *slog.Logger) (*ringbufCaptureBac
 
 func (b *ringbufCaptureBackend) run() {
 	defer close(b.frames)
-	for {
-		record, err := b.reader.Read()
-		if err != nil {
-			if !errors.Is(err, ringbuf.ErrClosed) {
-				b.log.Warn("read capture ring buffer", "error", err)
-			}
-			return
-		}
+	ringread.Run(context.Background(), b.reader, "capture", b.log, func(record ringbuf.Record) {
 		ev, err := capture.DecodeRingbufRecord(record.RawSample)
 		if err != nil {
-			continue
+			return
 		}
 		b.frames <- capture.Frame{
 			ObservedAtUnixNano: time.Now().UnixNano(),
@@ -3420,7 +3440,7 @@ func (b *ringbufCaptureBackend) run() {
 			Protocol:           ev.Protocol,
 			Data:               ev.Data,
 		}
-	}
+	})
 }
 
 func (b *ringbufCaptureBackend) Frames() <-chan capture.Frame { return b.frames }

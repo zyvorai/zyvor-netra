@@ -8,8 +8,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/zyvorai/netra/internal/safehttp"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -51,13 +53,26 @@ func ProviderFromEnv() *Provider {
 		BaseURL:    base,
 		APIKey:     key,
 		Model:      model,
-		HTTPClient: &http.Client{Timeout: defaultTimeout},
+		HTTPClient: &http.Client{Timeout: defaultTimeout, CheckRedirect: safehttp.SameOriginRedirect},
 	}
 }
 
 // Enabled reports whether a rewrite call would be attempted.
 func (p *Provider) Enabled() bool {
 	return p != nil && strings.TrimSpace(p.APIKey) != "" && strings.TrimSpace(p.BaseURL) != ""
+}
+
+// displayURL is base without anything that can carry a credential: URL
+// userinfo, query string and fragment. The status endpoint is readable by every
+// authenticated role, and a provider URL such as https://user:pass@host/v1 or
+// .../v1?key=... must not be echoed back to them. An unparseable URL yields "".
+func displayURL(base string) string {
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	u.User, u.RawQuery, u.Fragment = nil, "", ""
+	return u.String()
 }
 
 // CurrentStatus is the public /api/v1/ai/status payload.
@@ -68,7 +83,7 @@ func CurrentStatus() Status {
 	}
 	return Status{
 		Enabled:       true,
-		Provider:      p.BaseURL,
+		Provider:      displayURL(p.BaseURL),
 		Model:         p.Model,
 		HeuristicOnly: false,
 		Mutations:     "never — AI endpoints are read-only",
@@ -167,7 +182,7 @@ func (p *Provider) RewriteText(ctx context.Context, systemPrompt, userPrompt str
 
 	client := p.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: defaultTimeout}
+		client = &http.Client{Timeout: defaultTimeout, CheckRedirect: safehttp.SameOriginRedirect}
 	}
 	resp, err := client.Do(req)
 	if err != nil {

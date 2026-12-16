@@ -3,6 +3,7 @@
 package capture
 
 import (
+	"bytes"
 	"encoding/binary"
 	"os"
 	"path/filepath"
@@ -227,5 +228,35 @@ func TestWriteFrameKeepsPCAPRecordsValid(t *testing.T) {
 	}
 	if off != len(raw) {
 		t.Fatalf("file not a whole number of records: %d vs %d", off, len(raw))
+	}
+}
+
+// After a failed record write the file is cut back AND the offset moved back,
+// so the next record follows the last whole one instead of leaving a gap.
+func TestRollbackPartialWriteMovesTheOffsetBack(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "rec")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.Write(bytes.Repeat([]byte{'a'}, 100)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Write(bytes.Repeat([]byte{'x'}, 30)); err != nil { // the part of a record that was stored
+		t.Fatal(err)
+	}
+	if got := rollbackPartialWrite(f, 100, 130); got != 100 {
+		t.Fatalf("accounted %d bytes, want 100", got)
+	}
+	if _, err := f.Write(bytes.Repeat([]byte{'b'}, 10)); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := append(bytes.Repeat([]byte{'a'}, 100), bytes.Repeat([]byte{'b'}, 10)...)
+	if !bytes.Equal(data, want) {
+		t.Fatalf("file is %d bytes with a gap or leftover; want the 100 whole bytes then the new record", len(data))
 	}
 }
