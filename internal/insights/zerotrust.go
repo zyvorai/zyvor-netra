@@ -156,7 +156,14 @@ func ZeroTrust(graph models.DependencyGraph, agents []models.AgentStatus, limit 
 		for h, c := range sniBySource[srcID] {
 			hosts = append(hosts, pair{h, c})
 		}
-		sort.Slice(hosts, func(i, j int) bool { return hosts[i].c > hosts[j].c })
+		// Ties break by name: map order must not decide which hosts make the cut
+		// or what order the drafts come back in.
+		sort.Slice(hosts, func(i, j int) bool {
+			if hosts[i].c != hosts[j].c {
+				return hosts[i].c > hosts[j].c
+			}
+			return hosts[i].h < hosts[j].h
+		})
 		if len(hosts) > 3 {
 			hosts = hosts[:3]
 		}
