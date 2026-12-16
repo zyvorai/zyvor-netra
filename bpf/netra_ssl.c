@@ -183,19 +183,26 @@ static __always_inline void emit(__u8 dir, __u64 ssl, __u64 buf, __u64 want)
     __u64 now = bpf_ktime_get_ns();
     __u64 *gap = bpf_map_lookup_elem(&ssl_cfg, &zero);
     if (gap && *gap) {
-        __u64 key = ssl ^ (pid_tgid << 32) ^ ((__u64)dir << 63);
+        // Mix the thread id in with a multiplier: shifting it left by 32 dropped the
+        // tgid and let it overlap the upper bits of the SSL* pointer.
+        __u64 key = (ssl ^ (pid_tgid * 0x9E3779B97F4A7C15ULL)) ^ ((__u64)dir << 63);
         __u64 *last = bpf_map_lookup_elem(&ssl_rate, &key);
         if (last && now - *last < *gap) {
             stat_inc(SSL_STAT_RATE_LIMITED);
             return;
         }
-        bpf_map_update_elem(&ssl_rate, &key, &now, BPF_ANY);
     }
 
     struct ssl_event *e = bpf_ringbuf_reserve(&ssl_events, sizeof(*e), 0);
     if (!e) {
         stat_inc(SSL_STAT_RINGBUF_FULL);
         return;
+    }
+    if (gap && *gap) {
+        // Take the rate slot only once the event is reserved: a full ring must not
+        // silence the call for a whole gap.
+        __u64 key = (ssl ^ (pid_tgid * 0x9E3779B97F4A7C15ULL)) ^ ((__u64)dir << 63);
+        bpf_map_update_elem(&ssl_rate, &key, &now, BPF_ANY);
     }
     __u32 n = want > SSL_COPY ? SSL_COPY : (__u32)want;
     OPAQUE(n);

@@ -209,7 +209,9 @@ netra_l7_tls_sni_at(struct netra_l7_work *w, unsigned long long i)
     unsigned short ext_len = ((unsigned short)p[i + 2] << 8) | p[i + 3];
     unsigned short list_len = ((unsigned short)p[i + 4] << 8) | p[i + 5];
     unsigned short name_len = ((unsigned short)p[i + 7] << 8) | p[i + 8];
-    if (!name_len || name_len > 95 || ext_len < (unsigned short)(5 + name_len) || list_len < (unsigned short)(3 + name_len)) return 0;
+    /* A server_name extension holds exactly one host_name entry: the lengths must nest
+     * exactly, or a crafted extension body that merely looks like one is taken for it. */
+    if (!name_len || name_len > 95 || list_len != (unsigned short)(3 + name_len) || ext_len != (unsigned short)(list_len + 2)) return 0;
     /* A name cut off by the end of the copied payload is not trusted (the
      * bytes past n are stale), but a real hello cannot follow it either. */
     if (i + 9 + name_len > (unsigned int)w->n) return 0;

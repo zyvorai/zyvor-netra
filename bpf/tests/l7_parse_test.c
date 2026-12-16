@@ -117,6 +117,19 @@ static void tls_sni_found(void)
     assert(strcmp(out, "example.com") == 0);
 }
 
+static void tls_sni_inconsistent_lengths_are_rejected(void)
+{
+    char out[96] = {0};
+    for (int which = 0; which < 2; which++) {
+        unsigned char p[160] = {0};
+        write_client_hello_header(p);
+        write_sni(p, 43, "example.com");
+        // ext_len or list_len larger than the single entry they must wrap.
+        p[43 + (which ? 5 : 3)] += 4;
+        assert(netra_l7_tls_sni(work(p, sizeof(p)), out) == 0);
+    }
+}
+
 static void tls_sni_uppercase_is_lowercased(void)
 {
     unsigned char p[160] = {0};
@@ -359,6 +372,7 @@ int main(void)
 
     tls_sni_found();
     tls_sni_uppercase_is_lowercased();
+    tls_sni_inconsistent_lengths_are_rejected();
     tls_sni_no_extension_present();
     tls_sni_wrong_record_type_is_rejected();
     tls_sni_within_scan_window_is_found();

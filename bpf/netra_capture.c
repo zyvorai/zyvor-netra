@@ -228,8 +228,10 @@ static __always_inline int spec_matches(const struct capture_spec *s, const stru
         return 0;
     if (s->protocol != 0 && s->protocol != p->protocol)
         return 0;
-    int addr_len = (p->family == CAP_FAMILY_V6) ? 16 : 4;
-    if (!addr_matches(s->host, p->src, addr_len) && !addr_matches(s->host, p->dst, addr_len))
+    // Compare all 16 bytes: an IPv4 address is stored as 4 bytes plus 12 zeros on both
+    // sides. Checking only the first 4 made an IPv6 host such as ::1 (leading bytes
+    // zero) a wildcard for every IPv4 packet, and let 2001:db8:: match 32.1.13.184.
+    if (!addr_matches(s->host, p->src, 16) && !addr_matches(s->host, p->dst, 16))
         return 0;
     __u16 want_port = __builtin_bswap16(s->port);
     if (s->port != 0 && p->src_port != want_port && p->dst_port != want_port)
@@ -253,7 +255,7 @@ static __always_inline int rate_allow(struct capture_rate *r, __u32 max_pps, __u
         r->window_count = 0;
     }
     if (r->window_count >= max_pps) {
-        r->dropped_by_rate_cap++;
+        __sync_fetch_and_add(&r->dropped_by_rate_cap, 1);
         return 0;
     }
     r->window_count++;
@@ -285,7 +287,7 @@ static __always_inline int handle_capture(struct __sk_buff *skb, __u8 direction)
 
     struct capture_event *e = bpf_ringbuf_reserve(&capture_events, sizeof(*e), 0);
     if (!e) {
-        rate->dropped_by_rate_cap++; // ringbuf full counts the same as a rate drop for status purposes
+        __sync_fetch_and_add(&rate->dropped_by_rate_cap, 1); // ringbuf full counts the same as a rate drop for status purposes
         return TC_ACT_UNSPEC;
     }
     __u32 orig_len = skb->len;
@@ -316,8 +318,8 @@ static __always_inline int handle_capture(struct __sk_buff *skb, __u8 direction)
     }
     e->cap_len = cap_len;
     bpf_ringbuf_submit(e, 0);
-    rate->captured_packets++;
-    rate->captured_bytes += cap_len;
+    __sync_fetch_and_add(&rate->captured_packets, 1);
+    __sync_fetch_and_add(&rate->captured_bytes, cap_len);
     return TC_ACT_UNSPEC;
 }
 
