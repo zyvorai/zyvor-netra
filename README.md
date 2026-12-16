@@ -55,9 +55,9 @@
 
 ## What's new
 
-From [CHANGELOG.md](CHANGELOG.md) (0.28.2 to 0.33.0). Full detail and upgrade notes are there.
+From [CHANGELOG.md](CHANGELOG.md) (0.28.2 to 0.34.0). Full detail and upgrade notes are there.
 
-**On `main`, not yet in a release** (the published 0.33.0 images do not include it): a redesigned console with a Light, Dark or System appearance menu (System is the default), a new eye mark, readable load errors with Retry, a first-run banner when no node agent is reporting, and phone and accessibility fixes. [Unreleased →](CHANGELOG.md#unreleased)
+**New in 0.34.0:** a redesigned console with a Light, Dark or System appearance menu (System is the default), a new eye mark, readable load errors with Retry, a first-run banner when no node agent is reporting, and phone and accessibility fixes. [Unreleased →](CHANGELOG.md#unreleased)
 
 - **Incident flight recorder** *(0.33.0)*: the last N minutes as one redacted, hash-chained, bounded bundle, with offline `verify`, `diff`, keyed `seal` and an offline post-incident `report`. [Docs →](docs/incident-bundle.md)
 - **What changed, then what broke** *(0.33.0)*: one ordered timeline of audit, netlink, BPF attachment, drop, anomaly and alert signals, plus a self-lockout check on deny previews. [Docs →](docs/incident-changes.md)
@@ -353,7 +353,7 @@ Netra never modifies or pins over Cilium-owned BPF maps, so the two can share a 
 
 A native Mac client for a running Netra controller, for operators who want the dashboard as an app. It is a client of the controller API: it ships no agent and needs a controller to connect to.
 
-**Two version numbers.** The Netra server (controller, agent, `netractl`, Helm chart, images) is at **0.33.0** (release `v0.33.0`). The Mac app has its own version, **0.4.2** (release `macos-v0.4.2`). They are released separately; 0.4.2 is the Mac app's current version, not an older server.
+**Two version numbers.** The Netra server (controller, agent, `netractl`, Helm chart, images) is at **0.34.0** (release `v0.34.0`). The Mac app has its own version, **0.4.2** (release `macos-v0.4.2`). They are released separately; 0.4.2 is the Mac app's current version, not an older server.
 
 | | |
 |---|---|
@@ -401,7 +401,7 @@ Rules: [docs/packetwolf.md](docs/packetwolf.md) · [Suite placement](https://zyv
 
 ## Maturity
 
-Netra's latest release is **0.33.0** ([CHANGELOG.md](CHANGELOG.md)). Shipped observe and leased-control surfaces are **GA**. The table below says what runs by default versus what stays opt-in for privacy or safety ([architecture](docs/architecture.md)):
+Netra's latest release is **0.34.0** ([CHANGELOG.md](CHANGELOG.md)). Shipped observe and leased-control surfaces are **GA**. The table below says what runs by default versus what stays opt-in for privacy or safety ([architecture](docs/architecture.md)):
 
 | Area | Status |
 |---|---|
