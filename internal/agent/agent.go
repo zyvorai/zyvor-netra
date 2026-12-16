@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/zyvorai/netra/internal/ringread"
 	"io"
 	"log/slog"
 	"net"
@@ -2339,17 +2340,10 @@ func (a *Agent) readEvents(ctx context.Context) {
 	}
 	defer rd.Close()
 	go func() { <-ctx.Done(); _ = rd.Close() }()
-	for {
-		record, err := rd.Read()
-		if err != nil {
-			if ctx.Err() == nil {
-				a.log.Warn("read eBPF ring buffer", "error", err)
-			}
-			return
-		}
+	ringread.Run(ctx, rd, "events", a.log, func(record ringbuf.Record) {
 		b := record.RawSample
 		if len(b) < 196 {
-			continue
+			return
 		}
 		family := b[68]
 		src, dst := "", ""
@@ -2366,7 +2360,7 @@ func (a *Agent) readEvents(ctx context.Context) {
 		case a.events <- e:
 		default:
 		}
-	}
+	})
 }
 func (a *Agent) drainEvents(limit int) []models.FastPathEvent {
 	out := make([]models.FastPathEvent, 0, limit)
@@ -2402,32 +2396,25 @@ func (a *Agent) readTLSHelloEvents(ctx context.Context) {
 	}
 	defer rd.Close()
 	go func() { <-ctx.Done(); _ = rd.Close() }()
-	for {
-		record, err := rd.Read()
-		if err != nil {
-			if ctx.Err() == nil {
-				a.log.Warn("read tls_hello_events", "error", err)
-			}
-			return
-		}
+	ringread.Run(ctx, rd, "tls_hello_events", a.log, func(record ringbuf.Record) {
 		b := record.RawSample
 		if len(b) < tlsHelloEventSize {
-			continue
+			return
 		}
 		cgroupID := native.Uint64(b[0:8])
 		copyLen := int(native.Uint16(b[16:18]))
 		if copyLen <= 0 || copyLen > 256 {
-			continue
+			return
 		}
 		hello := b[20 : 20+copyLen]
 		fp, err := tlsfp.ParseClientHello(hello)
 		if err != nil || fp == nil || fp.JA3 == "" {
-			continue
+			return
 		}
 		a.tlsFP.Observe("", *fp)
 		// Stash cgroup on a side channel via Observe is node-only; enrich at drain.
 		a.noteTLSHelloCgroup(fp.JA3, cgroupID)
-	}
+	})
 }
 
 func (a *Agent) noteTLSHelloCgroup(ja3 string, cgroupID uint64) {
@@ -3439,17 +3426,10 @@ func newRingbufCaptureBackend(m *ebpf.Map, log *slog.Logger) (*ringbufCaptureBac
 
 func (b *ringbufCaptureBackend) run() {
 	defer close(b.frames)
-	for {
-		record, err := b.reader.Read()
-		if err != nil {
-			if !errors.Is(err, ringbuf.ErrClosed) {
-				b.log.Warn("read capture ring buffer", "error", err)
-			}
-			return
-		}
+	ringread.Run(context.Background(), b.reader, "capture", b.log, func(record ringbuf.Record) {
 		ev, err := capture.DecodeRingbufRecord(record.RawSample)
 		if err != nil {
-			continue
+			return
 		}
 		b.frames <- capture.Frame{
 			ObservedAtUnixNano: time.Now().UnixNano(),
@@ -3459,7 +3439,7 @@ func (b *ringbufCaptureBackend) run() {
 			Protocol:           ev.Protocol,
 			Data:               ev.Data,
 		}
-	}
+	})
 }
 
 func (b *ringbufCaptureBackend) Frames() <-chan capture.Frame { return b.frames }

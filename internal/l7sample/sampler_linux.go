@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/zyvorai/netra/internal/ringread"
 	"log/slog"
 	"time"
 
@@ -112,20 +113,13 @@ func (s *Sampler) Run(ctx context.Context, fn func(Sample)) {
 	}
 	defer rd.Close()
 	go func() { <-ctx.Done(); _ = rd.Close() }()
-	for {
-		rec, err := rd.Read()
-		if err != nil {
-			if ctx.Err() == nil && !errors.Is(err, ringbuf.ErrClosed) {
-				s.log.Warn("read l7s_events", "error", err)
-			}
-			return
-		}
+	ringread.Run(ctx, rd, "l7s_events", s.log, func(rec ringbuf.Record) {
 		smp, err := DecodeEvent(rec.RawSample)
 		if err != nil {
-			continue
+			return
 		}
 		fn(smp)
-	}
+	})
 }
 
 // KernelStats reads the in-kernel counters, summed across CPUs.

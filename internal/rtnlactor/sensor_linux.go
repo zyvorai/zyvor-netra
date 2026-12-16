@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/zyvorai/netra/internal/ringread"
 	"log/slog"
 	"os"
 	"time"
@@ -105,21 +106,14 @@ func (s *Sensor) Run(ctx context.Context, emit func(Record)) {
 		<-ctx.Done()
 		_ = s.rd.Close()
 	}()
-	for {
-		raw, err := s.rd.Read()
-		if err != nil {
-			if !errors.Is(err, ringbuf.ErrClosed) {
-				s.log.Warn("rtnl actor ring buffer read failed", "error", err)
-			}
-			return
-		}
+	ringread.Run(ctx, s.rd, "rtnl", s.log, func(raw ringbuf.Record) {
 		rec, err := Parse(raw.RawSample)
 		if err != nil {
-			continue
+			return
 		}
 		rec.Wall = wallTime(rec.TS)
 		emit(rec)
-	}
+	})
 }
 
 // wallTime converts a CLOCK_MONOTONIC timestamp to wall clock time. The two
