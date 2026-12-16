@@ -315,6 +315,29 @@ static void http_host_value_at_end_of_payload(void)
     assert(strcmp(out, "example.com") == 0);
 }
 
+static void http_host_too_long_is_rejected(void)
+{
+    char req[300];
+    char out[96] = {0};
+    int k = snprintf(req, sizeof(req), "GET / HTTP/1.1\r\nHost: ");
+    for (int i = 0; i < 100; i++) req[k++] = 'a';
+    k += snprintf(req + k, sizeof(req) - (size_t)k, "\r\n\r\n");
+    assert(netra_l7_http_host(work(req, (size_t)k), out) == 0);
+    // Exactly 95 characters still fits.
+    k = snprintf(req, sizeof(req), "GET / HTTP/1.1\r\nHost: ");
+    for (int i = 0; i < 95; i++) req[k++] = 'a';
+    k += snprintf(req + k, sizeof(req) - (size_t)k, "\r\n\r\n");
+    assert(netra_l7_http_host(work(req, (size_t)k), out) == 95);
+}
+
+static void http_host_empty_value_stops_the_scan(void)
+{
+    const char *req = "GET / HTTP/1.1\r\nHost:\r\n\r\nHost: evil.example\r\n";
+    char out[96] = {0};
+    assert(netra_l7_http_host(work(req, strlen(req)), out) == 0);
+    assert(out[0] == 0);
+}
+
 static void dns_qname_stops_at_compression_after_label(void)
 {
     unsigned char p[12 + 1 + 3 + 2] = {0};
@@ -360,6 +383,45 @@ static void dns_qtype_complete_and_bounded(void)
     assert(netra_l7_dns_qtype(work(longname,sizeof(longname)))==0);
 }
 
+static void dns_qname_rejects_bad_label_bytes(void)
+{
+    char out[96] = {0};
+    unsigned char a[12 + 1 + 3 + 1] = {0};
+    memcpy(a + 12, "\x03" "a\x01" "b", 4);
+    assert(netra_l7_dns_qname(work(a, sizeof(a)), out) == 0);
+    unsigned char b[12 + 1 + 3 + 1] = {0};
+    memcpy(b + 12, "\x03" "a.b", 4);
+    assert(netra_l7_dns_qname(work(b, sizeof(b)), out) == 0);
+}
+
+static void dns_qname_full_output_has_no_trailing_dot(void)
+{
+    // 63 + 31 label bytes + the dot between = 95 with room for none after; a third
+    // label starts with a dot that lands at index 95-ish: build so the dot is last.
+    unsigned char p[12 + 1 + 63 + 1 + 31 + 1 + 5 + 1] = {0};
+    unsigned char *q = p + 12;
+    *q++ = 63; memset(q, 'a', 63); q += 63;
+    *q++ = 31; memset(q, 'b', 31); q += 31;   // 63 + '.' + 31 = 95 -> full
+    *q++ = 5; memset(q, 'c', 5); q += 5;
+    char out[96] = {0};
+    int n = netra_l7_dns_qname(work(p, sizeof(p)), out);
+    assert(n == 95);
+    assert(out[94] == 'b');
+    // 63 + '.' + 30 = 94, then the next label's '.' fills the buffer.
+    p[12 + 1 + 63] = 30;
+    memmove(p + 12 + 1 + 63 + 1 + 30, p + 12 + 1 + 63 + 1 + 31, 7);
+    n = netra_l7_dns_qname(work(p, sizeof(p)), out);
+    assert(n > 0 && out[n - 1] != '.');
+    assert((int)strlen(out) == n);
+}
+
+static void dns_qtype_accepts_mdns_cache_flush(void)
+{
+    unsigned char p[] = {0,1,0x81,0x80,0,1,0,0,0,0,0,0,3,'w','w','w',0,0,16,0x80,1};
+    assert(netra_l7_dns_qtype(work(p,sizeof(p))) == 16);
+    p[19]=0x01;assert(netra_l7_dns_qtype(work(p,sizeof(p)))==0);
+}
+
 int main(void)
 {
     dns_qtype_complete_and_bounded();
@@ -368,6 +430,9 @@ int main(void)
     dns_qname_truncated_mid_label();
     dns_qname_compression_pointer_is_rejected();
     dns_qname_empty_buffer();
+    dns_qname_rejects_bad_label_bytes();
+    dns_qname_full_output_has_no_trailing_dot();
+    dns_qtype_accepts_mdns_cache_flush();
     dns_qname_stops_at_compression_after_label();
 
     tls_sni_found();
@@ -390,6 +455,8 @@ int main(void)
     http_host_missing_returns_zero();
     http_host_after_other_headers_with_whitespace();
     http_host_value_at_end_of_payload();
+    http_host_too_long_is_rejected();
+    http_host_empty_value_stops_the_scan();
     http_status_ok();
     http_status_http2_rejected();
     http_status_short_rejected();

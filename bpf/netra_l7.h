@@ -126,6 +126,9 @@ netra_l7_dns_qname_step(unsigned long long idx, void *ctx)
         if (oi > 0) w->out[oi++] = '.';
         w->remaining = c;
     } else {
+        /* Label bytes are printable ASCII and never '.': a control byte or an embedded
+         * dot would make the dotted name ambiguous or garbled. */
+        if (c < 0x21 || c > 0x7e || c == '.') { w->bad = 1; return 1; }
         w->out[oi++] = (char)netra_l7_lower_ascii(c);
         w->remaining--;
     }
@@ -144,9 +147,16 @@ netra_l7_dns_qname(struct netra_l7_work *w, char out[96])
     __builtin_memset(w->out, 0, sizeof(w->out));
     w->oi = 0;
     w->remaining = 0;
+    w->bad = 0;
     NETRA_L7_LOOP(NETRA_L7_DNS_MAX_WIRE, netra_l7_dns_qname_step, w);
+    if (w->bad) return 0;
     unsigned int oi = (unsigned int)w->oi;
     if (oi > 95) return 0;
+    /* A full output can end right after the '.' that opened the next label: drop it. */
+    if (oi > 0 && w->out[oi - 1] == '.') {
+        oi--;
+        w->out[oi] = 0;
+    }
     __builtin_memcpy(out, w->out, sizeof(w->out));
     return (int)oi;
 }
@@ -162,7 +172,8 @@ netra_l7_dns_qtype_step(unsigned long long idx, void *ctx)
     unsigned char c = p[pos];
     if (w->remaining) { w->remaining--; return 0; }
     if (c == 0) {
-        if (pos + 5 <= n && p[pos + 3] == 0 && p[pos + 4] == 1)
+        /* QCLASS IN, ignoring the top bit (mDNS cache-flush / unicast-response). */
+        if (pos + 5 <= n && (p[pos + 3] & 0x7f) == 0 && p[pos + 4] == 1)
             w->result = ((int)p[pos + 1] << 8) | p[pos + 2];
         return 1;
     }
@@ -296,7 +307,18 @@ netra_l7_http_host_at(struct netra_l7_work *w, unsigned long long i)
     NETRA_L7_LOOP(95, netra_l7_http_host_copy_step, w);
     if (w->bad) return -1;
     unsigned int oi = (unsigned int)w->oi;
-    if (oi == 0 || oi > 95) return 0;
+    /* An empty value ends the header: stop, so a later "Host:" (in a body, say) is
+     * never taken for it. */
+    if (oi == 0) return -1;
+    if (oi > 95) return 0;
+    /* A value that fills the buffer and goes on is too long: reject it rather than
+     * return a truncated name as complete. */
+    if (oi == 95) {
+        unsigned long long end = (unsigned int)w->pos + 95;
+        if (end < NETRA_L7_BUF_LEN && end < (unsigned int)w->n &&
+            w->buf[end] != '\r' && w->buf[end] != '\n')
+            return 0;
+    }
     w->out[oi] = 0;
     return (int)oi;
 }

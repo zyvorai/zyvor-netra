@@ -47,6 +47,15 @@ const (
 	RTMDelRoute = 25
 	RTMNewNeigh = 28
 	RTMDelNeigh = 29
+
+	RTMNewRule     = 32
+	RTMDelRule     = 33
+	RTMNewQdisc    = 36
+	RTMDelQdisc    = 37
+	RTMNewTFilter  = 44
+	RTMDelTFilter  = 45
+	RTMNewLinkProp = 108 // alternative interface names
+	RTMDelLinkProp = 109
 )
 
 // Record is one request that modifies network state.
@@ -166,6 +175,22 @@ func TypeName(t uint16) string {
 		return "RTM_NEWNEIGH"
 	case RTMDelNeigh:
 		return "RTM_DELNEIGH"
+	case RTMNewRule:
+		return "RTM_NEWRULE"
+	case RTMDelRule:
+		return "RTM_DELRULE"
+	case RTMNewQdisc:
+		return "RTM_NEWQDISC"
+	case RTMDelQdisc:
+		return "RTM_DELQDISC"
+	case RTMNewTFilter:
+		return "RTM_NEWTFILTER"
+	case RTMDelTFilter:
+		return "RTM_DELTFILTER"
+	case RTMNewLinkProp:
+		return "RTM_NEWLINKPROP"
+	case RTMDelLinkProp:
+		return "RTM_DELLINKPROP"
 	}
 	return fmt.Sprintf("RTM_%d", t)
 }

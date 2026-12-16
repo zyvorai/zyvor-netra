@@ -183,7 +183,10 @@ func TestTypeNames(t *testing.T) {
 	for typ, want := range map[uint16]string{
 		RTMNewLink: "RTM_NEWLINK", RTMDelLink: "RTM_DELLINK", RTMSetLink: "RTM_SETLINK",
 		RTMNewAddr: "RTM_NEWADDR", RTMDelAddr: "RTM_DELADDR", RTMNewRoute: "RTM_NEWROUTE",
-		RTMDelRoute: "RTM_DELROUTE", RTMNewNeigh: "RTM_NEWNEIGH", RTMDelNeigh: "RTM_DELNEIGH", 99: "RTM_99",
+		RTMDelRoute: "RTM_DELROUTE", RTMNewNeigh: "RTM_NEWNEIGH", RTMDelNeigh: "RTM_DELNEIGH",
+		RTMNewRule: "RTM_NEWRULE", RTMDelRule: "RTM_DELRULE", RTMNewQdisc: "RTM_NEWQDISC",
+		RTMDelQdisc: "RTM_DELQDISC", RTMNewTFilter: "RTM_NEWTFILTER", RTMDelTFilter: "RTM_DELTFILTER",
+		RTMNewLinkProp: "RTM_NEWLINKPROP", RTMDelLinkProp: "RTM_DELLINKPROP", 99: "RTM_99",
 	} {
 		if got := TypeName(typ); got != want {
 			t.Errorf("TypeName(%d)=%q, want %q", typ, got, want)

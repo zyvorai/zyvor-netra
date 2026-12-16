@@ -115,3 +115,39 @@ func TestPCAPWriteHeaderAndRecord(t *testing.T) {
 		t.Fatalf("record data mismatch: got %q want %q", rec[pcapRecordHdrLen:], f.Data)
 	}
 }
+
+// The BPF side reserves a fixed-size record but only writes cap_len data
+// bytes; whatever follows is uninitialised ring memory. Nothing downstream
+// may leak it: decode, frame relay and pcap output must depend on the first
+// cap_len bytes only.
+func TestGarbagePastCapLenNeverReachesOutput(t *testing.T) {
+	data := []byte("real packet bytes")
+	clean := buildRawEvent(t, 5, 2, 1500, uint32(len(data)), 1, 4, 6, data)
+	dirty := append([]byte(nil), clean...)
+	for i := eventHeaderLen + len(data); i < len(dirty); i++ {
+		dirty[i] = 0xEE
+	}
+	render := func(raw []byte) ([]byte, []byte) {
+		ev, err := DecodeRingbufRecord(raw)
+		if err != nil {
+			t.Fatalf("DecodeRingbufRecord: %v", err)
+		}
+		if !bytes.Equal(ev.Data, data) {
+			t.Fatalf("decoded data = %x, want %x", ev.Data, data)
+		}
+		f := Frame{ObservedAtUnixNano: 9, OrigLen: ev.OrigLen, Direction: ev.Direction, Family: ev.Family, Protocol: ev.Protocol, Data: ev.Data}
+		var pcap bytes.Buffer
+		if err := WritePCAPRecord(&pcap, f); err != nil {
+			t.Fatalf("WritePCAPRecord: %v", err)
+		}
+		return EncodeFrame(f), pcap.Bytes()
+	}
+	f1, p1 := render(clean)
+	f2, p2 := render(dirty)
+	if !bytes.Equal(f1, f2) || !bytes.Equal(p1, p2) {
+		t.Fatal("output depends on bytes past cap_len")
+	}
+	if bytes.Contains(f2, []byte{0xEE}) || bytes.Contains(p2, []byte{0xEE}) {
+		t.Fatal("garbage past cap_len leaked into output")
+	}
+}
