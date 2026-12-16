@@ -347,7 +347,11 @@ static __always_inline void edge_observe_out(struct __sk_buff *skb)
             __sync_fetch_and_add(&value->syn_retransmits, 1);
             __sync_fetch_and_add(&value->retransmits, 1);
             edge_count(EDGE_COUNT_RETRANSMIT);
-        } else if (!value->syn_ns || value->established) {
+        } else {
+            // First SYN, a new connection after an established one, or a SYN
+            // from the opposite origin while an earlier handshake never
+            // completed (port reuse): restart the handshake state so the
+            // stale syn_ns/syn_origin cannot mis-time or mis-attribute it.
             value->syn_ns = now;
             value->syn_origin = 1;
             value->established = 0;
@@ -393,7 +397,11 @@ static __always_inline void edge_observe_in(struct __sk_buff *skb)
             __sync_fetch_and_add(&value->syn_retransmits, 1);
             __sync_fetch_and_add(&value->retransmits, 1);
             edge_count(EDGE_COUNT_RETRANSMIT);
-        } else if (!value->syn_ns || value->established) {
+        } else {
+            // First SYN, a new connection after an established one, or a SYN
+            // from the opposite origin while an earlier handshake never
+            // completed (port reuse): restart the handshake state so the
+            // stale syn_ns/syn_origin cannot mis-time or mis-attribute it.
             value->syn_ns = now;
             value->syn_origin = 2;
             value->established = 0;
