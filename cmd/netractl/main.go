@@ -364,17 +364,36 @@ func aiCmd() error {
 		return fmt.Errorf("ai status|brief|digest|suggestions|congestion|ask|agent|draft|explain|forget")
 	}
 }
+
+// policyListNamespace reads the namespace for `policy list`: nothing means
+// "default", `--namespace NS` or a bare NS is accepted, and a flag with no
+// value (or another flag in its place) is an error rather than a namespace
+// literally named "--namespace".
+func policyListNamespace(args []string) (string, error) {
+	if len(args) == 0 {
+		return "default", nil
+	}
+	if args[0] == "--namespace" {
+		if len(args) < 2 || args[1] == "" || strings.HasPrefix(args[1], "-") {
+			return "", fmt.Errorf("--namespace needs a value")
+		}
+		return args[1], nil
+	}
+	if strings.HasPrefix(args[0], "-") {
+		return "", fmt.Errorf("policy list: unknown flag %q (use --namespace NS or a bare namespace)", args[0])
+	}
+	return args[0], nil
+}
+
 func policy() error {
 	if len(os.Args) < 3 {
 		return fmt.Errorf("policy subcommand required")
 	}
 	switch os.Args[2] {
 	case "list":
-		ns := "default"
-		if len(os.Args) > 4 && os.Args[3] == "--namespace" {
-			ns = os.Args[4]
-		} else if len(os.Args) > 3 {
-			ns = os.Args[3]
+		ns, err := policyListNamespace(os.Args[3:])
+		if err != nil {
+			return err
 		}
 		return request("GET", "/api/v1/policies?namespace="+url.QueryEscape(ns), nil)
 	case "build":
@@ -2080,12 +2099,26 @@ func doRequest(method, p string, b []byte, extra map[string]string) ([]byte, int
 		return nil, 0, annotateTLSErr(err)
 	}
 	defer r.Body.Close()
-	out, readErr := io.ReadAll(r.Body)
+	// A misbehaving or hostile server must not be able to make the CLI buffer
+	// without bound: read one byte past the cap to tell "exactly at the cap"
+	// from "over it".
+	out, readErr := io.ReadAll(io.LimitReader(r.Body, maxResponseBytes+1))
 	if readErr != nil {
 		return nil, r.StatusCode, readErr
 	}
+	if int64(len(out)) > maxResponseBytes {
+		return nil, r.StatusCode, fmt.Errorf("response from %s is larger than %d MiB; refusing to buffer it", p, maxResponseBytes>>20)
+	}
 	return out, r.StatusCode, nil
 }
+
+// maxResponseBytes bounds one buffered API response (a var so tests can lower it).
+var maxResponseBytes int64 = 256 << 20
+
+// maxStreamLine bounds one server-sent-event line. bufio.Scanner's default of
+// 64 KiB ends the stream with ErrTooLong on a single large event.
+const maxStreamLine = 8 << 20
+
 func stream(p string) error {
 	ensureConfig()
 	req, e := http.NewRequest("GET", base+p, nil)
@@ -2103,6 +2136,7 @@ func stream(p string) error {
 		return fmt.Errorf("%s: %s", r.Status, x)
 	}
 	s := bufio.NewScanner(r.Body)
+	s.Buffer(make([]byte, 0, 64<<10), maxStreamLine)
 	for s.Scan() {
 		line := s.Text()
 		if strings.HasPrefix(line, "data: ") {

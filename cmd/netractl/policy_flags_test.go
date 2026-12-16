@@ -91,3 +91,24 @@ func TestPolicyGitopsResyncAndArchiveImportRefuseAnUnknownFlag(t *testing.T) {
 		t.Fatalf("valid invocations sent %d requests, want 3", calls)
 	}
 }
+
+func TestPolicyListNamespace(t *testing.T) {
+	for _, c := range []struct {
+		in   []string
+		want string
+		err  bool
+	}{
+		{nil, "default", false},
+		{[]string{"prod"}, "prod", false},
+		{[]string{"--namespace", "prod"}, "prod", false},
+		{[]string{"--namespace"}, "", true},
+		{[]string{"--namespace", ""}, "", true},
+		{[]string{"--namespace", "--all"}, "", true},
+		{[]string{"--bogus"}, "", true},
+	} {
+		got, err := policyListNamespace(c.in)
+		if (err != nil) != c.err || got != c.want {
+			t.Errorf("policyListNamespace(%q) = %q, %v; want %q, err=%v", c.in, got, err, c.want, c.err)
+		}
+	}
+}

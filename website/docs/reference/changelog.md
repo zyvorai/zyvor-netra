@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- fix(netractl): `netractl policy list --namespace` with no value now fails with "--namespace needs a value" instead of querying a namespace literally named `--namespace`; an unknown flag in that position is also refused.
+- fix(netractl): `netractl` streams no longer end with `token too long` on a single event over 64 KiB (lines up to 8 MiB are read), and a buffered API response larger than 256 MiB is refused instead of being read into memory without bound.
 - test(netra-doctor): the binary now has tests for its `-json` report, its human output and its exit code (2 when any check fails), run by re-executing the test binary against an empty `-root`.
 - fix(insights): Zero Trust SNI allow-list drafts break handshake-count ties by host name, so the three hosts kept per workload (and their order) no longer change from one request to the next. Adds the first dedicated tests for `ZeroTrust` (stale agents, unlabelled workloads, de-duplication, IPv6 /128, the limit, SNI top-three).
 - fix(agent): a shield protected-IP map that is full of the previous generation's keys can now take a new generation: on a failed write the stale generation's keys are dropped once and the write retried. Before, the add step could never succeed on a full map and the shield config stayed on the old generation. In that case there is a brief gap in which the old generation's protection is gone before the new one is live.
