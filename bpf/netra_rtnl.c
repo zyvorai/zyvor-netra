@@ -151,8 +151,9 @@ struct {
 } rtnl_stats SEC(".maps");
 
 /* RTM_NEWLINK 16, DELLINK 17, SETLINK 19, NEWADDR 20, DELADDR 21, NEWROUTE 24,
- * DELROUTE 25, NEWNEIGH 28, DELNEIGH 29. The GET* types (18, 22, 26, 30) and every
- * other family are ignored. */
+ * DELROUTE 25, NEWNEIGH 28, DELNEIGH 29, NEWRULE 32, DELRULE 33, NEWQDISC 36,
+ * DELQDISC 37, NEWTFILTER 44, DELTFILTER 45, NEWLINKPROP 108, DELLINKPROP 109. The
+ * GET* types (18, 22, 26, 30, ...) and every other family are ignored. */
 static inline int modifies_network(__u16 t)
 {
 	switch (t) {
@@ -160,6 +161,10 @@ static inline int modifies_network(__u16 t)
 	case 20: case 21:
 	case 24: case 25:
 	case 28: case 29:
+	case 32: case 33:
+	case 36: case 37:
+	case 44: case 45:
+	case 108: case 109:
 		return 1;
 	}
 	return 0;
@@ -167,13 +172,18 @@ static inline int modifies_network(__u16 t)
 
 /* ifinfomsg, ifaddrmsg and ndmsg all carry the interface index as a 32-bit field at
  * byte 4 of their payload (family and padding first), i.e. 16 (NLMSG_HDRLEN) + 4
- * from the start of the message. rtmsg has no such field. */
+ * from the start of the message. tcmsg (qdisc, tfilter: family, pad1, pad2, then
+ * tcm_ifindex) has it at the same offset, and linkprop messages are an ifinfomsg.
+ * rtmsg and fib_rule_hdr (rules) have no such field. */
 static inline int names_interface(__u16 t)
 {
 	switch (t) {
 	case 16: case 17: case 19: /* link */
 	case 20: case 21:          /* address */
 	case 28: case 29:          /* neighbor */
+	case 36: case 37:          /* qdisc (tcmsg) */
+	case 44: case 45:          /* tfilter (tcmsg) */
+	case 108: case 109:        /* linkprop (ifinfomsg) */
 		return 1;
 	}
 	return 0;
