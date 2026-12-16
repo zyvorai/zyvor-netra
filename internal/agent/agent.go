@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/zyvorai/netra/internal/ringread"
+	"github.com/zyvorai/netra/internal/safehttp"
 	"io"
 	"log/slog"
 	"net"
@@ -259,7 +260,7 @@ type Agent struct {
 
 func New(log *slog.Logger) *Agent {
 	server := strings.TrimRight(env("NETRA_SERVER", "http://netra.netra-system.svc:30870"), "/")
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: safehttp.SameOriginRedirect}
 	wsDialer := *websocket.DefaultDialer
 	// NETRA_CA_FILE trusts a private CA for the controller's certificate and
 	// NETRA_CLIENT_CERT/NETRA_CLIENT_KEY present the agent's own (mutual TLS, see

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/zyvorai/netra/internal/safehttp"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -149,7 +150,7 @@ func New(cfg Config) (*Verifier, error) {
 		cfg.Logger = slog.Default()
 	}
 	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = &http.Client{Timeout: 5 * time.Second}
+		cfg.HTTPClient = &http.Client{Timeout: 5 * time.Second, CheckRedirect: safehttp.SameOriginRedirect}
 	}
 	return &Verifier{
 		cfg: cfg,

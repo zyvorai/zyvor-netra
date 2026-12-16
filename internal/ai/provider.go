@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/zyvorai/netra/internal/safehttp"
 	"io"
 	"net/http"
 	"os"
@@ -51,7 +52,7 @@ func ProviderFromEnv() *Provider {
 		BaseURL:    base,
 		APIKey:     key,
 		Model:      model,
-		HTTPClient: &http.Client{Timeout: defaultTimeout},
+		HTTPClient: &http.Client{Timeout: defaultTimeout, CheckRedirect: safehttp.SameOriginRedirect},
 	}
 }
 
@@ -167,7 +168,7 @@ func (p *Provider) RewriteText(ctx context.Context, systemPrompt, userPrompt str
 
 	client := p.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: defaultTimeout}
+		client = &http.Client{Timeout: defaultTimeout, CheckRedirect: safehttp.SameOriginRedirect}
 	}
 	resp, err := client.Do(req)
 	if err != nil {

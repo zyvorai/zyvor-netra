@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/zyvorai/netra/internal/flowlog"
+	"github.com/zyvorai/netra/internal/safehttp"
 )
 
 // FlowCluster is one cluster's contribution to a fleet flow query.
@@ -47,7 +48,7 @@ type FlowRollup struct {
 func AggregateFlows(ctx context.Context, localName string, local flowlog.Result, q flowlog.Query, peers []Peer, client *http.Client) FlowRollup {
 	now := time.Now().UTC()
 	if client == nil {
-		client = &http.Client{Timeout: 8 * time.Second}
+		client = &http.Client{Timeout: 8 * time.Second, CheckRedirect: safehttp.SameOriginRedirect}
 	}
 	if localName == "" {
 		localName = "local"

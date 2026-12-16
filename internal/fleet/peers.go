@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/zyvorai/netra/internal/safehttp"
 	"io"
 	"net/http"
 	"sort"
@@ -110,7 +111,7 @@ func Aggregate(ctx context.Context, localName string, local Inventory, peers []P
 func AggregateWithTenant(ctx context.Context, localName, localTenant string, local Inventory, peers []Peer, client *http.Client) MultiCluster {
 	now := time.Now().UTC()
 	if client == nil {
-		client = &http.Client{Timeout: 8 * time.Second}
+		client = &http.Client{Timeout: 8 * time.Second, CheckRedirect: safehttp.SameOriginRedirect}
 	}
 	if localName == "" {
 		localName = "local"
