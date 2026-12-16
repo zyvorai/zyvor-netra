@@ -95,3 +95,38 @@ func addEntries[K comparable, V any](m mapOps, want []entry[K, V]) error {
 	}
 	return nil
 }
+
+// addEntriesEvict is addEntries for generation-keyed sets: when a write
+// fails (the map is at max_entries holding the previous generation's keys, so
+// old and new cannot coexist) the keys that isStale reports are dropped once
+// and the write retried. Without this a full map could never take a new
+// generation and the shield config was stuck on the old one.
+func addEntriesEvict[K comparable, V any](m mapOps, want []entry[K, V], isStale func(K) bool) error {
+	evicted := false
+	for _, e := range want {
+		err := m.Put(e.k, e.v)
+		if err != nil && !evicted {
+			evicted = true
+			var k K
+			var v V
+			var stale []K
+			it := m.Iterate()
+			for it.Next(&k, &v) {
+				if isStale(k) {
+					stale = append(stale, k)
+				}
+			}
+			if ierr := mapIterErr(it.Err()); ierr != nil {
+				return err
+			}
+			for _, o := range stale {
+				_ = m.Delete(o)
+			}
+			err = m.Put(e.k, e.v)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
