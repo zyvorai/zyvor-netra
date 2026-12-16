@@ -315,6 +315,29 @@ static void http_host_value_at_end_of_payload(void)
     assert(strcmp(out, "example.com") == 0);
 }
 
+static void http_host_too_long_is_rejected(void)
+{
+    char req[300];
+    char out[96] = {0};
+    int k = snprintf(req, sizeof(req), "GET / HTTP/1.1\r\nHost: ");
+    for (int i = 0; i < 100; i++) req[k++] = 'a';
+    k += snprintf(req + k, sizeof(req) - (size_t)k, "\r\n\r\n");
+    assert(netra_l7_http_host(work(req, (size_t)k), out) == 0);
+    // Exactly 95 characters still fits.
+    k = snprintf(req, sizeof(req), "GET / HTTP/1.1\r\nHost: ");
+    for (int i = 0; i < 95; i++) req[k++] = 'a';
+    k += snprintf(req + k, sizeof(req) - (size_t)k, "\r\n\r\n");
+    assert(netra_l7_http_host(work(req, (size_t)k), out) == 95);
+}
+
+static void http_host_empty_value_stops_the_scan(void)
+{
+    const char *req = "GET / HTTP/1.1\r\nHost:\r\n\r\nHost: evil.example\r\n";
+    char out[96] = {0};
+    assert(netra_l7_http_host(work(req, strlen(req)), out) == 0);
+    assert(out[0] == 0);
+}
+
 static void dns_qname_stops_at_compression_after_label(void)
 {
     unsigned char p[12 + 1 + 3 + 2] = {0};
@@ -390,6 +413,8 @@ int main(void)
     http_host_missing_returns_zero();
     http_host_after_other_headers_with_whitespace();
     http_host_value_at_end_of_payload();
+    http_host_too_long_is_rejected();
+    http_host_empty_value_stops_the_scan();
     http_status_ok();
     http_status_http2_rejected();
     http_status_short_rejected();

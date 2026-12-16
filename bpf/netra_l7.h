@@ -296,7 +296,18 @@ netra_l7_http_host_at(struct netra_l7_work *w, unsigned long long i)
     NETRA_L7_LOOP(95, netra_l7_http_host_copy_step, w);
     if (w->bad) return -1;
     unsigned int oi = (unsigned int)w->oi;
-    if (oi == 0 || oi > 95) return 0;
+    /* An empty value ends the header: stop, so a later "Host:" (in a body, say) is
+     * never taken for it. */
+    if (oi == 0) return -1;
+    if (oi > 95) return 0;
+    /* A value that fills the buffer and goes on is too long: reject it rather than
+     * return a truncated name as complete. */
+    if (oi == 95) {
+        unsigned long long end = (unsigned int)w->pos + 95;
+        if (end < NETRA_L7_BUF_LEN && end < (unsigned int)w->n &&
+            w->buf[end] != '\r' && w->buf[end] != '\n')
+            return 0;
+    }
     w->out[oi] = 0;
     return (int)oi;
 }
