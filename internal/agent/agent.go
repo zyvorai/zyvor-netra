@@ -190,14 +190,18 @@ type Agent struct {
 	lastSync          time.Time
 	failsafeAfter     time.Duration
 	enforceUntil      time.Time
-	cgroupEnabled     bool
-	workloadMu        sync.RWMutex
-	workloadByCgroup  map[uint64]models.WorkloadIdentity
-	cgroupCache       map[uint64]cgroupmeta.Identity
-	lastCgroupScan    time.Time
-	cgroupScanEvery   time.Duration
-	scopeMode         string
-	selectedCgroups   int
+	// captureSpecArmed is true while capture_spec holds an enabled spec;
+	// captureSpecPut replaces the map write in tests.
+	captureSpecArmed bool
+	captureSpecPut   func(capture.SpecValue) error
+	cgroupEnabled    bool
+	workloadMu       sync.RWMutex
+	workloadByCgroup map[uint64]models.WorkloadIdentity
+	cgroupCache      map[uint64]cgroupmeta.Identity
+	lastCgroupScan   time.Time
+	cgroupScanEvery  time.Duration
+	scopeMode        string
+	selectedCgroups  int
 
 	// procMetaEnabled gates /proc-derived process metadata enrichment
 	// (internal/procmeta). Off by default: resolving a host PID's /proc
@@ -3315,16 +3319,16 @@ func buildCaptureSpecValue(spec models.CaptureSpec) (capture.SpecValue, error) {
 // the capture_spec-map-unavailable guard below must never apply to them.
 func (a *Agent) applyCapture(ctx context.Context, desired *models.CaptureSpec) error {
 	if desired == nil {
-		if a.activeCapture == nil {
+		// captureSpecArmed covers a session whose stream never started: the spec
+		// was written to the kernel map but activeCapture was never set, and the
+		// map would otherwise stay enabled for good.
+		if a.activeCapture == nil && !a.captureSpecArmed {
 			return nil
 		}
 		a.stopCaptureStream()
 		a.activeCapture = nil
 		a.captureBackendErr = ""
-		if m := a.captureMap("capture_spec"); m != nil {
-			return m.Put(uint32(0), capture.SpecValue{})
-		}
-		return nil
+		return a.clearCaptureSpec()
 	}
 	if a.activeCapture != nil && *a.activeCapture == *desired && !a.captureStreamEnded() {
 		return nil
@@ -3338,14 +3342,14 @@ func (a *Agent) applyCapture(ctx context.Context, desired *models.CaptureSpec) e
 		return err
 	}
 	if backendName == models.CaptureBackendEBPF {
-		m := a.captureMap("capture_spec")
-		if m == nil {
+		if !a.captureSpecAvailable() {
 			a.captureBackendErr = "ebpf:capture_spec map unavailable"
 			return fmt.Errorf("capture_spec map unavailable (packet-capture engine not attached on this node)")
 		}
-		if err := m.Put(uint32(0), value); err != nil {
+		if err := a.putCaptureSpec(value); err != nil {
 			return err
 		}
+		a.captureSpecArmed = true
 		if rate := a.captureMap("capture_rate"); rate != nil {
 			_ = rate.Put(uint32(0), capture.RateValue{}) // fresh counters for the new session
 		}
@@ -3353,9 +3357,44 @@ func (a *Agent) applyCapture(ctx context.Context, desired *models.CaptureSpec) e
 	a.stopCaptureStream() // in case this is a mid-flight filter change, not a fresh start
 	d := *desired
 	if err := a.startCaptureStream(ctx, d, value); err != nil {
+		if backendName == models.CaptureBackendEBPF {
+			// Nothing is reading the ring buffer: do not leave the kernel side
+			// capturing into it.
+			_ = a.clearCaptureSpec()
+		}
 		return err
 	}
 	a.activeCapture = &d
+	return nil
+}
+
+// putCaptureSpec writes the capture spec to the kernel map (or the test hook).
+func (a *Agent) putCaptureSpec(v capture.SpecValue) error {
+	if a.captureSpecPut != nil {
+		return a.captureSpecPut(v)
+	}
+	m := a.captureMap("capture_spec")
+	if m == nil {
+		return fmt.Errorf("capture_spec map unavailable")
+	}
+	return m.Put(uint32(0), v)
+}
+
+func (a *Agent) captureSpecAvailable() bool {
+	return a.captureSpecPut != nil || a.captureMap("capture_spec") != nil
+}
+
+// clearCaptureSpec disables kernel-side capture. A node without the map has
+// nothing to clear.
+func (a *Agent) clearCaptureSpec() error {
+	if !a.captureSpecAvailable() {
+		a.captureSpecArmed = false
+		return nil
+	}
+	if err := a.putCaptureSpec(capture.SpecValue{}); err != nil {
+		return err
+	}
+	a.captureSpecArmed = false
 	return nil
 }
 
