@@ -124,6 +124,10 @@ struct capture_event {
     __u8 family;
     __u8 protocol;
     __u8 pad0;
+    // Only data[0..cap_len) is written; the rest of the fixed reservation is
+    // uninitialised ring-buffer memory (possibly stale bytes of earlier
+    // captures). Consumers MUST bound reads by cap_len (internal/capture
+    // DecodeRingbufRecord does) and never forward data past it.
     __u8 data[NETRA_CAP_MAX_LEN];
 } __attribute__((packed));
 
