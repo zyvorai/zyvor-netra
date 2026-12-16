@@ -241,6 +241,40 @@ jobs:
           echo "standalone chart unexpectedly rendered Cilium RBAC" >&2
           exit 1
         fi
+    - name: Gateway render
+      run: |
+        # Off by default: nothing about the gateway may appear in a default render.
+        if grep -qE 'kind: (HTTPRoute|BackendTLSPolicy)' /tmp/netra.yaml; then
+          echo "default render unexpectedly contains gateway objects" >&2
+          exit 1
+        fi
+        # Enabled without a Gateway to attach to must fail loudly, not render a route that attaches to nothing.
+        if helm template test helm/netra --set auth.apiKey=ci-api-key --set auth.agentKey=ci-agent-key --set gateway.enabled=true >/tmp/netra-gw-bad.yaml 2>/tmp/netra-gw-bad.err; then
+          echo "gateway.enabled without parentRefs rendered instead of failing" >&2
+          exit 1
+        fi
+        grep -q 'gateway.parentRefs' /tmp/netra-gw-bad.err
+        # Enabled with a parent Gateway: an HTTPRoute to the Service, and a BackendTLSPolicy that follows the release namespace.
+        helm template test helm/netra -n netra-system --set auth.apiKey=ci-api-key --set auth.agentKey=ci-agent-key \
+          --set gateway.enabled=true --set 'gateway.parentRefs[0].name=setura' --set 'gateway.hostnames[0]=netra.example.test' \
+          --set 'gateway.backendTLS.caCertificateRefs[0].kind=ConfigMap' --set 'gateway.backendTLS.caCertificateRefs[0].name=netra-ca' >/tmp/netra-gw.yaml
+        grep -q 'kind: HTTPRoute' /tmp/netra-gw.yaml
+        grep -q 'kind: BackendTLSPolicy' /tmp/netra-gw.yaml
+        grep -q 'hostname: "netra.netra-system.svc"' /tmp/netra-gw.yaml
+        grep -q 'netra.example.test' /tmp/netra-gw.yaml
+        # Serving HTTPS from the pod without backend TLS must fail; plain HTTP behind a trusted gateway is the supported way to drop it.
+        if helm template test helm/netra --set auth.apiKey=ci-api-key --set auth.agentKey=ci-agent-key \
+          --set gateway.enabled=true --set gateway.backendTLS.enabled=false --set 'gateway.parentRefs[0].name=setura' >/dev/null 2>&1; then
+          echo "tls.enabled with gateway.backendTLS.enabled=false rendered instead of failing" >&2
+          exit 1
+        fi
+        helm template test helm/netra --set auth.apiKey=ci-api-key --set auth.agentKey=ci-agent-key --set tls.enabled=false \
+          --set gateway.enabled=true --set gateway.backendTLS.enabled=false --set 'gateway.parentRefs[0].name=setura' >/tmp/netra-gw-nobtls.yaml
+        grep -q 'kind: HTTPRoute' /tmp/netra-gw-nobtls.yaml
+        if grep -q 'kind: BackendTLSPolicy' /tmp/netra-gw-nobtls.yaml; then
+          echo "backendTLS.enabled=false still rendered a BackendTLSPolicy" >&2
+          exit 1
+        fi
     - name: Default render must expose HTTPS 30870 with TLS and inventory RBAC
       run: |
         grep -q 'containerPort: 30870' /tmp/netra.yaml
