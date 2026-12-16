@@ -121,7 +121,19 @@ ip netns exec $NS sh -c "ip addr add $IPB/24 dev $VB && ip link set $VB up && ip
 sysctl -qw net.ipv6.conf.$VA.disable_ipv6=1 2>/dev/null
 tc qdisc add dev $VA clsact || result "INCONCLUSIVE tc clsact unavailable on $VA"
 ip netns exec $NS tc qdisc add dev $VB clsact || result "INCONCLUSIVE tc clsact unavailable on $VB"
-ping -c1 -W2 $IPB >/dev/null 2>&1 || result "INCONCLUSIVE veth pair not reachable"
+# No ping binary in the sandbox image: wait for both ends to be up and for ARP to resolve over a TCP probe instead.
+for _i in $(seq 1 20); do
+  ip -br link show $VA 2>/dev/null | grep -q "UP" && ip netns exec $NS ip -br link show $VB 2>/dev/null | grep -q "UP" && break
+  sleep 0.25
+done
+python3 - "$IPB" <<'PYEOF' || result "INCONCLUSIVE veth pair not reachable"
+import socket,sys
+s=socket.socket(); s.settimeout(2)
+try: s.connect((sys.argv[1], 9))
+except ConnectionRefusedError: sys.exit(0)   # RST from the peer proves the path works
+except Exception: sys.exit(1)
+sys.exit(0)
+PYEOF
 for d in "$VA" "ns:$VB"; do
   if command -v ethtool >/dev/null; then
     if [[ $d == ns:* ]]; then ip netns exec $NS ethtool -k ${d#ns:} 2>/dev/null; else ethtool -k $d 2>/dev/null; fi | grep -E 'tcp-segmentation|generic-segmentation|generic-receive' | tr '\n' ' '; echo
