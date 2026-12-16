@@ -207,7 +207,7 @@ export default function EBPF() {
       });
       setGate(null);
       setGateReason('');
-      await load();
+      void load(); // not awaited: the busy flag covers the request, not the refresh behind it (a slow feed would swallow the next click)
     } catch (e) {
       // A catch-all or protected-destination rule can be waived with a justification; anything else is a plain error.
       const prompt = breakGlassPrompt(e);
@@ -344,7 +344,7 @@ export default function EBPF() {
         body: JSON.stringify(ddPlan.body),
       });
       setDdPlan(null);
-      await load();
+      void load(); // not awaited: the busy flag covers the request, not the refresh behind it (a slow feed would swallow the next click)
     } catch (e) { setErr(String(e)); }
     });
   }
@@ -362,7 +362,7 @@ export default function EBPF() {
         headers: { 'Content-Type': 'application/json', 'X-Netra-Plan-Token': res.receipt?.token },
         body: JSON.stringify(body),
       });
-      await load();
+      void load(); // not awaited: the busy flag covers the request, not the refresh behind it (a slow feed would swallow the next click)
     } catch (e) { setErr(String(e)); }
     });
   }

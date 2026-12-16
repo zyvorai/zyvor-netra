@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix(web): the Firewall page no longer holds its one-request-at-a-time guard while it reloads its nine feeds after a mode change or a default-deny apply, so the next click is not silently dropped while a slow feed (such as the workloads list on a controller without the Kubernetes API) is still loading. This is the likely cause of the intermittent `web-e2e` failure at the rule-removal step.
 - fix(agent): node isolation re-resolves the controller host name every minute (every 10s while it has no address) and applies the new always-allowed controller rules on the next tick. They were resolved once at attach, so a controller whose DNS address changed, or that failed to resolve at startup, could leave enforce blocking the agent's own path to its controller. A failed or empty lookup keeps the previous rules.
 - fix(agent): the TLS sampler rescan goroutine holds its own prober instead of reading the agent field that `Close` clears, and stops scanning once shutdown has begun, so a rescan tick during shutdown can no longer dereference a nil prober or log a spurious error.
 - fix(agent): capability, network-namespace and exe-hash change events are kept (up to 1024 per kind, oldest dropped first) and re-sent when a tick fails after they were computed, instead of being lost because the watchers had already moved their baselines. A report that reached the controller but whose response failed can deliver an event twice.
