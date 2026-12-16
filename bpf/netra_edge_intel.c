@@ -158,7 +158,7 @@ static __always_inline void edge_histogram(__u32 kind, __u64 ns)
     bpf_map_update_elem(&edge_tcp_hist, &key, &initial, BPF_NOEXIST);
 }
 
-static __always_inline int edge_parse_l2(struct __sk_buff *skb, void **cursor_out, void **end_out, __u16 *proto_out)
+static __always_inline int edge_parse_l2(struct __sk_buff *skb, void **cursor_out, void **end_out, __u16 *proto_out, __u32 *l3off_out)
 {
     void *data = (void *)(long)skb->data;
     void *data_end = (void *)(long)skb->data_end;
@@ -166,6 +166,9 @@ static __always_inline int edge_parse_l2(struct __sk_buff *skb, void **cursor_ou
     if ((void *)(eth + 1) > data_end)
         return 0;
     void *cursor = eth + 1;
+    // L3 offset from skb->data, tracked arithmetically (not by packet-pointer
+    // subtraction) so the verifier sees a plain bounded scalar.
+    __u32 l3off = sizeof(*eth);
     __u16 proto = __builtin_bswap16(eth->h_proto);
     #pragma unroll
     for (int i = 0; i < 2; i++) {
@@ -176,11 +179,23 @@ static __always_inline int edge_parse_l2(struct __sk_buff *skb, void **cursor_ou
             return 0;
         proto = __builtin_bswap16(vlan->encap_proto);
         cursor = vlan + 1;
+        l3off += sizeof(*vlan);
     }
+    *l3off_out = l3off;
     *cursor_out = cursor;
     *end_out = data_end;
     *proto_out = proto;
     return 1;
+}
+
+// Payload bytes after the L2+L3+TCP headers, from skb->len. ip->tot_len and
+// ip6->payload_len are 0 or truncated on BIG TCP / GSO / TSO skbs, whereas
+// skb->len (which at TC includes the L2 header) is right for them. Guarded
+// against underflow for runt or header-only packets.
+static __always_inline __u32 edge_payload_len(struct __sk_buff *skb, __u32 hdr_bytes)
+{
+    __u32 len = skb->len;
+    return len > hdr_bytes ? len - hdr_bytes : 0;
 }
 
 static __always_inline int edge_parse4(struct __sk_buff *skb, int inbound,
@@ -189,7 +204,8 @@ static __always_inline int edge_parse4(struct __sk_buff *skb, int inbound,
 {
     void *cursor = 0, *data_end = 0;
     __u16 proto = 0;
-    if (!edge_parse_l2(skb, &cursor, &data_end, &proto) || proto != ETH_P_IP)
+    __u32 l3off = 0;
+    if (!edge_parse_l2(skb, &cursor, &data_end, &proto, &l3off) || proto != ETH_P_IP)
         return 0;
     struct iphdr *ip = cursor;
     if ((void *)(ip + 1) > data_end || ip->ihl < 5 || ip->protocol != IPPROTO_TCP)
@@ -206,8 +222,7 @@ static __always_inline int edge_parse4(struct __sk_buff *skb, int inbound,
     __u32 thl = (__u32)tcp->doff * 4;
     if ((void *)tcp + thl > data_end)
         return 0;
-    __u32 total = __builtin_bswap16(ip->tot_len);
-    *payload_len = total > ihl + thl ? total - ihl - thl : 0;
+    *payload_len = edge_payload_len(skb, l3off + ihl + thl);
     key->family = EDGE_AF_INET;
     if (!inbound) {
         __builtin_memcpy(key->local, &ip->saddr, 4);
@@ -230,7 +245,8 @@ static __always_inline int edge_parse6(struct __sk_buff *skb, int inbound,
 {
     void *cursor = 0, *data_end = 0;
     __u16 proto = 0;
-    if (!edge_parse_l2(skb, &cursor, &data_end, &proto) || proto != ETH_P_IPV6)
+    __u32 l3off = 0;
+    if (!edge_parse_l2(skb, &cursor, &data_end, &proto, &l3off) || proto != ETH_P_IPV6)
         return 0;
     struct ipv6hdr *ip6 = cursor;
     if ((void *)(ip6 + 1) > data_end || ip6->nexthdr != IPPROTO_TCP)
@@ -241,8 +257,7 @@ static __always_inline int edge_parse6(struct __sk_buff *skb, int inbound,
     __u32 thl = (__u32)tcp->doff * 4;
     if ((void *)tcp + thl > data_end)
         return 0;
-    __u32 plen = __builtin_bswap16(ip6->payload_len);
-    *payload_len = plen > thl ? plen - thl : 0;
+    *payload_len = edge_payload_len(skb, l3off + (__u32)sizeof(*ip6) + thl);
     key->family = EDGE_AF_INET6;
     if (!inbound) {
         __builtin_memcpy(key->local, ip6->saddr.in6_u.u6_addr8, 16);
