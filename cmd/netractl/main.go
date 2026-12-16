@@ -2080,12 +2080,26 @@ func doRequest(method, p string, b []byte, extra map[string]string) ([]byte, int
 		return nil, 0, annotateTLSErr(err)
 	}
 	defer r.Body.Close()
-	out, readErr := io.ReadAll(r.Body)
+	// A misbehaving or hostile server must not be able to make the CLI buffer
+	// without bound: read one byte past the cap to tell "exactly at the cap"
+	// from "over it".
+	out, readErr := io.ReadAll(io.LimitReader(r.Body, maxResponseBytes+1))
 	if readErr != nil {
 		return nil, r.StatusCode, readErr
 	}
+	if int64(len(out)) > maxResponseBytes {
+		return nil, r.StatusCode, fmt.Errorf("response from %s is larger than %d MiB; refusing to buffer it", p, maxResponseBytes>>20)
+	}
 	return out, r.StatusCode, nil
 }
+
+// maxResponseBytes bounds one buffered API response (a var so tests can lower it).
+var maxResponseBytes int64 = 256 << 20
+
+// maxStreamLine bounds one server-sent-event line. bufio.Scanner's default of
+// 64 KiB ends the stream with ErrTooLong on a single large event.
+const maxStreamLine = 8 << 20
+
 func stream(p string) error {
 	ensureConfig()
 	req, e := http.NewRequest("GET", base+p, nil)
@@ -2103,6 +2117,7 @@ func stream(p string) error {
 		return fmt.Errorf("%s: %s", r.Status, x)
 	}
 	s := bufio.NewScanner(r.Body)
+	s.Buffer(make([]byte, 0, 64<<10), maxStreamLine)
 	for s.Scan() {
 		line := s.Text()
 		if strings.HasPrefix(line, "data: ") {
