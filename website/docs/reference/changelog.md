@@ -10,6 +10,11 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- fix(capture): after a failed record write the capture artifact file is cut back and its write offset moved back with it. Truncating alone left the offset past the cut, so the next record landed after a zero-filled gap and the pcap was corrupt.
+- fix(agent): when a live capture's stream cannot start, or the capture is withdrawn before it ever started, the kernel `capture_spec` map is disabled again instead of staying enabled with nothing reading the ring buffer.
+- fix(agent): the BPF ring-buffer readers (events, TLS hello, live capture, L7 sampler, TLS plaintext sampler, netlink recorder) retry with backoff (10ms doubling to 1s) on a read error, through the new `internal/ringread`, instead of exiting for good on the first one and leaving that sensor dead until the agent restarted.
+- fix: clients that carry a credential (fleet peers, the AI provider, the OIDC JWKS fetch, the agent to the controller) follow redirects only on the same scheme and host:port. Go forwards non-`Authorization` headers to any redirect target, and `Authorization` too to another port or from https to http.
+- fix(ai,api): `/api/v1/ai/status` no longer echoes URL user-info, query or fragment from `NETRA_AI_BASE_URL`, and the intel feed's `X-Netra-Intel-Source` and `note` labels have control characters replaced with spaces.
 - fix(netractl): `netractl policy list --namespace` with no value now fails with "--namespace needs a value" instead of querying a namespace literally named `--namespace`; an unknown flag in that position is also refused.
 - fix(netractl): `netractl` streams no longer end with `token too long` on a single event over 64 KiB (lines up to 8 MiB are read), and a buffered API response larger than 256 MiB is refused instead of being read into memory without bound.
 - ci(helm): the `helm` job now renders the Setura gateway objects: absent by default, a refusal without `gateway.parentRefs`, an `HTTPRoute` plus a `BackendTLSPolicy` that follows the release namespace when enabled, and a refusal to serve pod HTTPS without backend TLS. The gateway template was never rendered enabled in CI before.
