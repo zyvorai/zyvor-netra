@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.34.0 — 2026-12-16
+
 - fix(bpf): the edge-intel sampler takes the TCP payload length from `skb->len` minus the real header sizes (VLAN tags included) instead of the IP length fields, which are 0 for BIG TCP and GSO packets, so those flows now get sequence tracking and retransmit detection; a SYN from the opposite origin before the flow is established restarts the handshake state instead of leaving a stale one after port reuse. The per-interface flow-key orientation (a forwarded flow seen on two attached interfaces) is documented as a known limit.
 - fix(bpf): capture now records ARP and other non-IP frames when the filter is a full wildcard, skips up to two VLAN tags, and walks IPv6 extension headers so the protocol and ports come from the real upper-layer header; a filter that names a family, protocol, host or port still rejects the frames it cannot describe. Tests show the pcap and websocket outputs never include bytes past `cap_len`.
 - feat(bpf): the netlink recorder also records routing-rule, qdisc, traffic-filter and link-property changes (named in the UI and API), with no change to the event layout.

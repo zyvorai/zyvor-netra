@@ -318,6 +318,7 @@ export function Receipts(): ReactNode {
 /* ------------------------------------------------------------ timeline */
 
 const SHIPPED = [
+  {v: '0.34.0', d: '2026-12-16', t: 'Redesigned console and a hardened datapath', p: 'Light, Dark or System appearance, readable load errors and phone fixes in the console; a review round over every eBPF program (rate limits, TLS hello sizes, IPv6, fragments, netlink bounds, capture of ARP and VLAN frames); safer capture files, ring-buffer retries and same-origin redirects.'},
   {v: '0.33.0', d: '2026-11-25', t: 'Incident bundles, flow drift, beacons and policy coverage', p: 'Incident flight recorder with seal and report, leased denyset files and safety rails, flood and capacity views, dependency drift, periodic egress and NetworkPolicy coverage — read-only unless you lease a deny.'},
   {v: '0.32.0', d: '2026-10-19', t: 'Per-node mTLS, scoped auth, SQLite flows, investigate', p: 'Optional node-bound agent mTLS and serial deny-list; namespace/cluster/tenant scopes and service credentials; SQLite flow history with fleet fan-out; failed-connection investigate timeline.'},
   {v: '0.31.0', d: '2026-10-17', t: 'Diagnose surfaces and leased exe-hash deny', p: 'Deny Preview, Netlink, BPF Attachments and Detect boards; auto-mitigate shadow preview; detector HA warm-start; stack histograms; Helm agent.server and Envoy Gateway.'},

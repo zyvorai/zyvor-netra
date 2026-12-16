@@ -40,7 +40,7 @@ import (
 	"github.com/zyvorai/netra/internal/workloadobs"
 )
 
-const version = "0.33.0"
+const version = "0.34.0"
 
 // authKeysProblem is why the configured keys must not be used, or "". The
 // agent key lives on every node, so it must not also be the admin API key.
