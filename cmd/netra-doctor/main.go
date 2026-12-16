@@ -40,9 +40,18 @@ func main() {
 		printHuman(r)
 	}
 
-	if r.Summary.Fail > 0 || (*strict && r.Summary.Warn > 0) {
-		os.Exit(2)
+	if code := exitCode(r.Summary, *strict); code != 0 {
+		os.Exit(code)
 	}
+}
+
+// exitCode is 2 when any check failed, or, under -strict, when any check
+// warned; otherwise 0. Pass and info never affect it.
+func exitCode(s doctor.Summary, strict bool) int {
+	if s.Fail > 0 || (strict && s.Warn > 0) {
+		return 2
+	}
+	return 0
 }
 
 func printHuman(r doctor.Report) {
