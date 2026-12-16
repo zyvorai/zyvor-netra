@@ -86,3 +86,61 @@ func TestEmptyHelper(t *testing.T) {
 		t.Fatal("empty() fallback wrong")
 	}
 }
+
+func TestExitCodeStrict(t *testing.T) {
+	cases := []struct {
+		name   string
+		s      doctor.Summary
+		strict bool
+		want   int
+	}{
+		{"pass only", doctor.Summary{Pass: 3}, false, 0},
+		{"pass only strict", doctor.Summary{Pass: 3}, true, 0},
+		{"info only", doctor.Summary{Info: 2}, false, 0},
+		{"info only strict", doctor.Summary{Info: 2}, true, 0},
+		{"warn", doctor.Summary{Pass: 1, Warn: 1}, false, 0},
+		{"warn strict", doctor.Summary{Pass: 1, Warn: 1}, true, 2},
+		{"fail", doctor.Summary{Fail: 1}, false, 2},
+		{"fail strict", doctor.Summary{Fail: 1}, true, 2},
+		{"fail and warn", doctor.Summary{Fail: 1, Warn: 4}, false, 2},
+		{"fail and warn strict", doctor.Summary{Fail: 1, Warn: 4}, true, 2},
+	}
+	for _, c := range cases {
+		if got := exitCode(c.s, c.strict); got != c.want {
+			t.Errorf("%s: exitCode(%+v, %v) = %d, want %d", c.name, c.s, c.strict, got, c.want)
+		}
+	}
+}
+
+// -strict changes only the exit code: the report text and JSON are the same.
+func TestStrictEndToEnd(t *testing.T) {
+	root := t.TempDir()
+	out, code := runDoctor(t, "-json", "-root", root)
+	var r doctor.Report
+	if err := json.Unmarshal([]byte(out), &r); err != nil {
+		t.Fatal(err)
+	}
+	sOut, sCode := runDoctor(t, "-json", "-strict", "-root", root)
+	var sr doctor.Report
+	if err := json.Unmarshal([]byte(sOut), &sr); err != nil {
+		t.Fatal(err)
+	}
+	if r.Summary != sr.Summary || len(r.Checks) != len(sr.Checks) {
+		t.Fatalf("-strict changed the report: %+v vs %+v", r.Summary, sr.Summary)
+	}
+	if want := exitCode(r.Summary, false); code != want {
+		t.Fatalf("exit %d, want %d", code, want)
+	}
+	if want := exitCode(r.Summary, true); sCode != want {
+		t.Fatalf("-strict exit %d, want %d", sCode, want)
+	}
+	h, _ := runDoctor(t, "-root", root)
+	hs, _ := runDoctor(t, "-strict", "-root", root)
+	strip := func(s string) string { // hostname/kernel lines are identical; only compare checks+summary
+		i := strings.Index(s, "\n\n")
+		return s[i:]
+	}
+	if strip(h) != strip(hs) {
+		t.Fatal("-strict changed the human output")
+	}
+}
