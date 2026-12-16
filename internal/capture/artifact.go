@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -237,16 +238,30 @@ func (s *ArtifactStore) WriteFrame(node string, raw []byte) {
 	if err := WritePCAPRecord(rec.file, f); err != nil {
 		// The write may have stored part of the record. Cut the file back to
 		// the last whole record; if that fails, account for what is on disk.
-		if terr := rec.file.Truncate(before); terr != nil {
-			if st, serr := rec.file.Stat(); serr == nil {
-				rec.bytes = st.Size()
-			}
-		}
+		rec.bytes = rollbackPartialWrite(rec.file, before, rec.bytes)
 		return
 	}
 	// approximate: record header 16 + data
 	rec.bytes = before + int64(16+len(f.Data))
 	rec.frames++
+}
+
+// rollbackPartialWrite cuts f back to size `before` after a failed record
+// write and returns the byte count to account for. Truncate alone does not move
+// the file offset, so the next record would land past `before` and leave a zero
+// filled gap in the pcap: the offset is moved back too. When the file cannot be
+// cut back, the size on disk is used so the cap accounting stays honest.
+func rollbackPartialWrite(f *os.File, before, current int64) int64 {
+	if err := f.Truncate(before); err != nil {
+		if st, serr := f.Stat(); serr == nil {
+			return st.Size()
+		}
+		return current
+	}
+	if _, err := f.Seek(before, io.SeekStart); err != nil {
+		return current
+	}
+	return before
 }
 
 // Finalize closes node's recording and returns its meta (ok=false if none).
