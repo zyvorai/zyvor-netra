@@ -351,7 +351,7 @@ static __always_inline void edge_observe_out(struct __sk_buff *skb)
         value->last_out_end = end;
         value->last_out_ns = now;
     }
-    if (tcp->ack && value->last_in_ns && value->last_in_end && netra_seq_geq(ack, value->last_in_end))
+    if (tcp->ack && value->last_in_ns && netra_seq_geq(ack, value->last_in_end))
         edge_rtt_sample(value, ack, value->last_in_ns, &value->last_ack_from_local);
     if (tcp->rst) { __sync_fetch_and_add(&value->rst_count, 1); edge_count(EDGE_COUNT_RST); }
     if (tcp->fin) { __sync_fetch_and_add(&value->fin_count, 1); edge_count(EDGE_COUNT_FIN); }
@@ -397,7 +397,7 @@ static __always_inline void edge_observe_in(struct __sk_buff *skb)
         value->last_in_end = end;
         value->last_in_ns = now;
     }
-    if (tcp->ack && value->last_out_ns && value->last_out_end && netra_seq_geq(ack, value->last_out_end))
+    if (tcp->ack && value->last_out_ns && netra_seq_geq(ack, value->last_out_end))
         edge_rtt_sample(value, ack, value->last_out_ns, &value->last_ack_from_remote);
     if (tcp->rst) { __sync_fetch_and_add(&value->rst_count, 1); edge_count(EDGE_COUNT_RST); }
     if (tcp->fin) { __sync_fetch_and_add(&value->fin_count, 1); edge_count(EDGE_COUNT_FIN); }

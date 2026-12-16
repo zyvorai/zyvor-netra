@@ -201,7 +201,8 @@ static inline void route_fields(struct rtnl_event *e, const char *nlh, __u32 msg
 	__u32 off = 16 + 12; /* NLMSG_HDRLEN + sizeof(struct rtmsg) */
 	int i;
 
-	if (bpf_probe_read_kernel(rt, sizeof(rt), nlh + 16) != 0)
+	/* A short or malformed message must not record the kernel bytes after it. */
+	if (msglen < 18 || bpf_probe_read_kernel(rt, sizeof(rt), nlh + 16) != 0)
 		return;
 	e->family = rt[0];
 	e->dst_len = rt[1];
@@ -216,6 +217,8 @@ static inline void route_fields(struct rtnl_event *e, const char *nlh, __u32 msg
 			break;
 		if (a.rta_len < 4)
 			break;
+		if (off + (__u32)a.rta_len > msglen)
+			break; /* the attribute runs past the message */
 		if (a.rta_type == RTA_OIF_TYPE && a.rta_len >= 8) {
 			__s32 idx = 0;
 
@@ -324,7 +327,8 @@ int netra_rtnl_msg(unsigned long long *ctx)
 	__builtin_memset(e->ifname, 0, sizeof(e->ifname));
 	if (names_interface(hdr.nlmsg_type)) {
 		__s32 idx = 0;
-		if (bpf_probe_read_kernel(&idx, sizeof(idx), (const char *)ctx[1] + 20) == 0 && idx > 0)
+		if (hdr.nlmsg_len >= 24 &&
+		    bpf_probe_read_kernel(&idx, sizeof(idx), (const char *)ctx[1] + 20) == 0 && idx > 0)
 			e->ifindex = (__u32)idx;
 		/* A link request may name its device only by name. */
 		if (e->ifindex == 0 && (hdr.nlmsg_type == 16 || hdr.nlmsg_type == 17 || hdr.nlmsg_type == 19))

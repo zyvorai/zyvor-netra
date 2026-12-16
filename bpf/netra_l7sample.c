@@ -209,7 +209,6 @@ static __always_inline void emit(struct __sk_buff *skb, __u8 family, __u8 dir, _
             stat_inc(L7S_STAT_RATE_LIMITED);
             return;
         }
-        bpf_map_update_elem(&l7s_rate, &flow, &now, BPF_ANY);
     }
 
     struct l7s_scratch *sc = bpf_map_lookup_elem(&l7s_scratch, &zero);
@@ -226,6 +225,10 @@ static __always_inline void emit(struct __sk_buff *skb, __u8 family, __u8 dir, _
         stat_inc(L7S_STAT_RINGBUF_FULL);
         return;
     }
+    // Take the rate slot only now that a sample will be emitted: a failed payload
+    // load or a full ring must not silence the flow for a whole gap.
+    if (gap && *gap)
+        bpf_map_update_elem(&l7s_rate, &flow, &now, BPF_ANY);
     e->ts_ns = now;
     e->cgroup_id = bpf_skb_cgroup_id(skb);
     e->family = family;
@@ -277,6 +280,9 @@ static __always_inline int sample(struct __sk_buff *skb, __u8 dir)
     if (version == 4) {
         struct iphdr *ip = data;
         if ((void *)(ip + 1) > data_end || ip->protocol != IPPROTO_TCP || ip->ihl < 5)
+            return 1;
+        // A non-first fragment has no TCP header: its first bytes are payload.
+        if (__builtin_bswap16(ip->frag_off) & 0x1fff)
             return 1;
         l3len = ip->ihl * 4;
         tcp = (void *)ip + l3len;

@@ -228,8 +228,10 @@ static __always_inline int spec_matches(const struct capture_spec *s, const stru
         return 0;
     if (s->protocol != 0 && s->protocol != p->protocol)
         return 0;
-    int addr_len = (p->family == CAP_FAMILY_V6) ? 16 : 4;
-    if (!addr_matches(s->host, p->src, addr_len) && !addr_matches(s->host, p->dst, addr_len))
+    // Compare all 16 bytes: an IPv4 address is stored as 4 bytes plus 12 zeros on both
+    // sides. Checking only the first 4 made an IPv6 host such as ::1 (leading bytes
+    // zero) a wildcard for every IPv4 packet, and let 2001:db8:: match 32.1.13.184.
+    if (!addr_matches(s->host, p->src, 16) && !addr_matches(s->host, p->dst, 16))
         return 0;
     __u16 want_port = __builtin_bswap16(s->port);
     if (s->port != 0 && p->src_port != want_port && p->dst_port != want_port)

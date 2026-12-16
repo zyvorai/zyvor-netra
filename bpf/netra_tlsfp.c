@@ -74,14 +74,28 @@ struct {
 static __always_inline __u16
 load_hello(struct __sk_buff *skb, __u32 payload_off, struct tls_hello_scratch *sc)
 {
-	/* Constant sizes only — variable len is rejected by the verifier. */
-	if (bpf_skb_load_bytes(skb, payload_off, sc->data, 256) == 0)
+	/* Constant sizes only (a variable length is rejected by the verifier), but
+	 * only try those the packet can actually supply: a load that runs past
+	 * skb->len fails, so a hello with 200 payload bytes used to fall through to
+	 * the 128-byte copy and lose its extensions. */
+	__u32 avail = skb->len > payload_off ? skb->len - payload_off : 0;
+	if (avail >= 256 && bpf_skb_load_bytes(skb, payload_off, sc->data, 256) == 0)
 		return 256;
-	if (bpf_skb_load_bytes(skb, payload_off, sc->data, 128) == 0)
+	if (avail >= 224 && bpf_skb_load_bytes(skb, payload_off, sc->data, 224) == 0)
+		return 224;
+	if (avail >= 192 && bpf_skb_load_bytes(skb, payload_off, sc->data, 192) == 0)
+		return 192;
+	if (avail >= 160 && bpf_skb_load_bytes(skb, payload_off, sc->data, 160) == 0)
+		return 160;
+	if (avail >= 128 && bpf_skb_load_bytes(skb, payload_off, sc->data, 128) == 0)
 		return 128;
-	if (bpf_skb_load_bytes(skb, payload_off, sc->data, 64) == 0)
+	if (avail >= 96 && bpf_skb_load_bytes(skb, payload_off, sc->data, 96) == 0)
+		return 96;
+	if (avail >= 64 && bpf_skb_load_bytes(skb, payload_off, sc->data, 64) == 0)
 		return 64;
-	if (bpf_skb_load_bytes(skb, payload_off, sc->data, 6) == 0)
+	if (avail >= 32 && bpf_skb_load_bytes(skb, payload_off, sc->data, 32) == 0)
+		return 32;
+	if (avail >= 6 && bpf_skb_load_bytes(skb, payload_off, sc->data, 6) == 0)
 		return 6;
 	return 0;
 }
@@ -113,6 +127,26 @@ fill_hello(struct __sk_buff *skb, __u32 payload_off, unsigned char *payload, voi
 	return load_hello(skb, payload_off, sc);
 }
 
+/* Rate-limit keys cover the whole destination address: an IPv6 key built from
+ * the last 32 bits alone made 2001:db8::1 and 2606:4700::1 share a slot, so a
+ * hello to one silenced the other. IPv4 keys carry a marker bit so they cannot
+ * equal an IPv6 hash. */
+static __always_inline __u64 rate_key_v4(__u32 daddr, __u16 dport)
+{
+	return (1ULL << 63) | ((__u64)daddr << 16) | (__u64)dport;
+}
+
+static __always_inline __u64 rate_key_v6(const struct in6_addr *d, __u16 dport)
+{
+	__u64 h = 0xcbf29ce484222325ULL;
+	const __u8 *b = (const __u8 *)d;
+#pragma unroll
+	for (int i = 0; i < 16; i++)
+		h = (h ^ b[i]) * 0x100000001b3ULL;
+	h = (h ^ dport) * 0x100000001b3ULL;
+	return h & ~(1ULL << 63);
+}
+
 static __always_inline int
 emit_from_scratch(struct __sk_buff *skb, struct tls_hello_scratch *sc, __u16 n, __u64 rate_key)
 {
@@ -125,13 +159,12 @@ emit_from_scratch(struct __sk_buff *skb, struct tls_hello_scratch *sc, __u16 n, 
 	struct tls_hello_rate_value *rv = bpf_map_lookup_elem(&tls_hello_rate, &rate_key);
 	if (rv && (now - rv->last_ns) < TLS_HELLO_RATE_NS)
 		return 1;
+	struct tls_hello_event *e = bpf_ringbuf_reserve(&tls_hello_events, sizeof(*e), 0);
+	if (!e)
+		return 1; /* a full ring must not also burn this flow's rate slot */
 	struct tls_hello_rate_value nv = {};
 	nv.last_ns = now;
 	bpf_map_update_elem(&tls_hello_rate, &rate_key, &nv, BPF_ANY);
-
-	struct tls_hello_event *e = bpf_ringbuf_reserve(&tls_hello_events, sizeof(*e), 0);
-	if (!e)
-		return 1;
 	__builtin_memset(e, 0, sizeof(*e));
 	/* The cgroup of the socket that owns the packet, not of whatever task the
 	 * egress hook happens to run in (softirq, retransmit, another task). */
@@ -170,7 +203,7 @@ static __always_inline int sample_v4(struct __sk_buff *skb)
 	if (!sc)
 		return 1;
 	__u16 n = fill_hello(skb, payload_off, payload, data_end, sc);
-	__u64 rate_key = ((__u64)ip->daddr << 16) | (__u64)tcp->dest;
+	__u64 rate_key = rate_key_v4(ip->daddr, tcp->dest);
 	return emit_from_scratch(skb, sc, n, rate_key);
 }
 
@@ -198,7 +231,7 @@ static __always_inline int sample_v6(struct __sk_buff *skb)
 	if (!sc)
 		return 1;
 	__u16 n = fill_hello(skb, payload_off, payload, data_end, sc);
-	__u64 rate_key = ((__u64)ip6->daddr.s6_addr32[3] << 16) | (__u64)tcp->dest;
+	__u64 rate_key = rate_key_v6(&ip6->daddr, tcp->dest);
 	return emit_from_scratch(skb, sc, n, rate_key);
 }
 

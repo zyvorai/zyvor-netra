@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- fix(bpf): a TLS ClientHello with fewer than 256 payload bytes is now copied at the largest size the packet can supply (it fell back to 128 and lost its extensions), the TLS fingerprint rate-limit key covers the whole IPv6 destination (two hosts shared a slot), and the TLS fingerprint, L7 and SSL samplers take their rate slot only after the ring-buffer reservation succeeds, so a full ring or failed load no longer silences a flow for a whole gap.
+- fix(bpf): the L7 sampler skips non-first IPv4 fragments, the SSL sampler's rate key no longer drops the tgid, and the SNI parser requires exactly nested extension lengths (`ext_len == list_len + 2`, `list_len == name_len + 3`).
+- fix(bpf): the capture host filter compares all 16 address bytes, so an IPv6 host with leading zero bytes (such as `::1`) is no longer a wildcard for every IPv4 packet; the netlink recorder checks the message length before reading the interface index, route family and route attributes; and the edge-intel RTT check no longer ignores a sequence number that wrapped to exactly 0.
 - fix(capture): after a failed record write the capture artifact file is cut back and its write offset moved back with it. Truncating alone left the offset past the cut, so the next record landed after a zero-filled gap and the pcap was corrupt.
 - fix(agent): when a live capture's stream cannot start, or the capture is withdrawn before it ever started, the kernel `capture_spec` map is disabled again instead of staying enabled with nothing reading the ring buffer.
 - fix(agent): the BPF ring-buffer readers (events, TLS hello, live capture, L7 sampler, TLS plaintext sampler, netlink recorder) retry with backoff (10ms doubling to 1s) on a read error, through the new `internal/ringread`, instead of exiting for good on the first one and leaving that sensor dead until the agent restarted.
