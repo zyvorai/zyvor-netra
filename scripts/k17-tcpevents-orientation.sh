@@ -265,12 +265,12 @@ def main():
     show("C passive RST: C sends to H's dead connection", dC)
     show("D passive RST: C connects to closed port on H", dD)
     t = sD["totals"]
-    print("sensor health: read_errors=%d bad_family=%d map_full=%d" % (t["readErrors"], t["badFamily"], t["mapFull"]))
+    print("sensor health: read_errors=%d bad_family=%d map_full=%d" % (t.get("readErrors",0), t.get("badFamily",0), t.get("mapFull",0)))
 
     att = set(sD.get("attached") or [])
     if not {"retransmit", "send_reset"} <= att:
         finish(2, "INCONCLUSIVE retransmit/send_reset sensor not attached (attached=%s skipped=%s)" % (sorted(att), sD.get("skipped")))
-    if t["readErrors"] or t["badFamily"]:
+    if t.get("readErrors",0) or t.get("badFamily",0):
         finish(2, "INCONCLUSIVE sensor read errors (offsets wrong for this kernel)")
 
     fwd = (HIP, sport, CIP, cport)       # H -> C : "local -> remote" from H's point of view
