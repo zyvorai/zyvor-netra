@@ -1,0 +1,29 @@
+# Rootful Podman Quadlet for the Netra node agent (eBPF; must be rootful).
+# Copy to /etc/containers/systemd/, then: systemctl daemon-reload && systemctl start netra-agent
+# UNVERIFIED on Linux: see docs/run-modes.md. Needs Podman 4.4+ (5.x preferred).
+[Unit]
+Description=Netra node agent (container)
+After=network-online.target netra-controller.service
+Wants=network-online.target
+
+[Container]
+ContainerName=netra-agent
+Image=ghcr.io/zyvorai/netra-agent:0.34.0
+EnvironmentFile=/etc/netra/agent.env
+Network=host
+# Privileged with the host PID and cgroup view, as the Kubernetes DaemonSet is.
+# --privileged already lifts the SELinux confinement; no relabeling of the
+# /sys mounts below is wanted (":Z" on /sys would fail).
+PodmanArgs=--privileged --pid=host --cgroupns=host
+Ulimit=memlock=-1:-1
+# bpffs read-write so map pins land on the host and persist across restarts.
+Volume=/sys/fs/bpf:/sys/fs/bpf:rshared
+Volume=/sys/fs/cgroup:/sys/fs/cgroup:ro
+Volume=/sys/kernel/tracing:/sys/kernel/tracing:ro
+
+[Service]
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- feat(deploy): run Netra outside Kubernetes. systemd units for the controller (unprivileged, sandboxed, state directory) and the node agent (root, `LimitMEMLOCK=infinity`, `netra-doctor` preflight, restart), env examples with placeholder keys, `scripts/install-systemd.sh` (install/uninstall controller|agent|all; never overwrites an env file, generates or prints no secret), a Docker Compose file and rootful Podman Quadlet files, and `docs/run-modes.md`. Drafts: the units and container files have not yet been run on Linux. The agent's BPF map pins persist across restarts and are left in place by uninstall unless `--purge`.
+
 ## 0.34.0 — 2026-12-16
 
 - fix(bpf): the edge-intel sampler takes the TCP payload length from `skb->len` minus the real header sizes (VLAN tags included) instead of the IP length fields, which are 0 for BIG TCP and GSO packets, so those flows now get sequence tracking and retransmit detection; a SYN from the opposite origin before the flow is established restarts the handshake state instead of leaving a stale one after port reuse. The per-interface flow-key orientation (a forwarded flow seen on two attached interfaces) is documented as a known limit.

@@ -65,6 +65,7 @@ docs/behavior-insights.md dependency/inventory-baseline/drift/recommendation run
 docs/rate-insights.md     time-window rate baseline, exposure and remediation runbook
 docs/high-availability.md HA runbook
 docs/host-readiness.md    netra-doctor host readiness runbook
+docs/run-modes.md         systemd, Docker Compose and Podman Quadlet run modes
 docs/drop-detective.md    conntrack + policy Drop Detective
 docs/kernel-network-diagnostics.md sysctl/counter correlation and safe tuning workflow
 docs/tcx-and-shield.md    TCX modes + XDP Shield

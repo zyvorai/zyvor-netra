@@ -49,6 +49,10 @@ each "internal/api/server.go"      internal/api/server.go      's/.*"version": "
 each "internal/api/incident_bundle.go" internal/api/incident_bundle.go 's/^const controllerVersion = "\(.*\)"$/\1/p'
 each "deploy image tags"           deploy/controller.yaml      's#.*image: ghcr.io/zyvorai/netra:\(.*\)$#\1#p'
 each "deploy agent image tag"      deploy/agent.yaml           's#.*image: ghcr.io/zyvorai/netra-agent:\(.*\)$#\1#p'
+each "compose controller tag"      deploy/compose/compose.yaml 's#.*image: ghcr.io/zyvorai/netra:\(.*\)$#\1#p'
+each "compose agent tag"           deploy/compose/compose.yaml 's#.*image: ghcr.io/zyvorai/netra-agent:\(.*\)$#\1#p'
+each "quadlet controller tag"      deploy/quadlet/netra-controller.container 's#^Image=ghcr.io/zyvorai/netra:\(.*\)$#\1#p'
+each "quadlet agent tag"           deploy/quadlet/netra-agent.container 's#^Image=ghcr.io/zyvorai/netra-agent:\(.*\)$#\1#p'
 
 # MCP Registry metadata (server.json) and the image that carries the ownership label.
 each "cmd/netra-mcp/main.go"       cmd/netra-mcp/main.go       's/^const version = "\(.*\)"$/\1/p'

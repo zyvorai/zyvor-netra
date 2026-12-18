@@ -10,3 +10,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 *.egg-info/
+
+# Local secrets for deploy/compose and deploy/quadlet.
+/deploy/compose/*.env
+!/deploy/compose/*.env.example
