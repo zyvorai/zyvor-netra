@@ -34,12 +34,15 @@ ProtectHome=yes
 PrivateTmp=yes
 ProtectSystem=full
 LockPersonality=yes
-# Capabilities seen effective in a live run: CAP_NET_ADMIN, CAP_SYS_ADMIN,
-# CAP_SYS_RESOURCE, CAP_PERFMON, CAP_BPF. Reading other processes' /proc
-# entries (exe hash, netns, capabilities watchers) may need more, so the
-# default leaves the bounding set alone. To tighten, add a drop-in with
-# CapabilityBoundingSet= listing those five plus anything your sensors need,
-# and confirm with netra-doctor and `netractl ebpf coverage`.
+# Capability set, measured on a live Linux 7.0 host (systemd 259), one drop-in at a time, same 19 hooks and 17
+# metric collectors and no warnings each time:
+#   BPF + PERFMON + NET_ADMIN            works (the minimum)
+#   BPF + PERFMON                        fails: cgroup sockops/sendmsg programs cannot load (operation not permitted)
+#   unrestricted, or + SYS_ADMIN/PTRACE/DAC_READ_SEARCH   same result as the minimum
+# SYS_RESOURCE is kept for kernels before 5.11, where BPF memory is charged to RLIMIT_MEMLOCK (not tested here).
+# If you enable NETRA_PROCMETA_ENABLED or the exe-hash gate and see missing process data, add CAP_SYS_PTRACE and
+# CAP_DAC_READ_SEARCH (reading other processes' /proc/<pid>/exe needs them); that effect was NOT measured.
+CapabilityBoundingSet=CAP_BPF CAP_PERFMON CAP_NET_ADMIN CAP_SYS_RESOURCE
 
 [Install]
 WantedBy=multi-user.target
