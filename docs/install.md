@@ -36,6 +36,8 @@ Tagged releases publish both images (`linux/amd64` and `linux/arm64`) to `ghcr.i
 `ghcr.io/zyvorai/netra-agent`, signed with keyless cosign. To install a release rather than build one, see
 [Install from a release](../deploy/README.md#install-from-a-release).
 
+Without Kubernetes, run Netra as systemd services, Docker Compose or Podman Quadlet: see [`run-modes.md`](run-modes.md), and [`operations.md`](operations.md) for logs, backup, upgrade and uninstall.
+
 ## Standalone Helm install
 
 Generate independent API and agent credentials. The privileged **node agent

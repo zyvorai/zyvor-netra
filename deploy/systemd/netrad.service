@@ -1,0 +1,52 @@
+# Netra controller (netrad) as a hardened, unprivileged systemd service.
+# Install with scripts/install-systemd.sh; see docs/run-modes.md.
+[Unit]
+Description=Netra controller (netrad)
+Documentation=https://github.com/zyvorai/zyvor-netra/blob/main/docs/run-modes.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=netra
+Group=netra
+# Defaults first; the env file below overrides them.
+Environment=NETRA_STATE_FILE=/var/lib/netra/state.json
+Environment=NETRA_WEB_DIR=/usr/local/share/netra/web
+EnvironmentFile=/etc/netra/netrad.env
+# Refuse to start with the shipped placeholder keys.
+ExecStartPre=/bin/sh -c 'if grep -q "=REPLACE_ME" /etc/netra/netrad.env; then echo "netrad: set real keys in /etc/netra/netrad.env" >&2; exit 1; fi'
+ExecStart=/usr/local/bin/netrad
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+
+# /var/lib/netra, owned by the service user (state.json, metrics, auto-capture).
+StateDirectory=netra
+StateDirectoryMode=0750
+UMask=0077
+
+# Hardening: the controller needs no capability, no devices, no kernel access.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

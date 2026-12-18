@@ -1,0 +1,31 @@
+# Rootful Podman Quadlet for the Netra controller.
+# Copy to /etc/containers/systemd/, then: systemctl daemon-reload && systemctl start netra-controller
+# UNVERIFIED on Linux: see docs/run-modes.md. Needs Podman 4.4+ (5.x preferred).
+[Unit]
+Description=Netra controller (container)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+ContainerName=netra-controller
+Image=ghcr.io/zyvorai/netra:0.34.0
+EnvironmentFile=/etc/netra/controller.env
+Environment=NETRA_LISTEN=:30870
+Environment=NETRA_STATE_FILE=/var/lib/netra/state.json
+# Loopback only. Use 30870:30870 for remote agents, and add TLS.
+PublishPort=127.0.0.1:30870:30870
+Volume=/var/lib/netra:/var/lib/netra:Z
+User=65532
+Group=65532
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+
+[Service]
+# Hand the bind-mounted state directory to the container's user.
+ExecStartPre=/usr/bin/install -d -m 0750 -o 65532 -g 65532 /var/lib/netra
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

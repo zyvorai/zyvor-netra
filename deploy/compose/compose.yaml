@@ -1,0 +1,73 @@
+# Netra controller + node agent with Docker Compose (or podman compose).
+# UNVERIFIED on Linux: see docs/run-modes.md before relying on it.
+#
+#   cp controller.env.example controller.env && cp agent.env.example agent.env
+#   chmod 600 controller.env agent.env      # then replace every REPLACE_ME
+#   docker compose up -d
+#
+# Secrets live only in the two *.env files (git-ignored); nothing is baked in.
+name: netra
+
+services:
+  # Distroless images have no shell, so a one-shot helper hands the state volume
+  # to the controller's non-root user (65532).
+  state-init:
+    image: alpine:3.22
+    command: ["chown", "-R", "65532:65532", "/var/lib/netra"]
+    volumes:
+      - netra-state:/var/lib/netra
+    restart: "no"
+
+  controller:
+    image: ghcr.io/zyvorai/netra:0.34.0
+    depends_on:
+      state-init:
+        condition: service_completed_successfully
+    env_file: controller.env
+    environment:
+      NETRA_LISTEN: ":30870"
+      NETRA_STATE_FILE: /var/lib/netra/state.json
+    ports:
+      # Loopback only. Change to "30870:30870" for remote agents, and add TLS.
+      - "127.0.0.1:30870:30870"
+    volumes:
+      - netra-state:/var/lib/netra
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  agent:
+    image: ghcr.io/zyvorai/netra-agent:0.34.0
+    depends_on:
+      - controller
+    env_file: agent.env
+    # The agent loads and attaches eBPF programs and needs the host's PID,
+    # network and cgroup view, like the Kubernetes DaemonSet (privileged,
+    # hostNetwork).
+    privileged: true
+    pid: host
+    network_mode: host
+    cgroup: host
+    ulimits:
+      memlock: {soft: -1, hard: -1}
+    volumes:
+      # bpffs read-write so map pins land on the host and persist across restarts.
+      - type: bind
+        source: /sys/fs/bpf
+        target: /sys/fs/bpf
+        bind: {propagation: rshared}
+      - type: bind
+        source: /sys/fs/cgroup
+        target: /sys/fs/cgroup
+        read_only: true
+      - type: bind
+        source: /sys/kernel/tracing
+        target: /sys/kernel/tracing
+        read_only: true
+    restart: unless-stopped
+
+volumes:
+  netra-state:

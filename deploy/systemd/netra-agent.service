@@ -1,0 +1,48 @@
+# Netra node agent as a systemd service. It loads and attaches eBPF programs,
+# so it runs as root with the host PID/cgroup view (unlike netrad).
+# Install with scripts/install-systemd.sh; see docs/run-modes.md.
+[Unit]
+Description=Netra node agent (eBPF)
+Documentation=https://github.com/zyvorai/zyvor-netra/blob/main/docs/run-modes.md
+After=network-online.target netrad.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Environment=NETRA_BPF_PIN=/sys/fs/bpf/netra
+Environment=NETRA_BPF_OBJECT=/opt/netra/bpf/netra_tc.o
+Environment=NETRA_CGROUP_PATH=/sys/fs/cgroup
+EnvironmentFile=/etc/netra/netra-agent.env
+# Refuse to start with the shipped placeholder key.
+ExecStartPre=/bin/sh -c 'if grep -q "=REPLACE_ME" /etc/netra/netra-agent.env; then echo "netra-agent: set a real NETRA_AGENT_KEY in /etc/netra/netra-agent.env" >&2; exit 1; fi'
+# Read-only preflight: exits 2 when a required check fails, which blocks the start.
+ExecStartPre=/usr/local/bin/netra-doctor
+ExecStart=/usr/local/bin/netra-agent
+Restart=always
+RestartSec=5s
+TimeoutStopSec=30s
+
+# BPF map memory is accounted to RLIMIT_MEMLOCK; the default 8 MiB is too small.
+LimitMEMLOCK=infinity
+
+# Hardening that does not change what the agent can see. It deliberately keeps
+# the host /sys, /proc, PID and network namespaces. The pin directory persists
+# across restarts on purpose (see docs/run-modes.md, "BPF pins").
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectSystem=full
+LockPersonality=yes
+# Capability set, measured on a live Linux 7.0 host (systemd 259), one drop-in at a time, same 19 hooks and 17
+# metric collectors and no warnings each time:
+#   BPF + PERFMON + NET_ADMIN            works (the minimum)
+#   BPF + PERFMON                        fails: cgroup sockops/sendmsg programs cannot load (operation not permitted)
+#   unrestricted, or + SYS_ADMIN/PTRACE/DAC_READ_SEARCH   same result as the minimum
+# SYS_RESOURCE is kept for kernels before 5.11, where BPF memory is charged to RLIMIT_MEMLOCK (not tested here).
+# If you enable NETRA_PROCMETA_ENABLED or the exe-hash gate and see missing process data, add CAP_SYS_PTRACE and
+# CAP_DAC_READ_SEARCH (reading other processes' /proc/<pid>/exe needs them); that effect was NOT measured.
+CapabilityBoundingSet=CAP_BPF CAP_PERFMON CAP_NET_ADMIN CAP_SYS_RESOURCE
+
+[Install]
+WantedBy=multi-user.target
