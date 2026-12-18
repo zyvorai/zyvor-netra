@@ -66,6 +66,7 @@ docs/rate-insights.md     time-window rate baseline, exposure and remediation ru
 docs/high-availability.md HA runbook
 docs/host-readiness.md    netra-doctor host readiness runbook
 docs/run-modes.md         systemd, Docker Compose and Podman Quadlet run modes
+docs/operations.md        logs, backup, upgrade, rollback and uninstall on a host
 docs/drop-detective.md    conntrack + policy Drop Detective
 docs/kernel-network-diagnostics.md sysctl/counter correlation and safe tuning workflow
 docs/tcx-and-shield.md    TCX modes + XDP Shield
