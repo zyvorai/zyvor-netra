@@ -468,3 +468,37 @@ func TestDiskTierTornTailDoesNotMisalignAppends(t *testing.T) {
 		t.Fatalf("records misaligned after torn tail: %+v", got)
 	}
 }
+
+// A sample stamped far ahead of the clock must be refused. Before the guard it
+// became the series' newest time and every real sample after it was rejected as
+// out of order until the clock caught up.
+func TestFutureSampleDoesNotWedgeSeries(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	db, err := Open(Options{Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ser := cpuSeries("total")
+	if err := db.Append(Sample{Series: ser, T: now.Unix(), V: 1}); err != nil {
+		t.Fatal(err)
+	}
+	future := now.Add(30 * 24 * time.Hour).Unix()
+	if err := db.Append(Sample{Series: ser, T: future, V: 99}); !errors.Is(err, ErrFutureSample) {
+		t.Fatalf("future sample: got %v, want ErrFutureSample", err)
+	}
+	now = now.Add(time.Second)
+	if err := db.Append(Sample{Series: ser, T: now.Unix(), V: 2}); err != nil {
+		t.Fatalf("a real sample after the rejected one must still be stored: %v", err)
+	}
+	if p, ok := db.Last(ser.Key()); !ok || p.V != 2 {
+		t.Fatalf("last = %+v ok=%v, want V=2", p, ok)
+	}
+	// Small skew is tolerated; AppendBatch skips the bad one and stores the rest.
+	n, err := db.AppendBatch([]Sample{
+		{Series: ser, T: future, V: 7},
+		{Series: ser, T: now.Add(2 * time.Second).Unix(), V: 3},
+	})
+	if err != nil || n != 1 {
+		t.Fatalf("AppendBatch = %d, %v; want 1, nil", n, err)
+	}
+}
