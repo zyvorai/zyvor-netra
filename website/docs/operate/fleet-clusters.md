@@ -38,5 +38,5 @@ Helm: `fleet.clusterName`, `fleet.clusterTenant`, `fleet.peers`.
 
 Not SD-WAN. Axiom join can consume this later.
 
-See [fleet-tenants.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/fleet-tenants.md), [competitive-quantum.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/competitive-quantum.md),
+See [fleet-tenants.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/fleet-tenants.md), [competitive-quantum.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/research/competitive-quantum.md),
 [buyers guide](https://github.com/zyvorai/zyvor-netra/blob/main/docs/sales/buyers-guide.md).

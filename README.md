@@ -395,7 +395,7 @@ Rules: [docs/packetwolf.md](docs/packetwolf.md) · [Suite placement](https://zyv
 | Install and configure | [Install guide](docs/install.md) · [Helm/manifests](deploy/README.md) · [Host readiness](docs/host-readiness.md) · [systemd, Docker, Podman](docs/run-modes.md) · [Operate it](docs/operations.md) |
 | Operate it | [netractl](docs/netractl.md) · [High availability](docs/high-availability.md) |
 | Browse the code | [Repository layout](docs/repository-layout.md) · [CI](docs/ci.md) |
-| Evaluate it as a buyer | [Buyers guide](docs/sales/buyers-guide.md) · [Brochure and PDFs](docs/sales/) · [Resources](https://zyvorai.github.io/zyvor-netra/resources) |
+| Evaluate it as a buyer | [Buyers guide](docs/sales/buyers-guide.md) · [Brochure and PDFs](docs/sales) · [Resources](https://zyvorai.github.io/zyvor-netra/resources) |
 
 ---
 

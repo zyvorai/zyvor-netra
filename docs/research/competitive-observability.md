@@ -16,7 +16,7 @@ Not versus cloud SSE or perimeter NGFW. Those are already non-goals in
 |---|---|---|
 | Job | Stored flows, request metrics, sometimes traces and profiles | Live observe + node-stack diagnostics + leased emergency deny |
 | History | Hours or days of filterable flows (Relay, Loki, ClickHouse) | 7-day flow sidecar next to controller state, queryable by pod/peer/port. Not a column store |
-| L7 | HTTP status, gRPC, Kafka, Redis, SQL | Always-on: HTTP/1 Host, cleartext HTTP/1 status when the status line starts the packet, TLS SNI, DNS health, QUIC flag, well-known-port hints. Opt-in sampler (`NETRA_L7_SAMPLE`): Redis, SQL, Kafka requests, HTTP/2 and gRPC operation counts — allowlisted metadata only ([`l7-sampling.md`](l7-sampling.md)) |
+| L7 | HTTP status, gRPC, Kafka, Redis, SQL | Always-on: HTTP/1 Host, cleartext HTTP/1 status when the status line starts the packet, TLS SNI, DNS health, QUIC flag, well-known-port hints. Opt-in sampler (`NETRA_L7_SAMPLE`): Redis, SQL, Kafka requests, HTTP/2 and gRPC operation counts — allowlisted metadata only ([`l7-sampling.md`](../l7-sampling.md)) |
 | Process | A process on each connection | Comm and pid on a flow when TCP health matches that peer and port. No argv |
 | Payload | Some products keep bodies | Explicitly **no** payloads, argv, Secrets |
 
@@ -31,12 +31,12 @@ refused.
 
 | | **Netdata** | **Netra metrics platform** |
 |---|---|---|
-| Resolution | Per second, zero config | Per second, zero config ([`metrics.md`](metrics.md)) |
+| Resolution | Per second, zero config | Per second, zero config ([`metrics.md`](../metrics.md)) |
 | Storage | dbengine tiers on each agent and parent | Tier 0 on the agent (also the replay buffer); tiers 0/1/2 per node on netrad |
-| Collectors | Hundreds of plugins: host, containers, apps, databases, SNMP | Host, network stack, conntrack, cgroups, process groups, eBPF datapath, workload RED, nine app kinds plus any Prometheus endpoint ([`app-collectors.md`](app-collectors.md)) |
+| Collectors | Hundreds of plugins: host, containers, apps, databases, SNMP | Host, network stack, conntrack, cgroups, process groups, eBPF datapath, workload RED, nine app kinds plus any Prometheus endpoint ([`app-collectors.md`](../app-collectors.md)) |
 | Databases | Native PostgreSQL, MySQL and more | Through postgres_exporter / mysqld_exporter; no driver or DB credentials in the agent |
-| ML | Per-dimension k-means, anomaly rate, metric correlations | Same approach in stdlib Go, plus KS-based "what changed" ([`anomaly-detection.md`](anomaly-detection.md)) |
-| Alerts | Health config language, hundreds of stock alerts | Netdata-style rule YAML and expressions, over 40 stock rules including workload RED and eBPF drops ([`metric-alerts.md`](metric-alerts.md)) |
+| ML | Per-dimension k-means, anomaly rate, metric correlations | Same approach in stdlib Go, plus KS-based "what changed" ([`anomaly-detection.md`](../anomaly-detection.md)) |
+| Alerts | Health config language, hundreds of stock alerts | Netdata-style rule YAML and expressions, over 40 stock rules including workload RED and eBPF drops ([`metric-alerts.md`](../metric-alerts.md)) |
 | Process view | apps.plugin groups by process name and command line | Groups by kernel comm only; never argv, cmdline or environ |
 | Network evidence | Charts only | A chart window links to flows, drop reasons, TCP/DNS/HTTP boards and captures from the same eBPF datapath |
 | Workload context | Container and cgroup charts | Per-workload RED series from datapath counters, alerted and scored with no configuration |
@@ -53,7 +53,7 @@ Netdata plugin.
 - Node stack forensics: softnet, qdisc, sysctl audit, kernel drop reason
   names. Hubble-class tools show policy drops. They do not freeze host
   CPU, memory, and process tops beside the packets. See
-  [`tutorials/drop-incident-context.md`](tutorials/drop-incident-context.md).
+  [`tutorials/drop-incident-context.md`](../tutorials/drop-incident-context.md).
 - Observe-first plus a leased emergency control, without taking over
   Cilium maps.
 - Encrypted-traffic intel without decrypt (JA3/JA4, ECH, DoH/DoT).
@@ -71,7 +71,7 @@ sidecar file next to the controller state. The first sample of a flow
 is a baseline and is not stored. The baseline map itself is not in the
 file, so the first report after a restart starts a new baseline. It is
 not ClickHouse. See
-[`flow-log.md`](flow-log.md). Linux smoke:
+[`flow-log.md`](../flow-log.md). Linux smoke:
 `scripts/ci-flow-observe-veth.sh` (GitHub job `flow-observe-veth`).
 The live Connections sample is unchanged.
 
@@ -83,9 +83,9 @@ blocked packets plus TCP retransmission and RTO deltas. Duration is
 average TCP SRTT. Cleartext HTTP/1 status is counted when `HTTP/1.x NNN`
 starts the packet (`GET /api/v1/ebpf/l7` field `httpStatus`, RED
 `http5xx`). On the always-on path, HTTP/2, HTTP/3, and a status line
-split across packets stay invisible ([`l7-metadata.md`](l7-metadata.md)).
+split across packets stay invisible ([`l7-metadata.md`](../l7-metadata.md)).
 Opt-in sampling classifies HTTP/2 and gRPC from the first bytes of a
-connection ([`l7-sampling.md`](l7-sampling.md)); it is not wired into
+connection ([`l7-sampling.md`](../l7-sampling.md)); it is not wired into
 RED `http5xx`.
 
 ### 3. Protocol labels beyond HTTP Host
@@ -94,7 +94,7 @@ A flow record carries `appProtocol` when the destination port is a
 well-known mysql, postgres, redis, kafka, amqp, mongodb, grpc (50051),
 http, or https port. That is a hint, not a parser. gRPC on 443 stays
 `https` on the flow path. Separately, the opt-in L7 sampler
-([`l7-sampling.md`](l7-sampling.md)) classifies Redis, SQL, Kafka
+([`l7-sampling.md`](../l7-sampling.md)) classifies Redis, SQL, Kafka
 requests, HTTP/2 and gRPC from allowlisted header/operation fields —
 counts only, no paths, cookies or bodies. It does not replace the port
 hint on flow history.
@@ -104,7 +104,7 @@ hint on flow history.
 When TCP health has a live pid and comm for the same peer and port, the
 flow record copies them. Process metadata comm fills a gap if TCP health
 has a pid and no comm. No argv, no cmdline. Kernel `kfree_skb` drops
-stay reason counts with no 5-tuple ([`drop-diagnostics.md`](drop-diagnostics.md)).
+stay reason counts with no 5-tuple ([`drop-diagnostics.md`](../drop-diagnostics.md)).
 
 ### 5. Service-path traces
 
@@ -112,7 +112,7 @@ stay reason counts with no 5-tuple ([`drop-diagnostics.md`](drop-diagnostics.md)
 IP is a known pod, that pod's next egress within 5 seconds becomes a
 child span. This is inferred and can be wrong. No traceparent is
 propagated. `format=otlp-trace` is still one parentless span per blocked
-event ([`siem-export.md`](siem-export.md)).
+event ([`siem-export.md`](../siem-export.md)).
 
 ### 6. Bounded kernel stack
 
@@ -140,7 +140,7 @@ Filterable history is the flow API, not the metrics scrape.
 ## Still not done
 
 - HTTP/3, TCP reassembly, and any HTTP status line that does not start the packet.
-- Sampled HTTP/2 still lacks per-connection HPACK state and CONTINUATION handling; Kafka responses are not classified ([`l7-sampling.md`](l7-sampling.md)).
+- Sampled HTTP/2 still lacks per-connection HPACK state and CONTINUATION handling; Kafka responses are not classified ([`l7-sampling.md`](../l7-sampling.md)).
 - Flow history past 7 days, or a column-store warehouse (optional SQLite backend raises the local ceiling; not ClickHouse).
 - User-space CPU flame graphs (`wchan` is one kernel wait symbol, not a graph).
 - Application journal collection (kernel-net and OOM lines only).
@@ -149,26 +149,26 @@ Filterable history is the flow API, not the metrics scrape.
 
 Decrypting to inspect or store content, DLP, argv/cmdline, payload bodies, ZTNA, and a
 cloud proxy. Pixie and SSE products win those by collecting what Netra refuses. Copying them
-would break the boundary in [`p0-p5-surfaces.md`](p0-p5-surfaces.md).
+would break the boundary in [`p0-p5-surfaces.md`](../p0-p5-surfaces.md).
 
-One deliberate, opt-in exception to "no decrypt": [`tls-plaintext.md`](tls-plaintext.md) reads
+One deliberate, opt-in exception to "no decrypt": [`tls-plaintext.md`](../tls-plaintext.md) reads
 application plaintext at OpenSSL's `SSL_write`/`SSL_read` so HTTPS gets the same bounded operation
-counts as [`l7-sampling.md`](l7-sampling.md). It is off by default, can be limited to named
+counts as [`l7-sampling.md`](../l7-sampling.md). It is off by default, can be limited to named
 processes in the kernel, and exports only method, host and status: never a path, header, cookie,
 token or body. It does not intercept TLS, hold keys, or store content.
 
 PacketWolf remains the Cilium-side durable policy and Hubble consumer.
-Netra should not grow a second Hubble. See [`packetwolf.md`](packetwolf.md).
+Netra should not grow a second Hubble. See [`packetwolf.md`](../packetwolf.md).
 
 ## See also
 
-- [flow-log.md](flow-log.md) — queryable flow history, RED, traces
-- [metrics.md](metrics.md) — per-second metrics, anomalies, metric alerts
-- [p0-p5-surfaces.md](p0-p5-surfaces.md) — shipped observe catalog
+- [flow-log.md](../flow-log.md) — queryable flow history, RED, traces
+- [metrics.md](../metrics.md) — per-second metrics, anomalies, metric alerts
+- [p0-p5-surfaces.md](../p0-p5-surfaces.md) — shipped observe catalog
 - [competitive-sse.md](competitive-sse.md) — cloud SSE / Zero Trust, out of scope
 - [competitive-quantum.md](competitive-quantum.md) — perimeter NGFW, out of scope
-- [investigation-ux.md](investigation-ux.md) — live connection sample
-- [l7-metadata.md](l7-metadata.md) — what always-on L7 is and is not
-- [l7-sampling.md](l7-sampling.md) — opt-in Redis/SQL/Kafka/HTTP2/gRPC sampling
-- [experience.md](experience.md) — workload score, not APM
-- [tutorials/drop-incident-context.md](tutorials/drop-incident-context.md) — host snapshot at drop time
+- [investigation-ux.md](../investigation-ux.md) — live connection sample
+- [l7-metadata.md](../l7-metadata.md) — what always-on L7 is and is not
+- [l7-sampling.md](../l7-sampling.md) — opt-in Redis/SQL/Kafka/HTTP2/gRPC sampling
+- [experience.md](../experience.md) — workload score, not APM
+- [tutorials/drop-incident-context.md](../tutorials/drop-incident-context.md) — host snapshot at drop time

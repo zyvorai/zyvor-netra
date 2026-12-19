@@ -23,4 +23,4 @@ netractl insights identity-drafts
 Use PacketWolf or a leased Netra allow for incidents only.
 
 See [zero-trust.md](zero-trust.md), [policy-packs.md](policy-packs.md),
-[competitive-sse.md](competitive-sse.md), [buyers guide](sales/buyers-guide.md).
+[competitive-sse.md](research/competitive-sse.md), [buyers guide](sales/buyers-guide.md).

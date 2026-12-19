@@ -73,24 +73,24 @@ flowchart TB
 
 ### P3 — Highest buyer overlap without becoming SSE (implemented)
 
-1. **Shadow SaaS board** — [`shadow-saas.md`](shadow-saas.md).
-2. **Workload digital-experience scorecard** — [`experience.md`](experience.md).
-3. **Destination risk scoring** — [`destination-risk.md`](destination-risk.md).
+1. **Shadow SaaS board** — [`shadow-saas.md`](../shadow-saas.md).
+2. **Workload digital-experience scorecard** — [`experience.md`](../experience.md).
+3. **Destination risk scoring** — [`destination-risk.md`](../destination-risk.md).
 4. **Always-on JA3** — datapath via `bpf/netra_tlsfp.c` (+ capture);
-   [`tls-fingerprints.md`](tls-fingerprints.md).
+   [`tls-fingerprints.md`](../tls-fingerprints.md).
 
 ### P4 — Differentiation / suite (implemented)
 
-5. **Sanctioned-app policy packs** — review-only Cilium/CNP drafts from allow-listed hosts. See [`policy-packs.md`](policy-packs.md).
-6. **Partner / MSSP multi-tenant read views** — tenant labels on fleet clusters. See [`fleet-tenants.md`](fleet-tenants.md).
-7. **Workload identity drafts** — ServiceAccount / label identity → review-only ZT drafts. See [`identity-drafts.md`](identity-drafts.md).
+5. **Sanctioned-app policy packs** — review-only Cilium/CNP drafts from allow-listed hosts. See [`policy-packs.md`](../policy-packs.md).
+6. **Partner / MSSP multi-tenant read views** — tenant labels on fleet clusters. See [`fleet-tenants.md`](../fleet-tenants.md).
+7. **Workload identity drafts** — ServiceAccount / label identity → review-only ZT drafts. See [`identity-drafts.md`](../identity-drafts.md).
 
 ### P5 — Residual metadata fit (implemented)
 
-8. **JA3 risk + ECH/missing-SNI boards** — datapath ClientHello samples + capture; no decrypt. See [`p5-surfaces.md`](p5-surfaces.md), [`tls-fingerprints.md`](tls-fingerprints.md).
-9. **DNS/C2 domain intel** — suffix match + heuristics. See [`p5-surfaces.md`](p5-surfaces.md).
-10. **Exfil fan-out heuristics** — not DLP. See [`p5-surfaces.md`](p5-surfaces.md).
-11. **Lateral playbooks + category deny drafts** — review-only. See [`p5-surfaces.md`](p5-surfaces.md).
+8. **JA3 risk + ECH/missing-SNI boards** — datapath ClientHello samples + capture; no decrypt. See [`p5-surfaces.md`](../p5-surfaces.md), [`tls-fingerprints.md`](../tls-fingerprints.md).
+9. **DNS/C2 domain intel** — suffix match + heuristics. See [`p5-surfaces.md`](../p5-surfaces.md).
+10. **Exfil fan-out heuristics** — not DLP. See [`p5-surfaces.md`](../p5-surfaces.md).
+11. **Lateral playbooks + category deny drafts** — review-only. See [`p5-surfaces.md`](../p5-surfaces.md).
 
 ## Explicit non-goals (leave to SSE/ZT vendors or PacketWolf)
 
@@ -102,9 +102,9 @@ flowchart TB
 
 ## See also
 
-- [p0-p5-surfaces.md](p0-p5-surfaces.md) — full feature catalog + UX wiring  
-- [sales/buyers-guide.md](sales/buyers-guide.md) — buyer evaluation narrative  
+- [p0-p5-surfaces.md](../p0-p5-surfaces.md) — full feature catalog + UX wiring  
+- [sales/buyers-guide.md](../sales/buyers-guide.md) — buyer evaluation narrative  
 - [competitive-quantum.md](competitive-quantum.md) — perimeter NGFW fit
 - [competitive-observability.md](competitive-observability.md) — eBPF NPM / APM gaps  
-- [packetwolf.md](packetwolf.md) — durable microseg ownership  
-- [ai-destinations.md](ai-destinations.md), [app-categories.md](app-categories.md), [microseg.md](microseg.md)
+- [packetwolf.md](../packetwolf.md) — durable microseg ownership  
+- [ai-destinations.md](../ai-destinations.md), [app-categories.md](../app-categories.md), [microseg.md](../microseg.md)

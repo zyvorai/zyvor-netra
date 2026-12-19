@@ -10,7 +10,7 @@ netractl insights volume-shift     --baseline-mode same-time
 
 `GET /api/v1/insights/dependency-drift` and `GET /api/v1/insights/volume-shift` (viewer role; a scoped principal sees only its namespaces, as for `GET /api/v1/flows/history`). MCP: `netra_insights_dependency_drift`, `netra_insights_volume_shift`. Console: **Flow Drift**.
 
-These were prompted by what comparable products do with flow data: ntopng's new-host, unusual-destination and unexpected-volume baseline alerts, and the Hubble service map's role in seeing what a workload talks to before a policy is enforced. See [`RESEARCH-round4.md`](RESEARCH-round4.md).
+These were prompted by what comparable products do with flow data: ntopng's new-host, unusual-destination and unexpected-volume baseline alerts, and the Hubble service map's role in seeing what a workload talks to before a policy is enforced. See [`RESEARCH-round4.md`](research/RESEARCH-round4.md).
 
 ## Dependency drift
 

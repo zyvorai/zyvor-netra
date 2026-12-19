@@ -41,4 +41,4 @@ Rate, errors, and duration over a window are a separate board, not this score. `
 - Metadata and kernel counters only — not synthetic user journeys  
 - Not a replacement for APM traces  
 
-See [competitive-sse.md](competitive-sse.md), [buyers guide](sales/buyers-guide.md).
+See [competitive-sse.md](research/competitive-sse.md), [buyers guide](sales/buyers-guide.md).

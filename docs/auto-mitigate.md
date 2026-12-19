@@ -59,4 +59,4 @@ the previous reading:
 [`p0-p5-surfaces.md`](p0-p5-surfaces.md).
 
 See also: [scan-detect.md](scan-detect.md), [tcx-and-shield.md](tcx-and-shield.md),
-[competitive-quantum.md](competitive-quantum.md), [buyers guide](sales/buyers-guide.md).
+[competitive-quantum.md](research/competitive-quantum.md), [buyers guide](sales/buyers-guide.md).

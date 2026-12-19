@@ -28,4 +28,4 @@ netractl insights policy-packs
 **UX:** Threat boards → Policy packs.
 
 Pairs with [shadow-saas.md](shadow-saas.md) (unsanctioned board) and
-[competitive-sse.md](competitive-sse.md), [buyers guide](sales/buyers-guide.md).
+[competitive-sse.md](research/competitive-sse.md), [buyers guide](sales/buyers-guide.md).

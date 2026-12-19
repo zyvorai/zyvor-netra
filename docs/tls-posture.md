@@ -24,6 +24,6 @@ The summary gives the version histogram, the share of hellos that offer TLS 1.3,
 ## What it is not
 
 - It is the **offered** maximum, not the negotiated version. A client offering TLS 1.3 may be served 1.2 by an old server; that needs the ServerHello, which is not collected.
-- No certificate (expiry, chain, self-signed, wildcard) and no cipher-suite list: Netra keeps the JA3 and JA4 hashes, the cipher and extension counts, the SNI and the ECH flag. TLS 1.3 encrypts the certificate, so a passive observer cannot read it. Products that report weak ciphers and expiring certificates (ExtraHop, Zeek, ntopng) see the server side; see [`RESEARCH-vendors-network.md`](RESEARCH-vendors-network.md).
+- No certificate (expiry, chain, self-signed, wildcard) and no cipher-suite list: Netra keeps the JA3 and JA4 hashes, the cipher and extension counts, the SNI and the ECH flag. TLS 1.3 encrypts the certificate, so a passive observer cannot read it. Products that report weak ciphers and expiring certificates (ExtraHop, Zeek, ntopng) see the server side; see [`RESEARCH-vendors-network.md`](research/RESEARCH-vendors-network.md).
 - The fingerprints are rate-limited single-packet samples: counts are samples, and a quiet result is not proof a workload has no legacy client.
 - A scoped principal sees only fingerprints from its own namespaces.

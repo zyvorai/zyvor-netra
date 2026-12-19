@@ -26,4 +26,4 @@ netractl insights destination-risk
 
 **UX:** Threat boards → Destination risk. Pairs with [`prevention-report.md`](prevention-report.md).
 
-See [competitive-sse.md](competitive-sse.md), [buyers guide](sales/buyers-guide.md).
+See [competitive-sse.md](research/competitive-sse.md), [buyers guide](sales/buyers-guide.md).

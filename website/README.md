@@ -22,7 +22,7 @@ Screenshots and the demo GIF are **not** duplicated into `website/static/` — `
 
 ## Sales / buyer downloads
 
-Canonical copies for **GitHub repo browsing** live in [`docs/sales/`](../docs/sales/)
+Canonical copies for **GitHub repo browsing** live in [`docs/sales/`](../docs/sales)
 (buyers guide markdown + PDF/PPTX/DOCX). The same binaries are also under
 `website/static/sales/` so GitHub Pages can serve them at `/netra/sales/...`.
 The Resources page (`/resources`) links the Pages URLs for download.
