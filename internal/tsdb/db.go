@@ -27,6 +27,12 @@ const (
 // of its series.
 var ErrOutOfOrder = errors.New("tsdb: sample out of order")
 
+// ErrFutureSample is returned when a sample is stamped further ahead of the
+// clock than Options.MaxFutureSkew allows. Storing it would set the series'
+// newest time to that value and reject every real sample until the clock
+// caught up (a node with a wrong clock could wedge a series for days).
+var ErrFutureSample = errors.New("tsdb: sample stamped in the future")
+
 // ErrSeriesLimit is returned when a new series would exceed MaxSeries.
 var ErrSeriesLimit = errors.New("tsdb: series limit reached")
 
@@ -45,6 +51,11 @@ type Options struct {
 	// series when Dir is empty.
 	MemTier1Rows int // default 1440 (one day)
 	MemTier2Rows int // default 168 (one week)
+	// MaxFutureSkew is how far past the local clock a sample may be stamped
+	// before Append rejects it with ErrFutureSample. Default 5m.
+	MaxFutureSkew time.Duration
+	// Now overrides the clock, for tests. Default time.Now.
+	Now func() time.Time
 }
 
 func (o *Options) defaults() {
@@ -68,6 +79,12 @@ func (o *Options) defaults() {
 	}
 	if o.MemTier2Rows <= 0 {
 		o.MemTier2Rows = 168
+	}
+	if o.MaxFutureSkew <= 0 {
+		o.MaxFutureSkew = 5 * time.Minute
+	}
+	if o.Now == nil {
+		o.Now = time.Now
 	}
 }
 
@@ -222,6 +239,9 @@ func (db *DB) getOrCreate(meta Series) (*series, error) {
 
 // Append stores one sample.
 func (db *DB) Append(smp Sample) error {
+	if smp.T > db.opts.Now().Add(db.opts.MaxFutureSkew).Unix() {
+		return ErrFutureSample
+	}
 	s, err := db.getOrCreate(smp.Series)
 	if err != nil {
 		return err
@@ -261,8 +281,8 @@ func (db *DB) Append(smp Sample) error {
 	return firstErr
 }
 
-// AppendBatch stores samples, skipping out-of-order ones. It returns the
-// number stored and the first error that was not ErrOutOfOrder.
+// AppendBatch stores samples, skipping out-of-order and future-stamped ones. It
+// returns the number stored and the first error that was neither.
 func (db *DB) AppendBatch(samples []Sample) (int, error) {
 	n := 0
 	var first error
@@ -271,7 +291,7 @@ func (db *DB) AppendBatch(samples []Sample) (int, error) {
 		switch {
 		case err == nil:
 			n++
-		case errors.Is(err, ErrOutOfOrder):
+		case errors.Is(err, ErrOutOfOrder), errors.Is(err, ErrFutureSample):
 		case first == nil:
 			first = err
 		}
