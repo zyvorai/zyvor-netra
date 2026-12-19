@@ -16,7 +16,7 @@ Operators inspect **desired** map contents (deny/allow/rate/policy) with
 That is the control-plane inventory agents reconcile; it is not a raw
 kernel `bpftool` dump.
 
-Netra’s place next to PacketWolf (suite counterparts, not a wired pipeline) is documented in [Suite placement (PacketWolf)](./packetwolf.md).
+Netra’s place next to PacketWolf (suite counterparts, not a wired pipeline) is documented in [Suite placement (PacketWolf)](packetwolf.md).
 
 ## Repository layout
 

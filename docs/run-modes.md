@@ -19,7 +19,7 @@ The systemd units refuse to start while a `=REPLACE_ME` placeholder remains in t
 
 ## systemd
 
-Files: [`deploy/systemd/`](../deploy/systemd/) and [`scripts/install-systemd.sh`](../scripts/install-systemd.sh).
+Files: [`deploy/systemd/`](../deploy/systemd) and [`scripts/install-systemd.sh`](../scripts/install-systemd.sh).
 
 ```bash
 make build bpf && npm --prefix web run build   # binaries, eBPF objects, web UI
@@ -49,7 +49,7 @@ Never remove pins outside `/sys/fs/bpf/netra`; they may belong to Cilium.
 
 ## Docker Compose
 
-Files: [`deploy/compose/`](../deploy/compose/) (`compose.yaml`, `controller.env.example`, `agent.env.example`). Images are `ghcr.io/zyvorai/netra` and `ghcr.io/zyvorai/netra-agent`.
+Files: [`deploy/compose/`](../deploy/compose) (`compose.yaml`, `controller.env.example`, `agent.env.example`). Images are `ghcr.io/zyvorai/netra` and `ghcr.io/zyvorai/netra-agent`.
 
 ```bash
 cd deploy/compose
@@ -62,7 +62,7 @@ The controller runs non-root (65532), read-only, with all capabilities dropped, 
 
 ## Podman Quadlet (rootful)
 
-Files: [`deploy/quadlet/`](../deploy/quadlet/). Rootless Podman cannot load these programs.
+Files: [`deploy/quadlet/`](../deploy/quadlet). Rootless Podman cannot load these programs.
 
 ```bash
 sudo install -d -m 755 /etc/netra

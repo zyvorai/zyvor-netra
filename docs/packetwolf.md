@@ -79,8 +79,8 @@ Operator guidance for east-west ownership: `GET /api/v1/insights/microseg` (`doc
 
 ## See also
 
-- [competitive-quantum.md](competitive-quantum.md) — perimeter NGFW → Netra fit gaps (internal)
-- [competitive-sse.md](competitive-sse.md) — cloud SSE / Zero Trust → Netra fit gaps (internal)
+- [competitive-quantum.md](research/competitive-quantum.md) — perimeter NGFW → Netra fit gaps (internal)
+- [competitive-sse.md](research/competitive-sse.md) — cloud SSE / Zero Trust → Netra fit gaps (internal)
 - [standalone-ebpf.md](standalone-ebpf.md) — Netra hook/map model
 - [website architecture](../website/docs/core-concepts/architecture.md) — controller + agent layout
 - [zyvor.dev/packetwolf](https://zyvor.dev/packetwolf) — PacketWolf product page

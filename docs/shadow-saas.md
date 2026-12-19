@@ -36,4 +36,4 @@ shadow findings.
 
 Pairs with [`policy-packs.md`](policy-packs.md) (sanctioned allow drafts).
 
-See [competitive-sse.md](competitive-sse.md), [buyers guide](sales/buyers-guide.md).
+See [competitive-sse.md](research/competitive-sse.md), [buyers guide](sales/buyers-guide.md).

@@ -23,5 +23,5 @@ SNI deny entries for currently observed hosts only.
 **UX:** Threat boards → AI destinations (board id `ainet`). MCP resource `netra://ebpf/ai-destinations` and tool `netra_ebpf_ai_destinations`. Parent catalog:
 [`p0-p5-surfaces.md`](p0-p5-surfaces.md).
 
-See also: [competitive-quantum.md](competitive-quantum.md), [l7-metadata.md](l7-metadata.md),
+See also: [competitive-quantum.md](research/competitive-quantum.md), [l7-metadata.md](l7-metadata.md),
 [buyers guide](sales/buyers-guide.md).

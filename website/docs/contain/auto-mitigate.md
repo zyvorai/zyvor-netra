@@ -65,4 +65,4 @@ the previous reading:
 [`p0-p5-surfaces.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/p0-p5-surfaces.md).
 
 See also: [scan-detect.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/scan-detect.md), [tcx-and-shield.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/tcx-and-shield.md),
-[competitive-quantum.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/competitive-quantum.md), [buyers guide](https://github.com/zyvorai/zyvor-netra/blob/main/docs/sales/buyers-guide.md).
+[competitive-quantum.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/research/competitive-quantum.md), [buyers guide](https://github.com/zyvorai/zyvor-netra/blob/main/docs/sales/buyers-guide.md).

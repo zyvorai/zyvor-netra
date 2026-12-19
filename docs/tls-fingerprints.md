@@ -93,5 +93,5 @@ netractl ebpf encrypted-dns
 - ECH / missing SNI — [`p5-surfaces.md`](p5-surfaces.md)  
 - JA3 risk — same fingerprint store, ranked  
 
-See also: [l7-metadata.md](l7-metadata.md), [competitive-quantum.md](competitive-quantum.md),
+See also: [l7-metadata.md](l7-metadata.md), [competitive-quantum.md](research/competitive-quantum.md),
 [capture.md](capture.md), [buyers guide](sales/buyers-guide.md).

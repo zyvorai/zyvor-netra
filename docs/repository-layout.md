@@ -98,7 +98,7 @@ docs/app-categories.md            App / category catalog
 docs/auth-oidc-rbac.md            OIDC login, roles, and a locked-down `/metrics`
 docs/blast-radius.md              Multi-hop blast radius (`internal/insights.BlastRadius`)
 docs/capability-gated-deny.md     Capability-gated socket deny
-docs/competitive-sse.md           Cloud SSE / Zero Trust → Netra feature gaps
+docs/research/competitive-sse.md           Cloud SSE / Zero Trust → Netra feature gaps
 docs/compliance.md                Compliance packs
 docs/destination-risk.md          Destination risk scoring
 docs/drop-explain.md              Unified Drop Explain
@@ -131,6 +131,6 @@ docs/tls-plaintext.md             TLS plaintext sampling (OpenSSL uprobes)
 docs/udp-flow-health.md           UDP flow health beyond DNS
 docs/workload-metrics-slo.md      Per-workload metrics, SLOs, and Prometheus Operator objects
 docs/zero-trust.md                Zero Trust suggestions (review-only)
-docs/competitive-observability.md  shipped observe versus Hubble-class and eBPF APM peers
+docs/research/competitive-observability.md  shipped observe versus Hubble-class and eBPF APM peers
 docs/ci.md                     every CI job, the use case it proves, its script and how to run it locally
 ```

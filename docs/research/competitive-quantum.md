@@ -6,7 +6,7 @@ GenAI/MCP destination security, volumetric DDoS, IoT/OT gateways).
 
 Netra should **not** become an NGFW. Gaps below are filtered to what fits
 Netra’s mandate (observe-first eBPF + leased emergency deny) and what
-[PacketWolf](packetwolf.md) may own instead.
+[PacketWolf](../packetwolf.md) may own instead.
 
 ## Positioning
 
@@ -39,26 +39,26 @@ Netra’s mandate (observe-first eBPF + leased emergency deny) and what
 
 ### P0 — Table stakes that fit Netra (implemented)
 
-1. **Live threat-intel pipeline** — ingest list → match live flows → alert/hits + optional leased deny. See [`threat-intel.md`](threat-intel.md).
-2. **AI / MCP / LLM SaaS traffic awareness** — SNI/Host catalog match; optional leased deny. See [`ai-destinations.md`](ai-destinations.md).
-3. **Stronger volumetric mitigation** — SYN-flood findings → optional leased SYN-drop + notify. See [`auto-mitigate.md`](auto-mitigate.md).
+1. **Live threat-intel pipeline** — ingest list → match live flows → alert/hits + optional leased deny. See [`threat-intel.md`](../threat-intel.md).
+2. **AI / MCP / LLM SaaS traffic awareness** — SNI/Host catalog match; optional leased deny. See [`ai-destinations.md`](../ai-destinations.md).
+3. **Stronger volumetric mitigation** — SYN-flood findings → optional leased SYN-drop + notify. See [`auto-mitigate.md`](../auto-mitigate.md).
 
 ### P1 — Differentiation without becoming an NGFW (implemented)
 
-4. **TLS fingerprinting (JA3/JA4) + DoH/DoT visibility** — always-on datapath (`bpf/netra_tlsfp.c`) + capture-stream JA3/JA4; DoT port 853 + DoH host catalog. See [`tls-fingerprints.md`](tls-fingerprints.md).
-5. **Fleet / multi-cluster Netra** — `GET /api/v1/fleet/clusters` + `NETRA_FLEET_PEERS`. See [`fleet-clusters.md`](fleet-clusters.md).
-6. **Identity-aware Zero Trust suggestions** — review-only drafts. See [`zero-trust.md`](zero-trust.md).
-7. **Threat-prevention-style effectiveness reporting** — coverage snapshot. See [`prevention-report.md`](prevention-report.md).
+4. **TLS fingerprinting (JA3/JA4) + DoH/DoT visibility** — always-on datapath (`bpf/netra_tlsfp.c`) + capture-stream JA3/JA4; DoT port 853 + DoH host catalog. See [`tls-fingerprints.md`](../tls-fingerprints.md).
+5. **Fleet / multi-cluster Netra** — `GET /api/v1/fleet/clusters` + `NETRA_FLEET_PEERS`. See [`fleet-clusters.md`](../fleet-clusters.md).
+6. **Identity-aware Zero Trust suggestions** — review-only drafts. See [`zero-trust.md`](../zero-trust.md).
+7. **Threat-prevention-style effectiveness reporting** — coverage snapshot. See [`prevention-report.md`](../prevention-report.md).
 
 ### P2 — Nice-to-have / suite-owned (implemented)
 
-8. **App/category catalog** — heuristic CDN/SaaS labels. See [`app-categories.md`](app-categories.md).
-9. **Compliance packs** — CIS-inspired network hardening from sysctl-audit. See [`compliance.md`](compliance.md).
-10. **East-west microseg guidance** — PacketWolf on Cilium; Netra lease drafts otherwise. See [`microseg.md`](microseg.md).
+8. **App/category catalog** — heuristic CDN/SaaS labels. See [`app-categories.md`](../app-categories.md).
+9. **Compliance packs** — CIS-inspired network hardening from sysctl-audit. See [`compliance.md`](../compliance.md).
+10. **East-west microseg guidance** — PacketWolf on Cilium; Netra lease drafts otherwise. See [`microseg.md`](../microseg.md).
 
 ### P5 — Residual metadata fit (implemented)
 
-See [`p5-surfaces.md`](p5-surfaces.md) and [`competitive-sse.md`](competitive-sse.md)
+See [`p5-surfaces.md`](../p5-surfaces.md) and [`competitive-sse.md`](competitive-sse.md)
 (JA3 risk, DNS/C2 intel, ECH blindness, exfil heuristics, lateral playbooks,
 category deny drafts, tenant risk scores).
 
@@ -73,10 +73,10 @@ category deny drafts, tenant risk scores).
 
 ## See also
 
-- [p0-p5-surfaces.md](p0-p5-surfaces.md) — full feature catalog + UX wiring
-- [sales/buyers-guide.md](sales/buyers-guide.md) — buyer evaluation narrative
+- [p0-p5-surfaces.md](../p0-p5-surfaces.md) — full feature catalog + UX wiring
+- [sales/buyers-guide.md](../sales/buyers-guide.md) — buyer evaluation narrative
 - [competitive-sse.md](competitive-sse.md) — cloud SSE / Zero Trust fit gaps
 - [competitive-observability.md](competitive-observability.md) — eBPF NPM / APM gaps
-- [packetwolf.md](packetwolf.md) — suite co-existence
-- [firewall.md](firewall.md) — leased deny model
-- [AGENTS.md](../AGENTS.md) — hard boundaries for contributors
+- [packetwolf.md](../packetwolf.md) — suite co-existence
+- [firewall.md](../firewall.md) — leased deny model
+- [AGENTS.md](../../AGENTS.md) — hard boundaries for contributors

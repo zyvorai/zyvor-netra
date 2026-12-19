@@ -25,5 +25,5 @@ netractl report prevention
 
 **UX:** Threat boards → Prevention report; Briefing page.
 
-See [competitive-quantum.md](competitive-quantum.md), [threat-intel.md](threat-intel.md),
+See [competitive-quantum.md](research/competitive-quantum.md), [threat-intel.md](threat-intel.md),
 [buyers guide](sales/buyers-guide.md).

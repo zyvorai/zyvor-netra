@@ -47,7 +47,7 @@ Fails open when the lease expires (same as every other deny).
 **UX:** Threat boards → Threat intel feed / DNS intel hits. Parent catalog:
 [`p0-p5-surfaces.md`](p0-p5-surfaces.md).
 
-See also: [competitive-quantum.md](competitive-quantum.md), [firewall.md](firewall.md),
+See also: [competitive-quantum.md](research/competitive-quantum.md), [firewall.md](firewall.md),
 [buyers guide](sales/buyers-guide.md).
 
 ## Feed history, expiry and refresh

@@ -20,4 +20,4 @@ There is no Netra↔PacketWolf API sync, shared CRD, or required install pair to
 
 Full co-existence rules: repository [`docs/packetwolf.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/packetwolf.md).
 
-**Next:** [Architecture](./architecture.md) · [Security](../security.md) · [zyvor.dev/packetwolf](https://zyvor.dev/packetwolf)
+**Next:** [Architecture](architecture.md) · [Security](../security.md) · [zyvor.dev/packetwolf](https://zyvor.dev/packetwolf)

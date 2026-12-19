@@ -5,9 +5,9 @@ Zero Trust **without** becoming either. This catalog documents every
 surface shipped under that program: what it does, how it works, where it
 shows up in the UX, and what it deliberately does **not** do.
 
-Strategy maps: [`competitive-quantum.md`](competitive-quantum.md) (NGFW),
-[`competitive-sse.md`](competitive-sse.md) (SSE/ZT),
-[`competitive-observability.md`](competitive-observability.md) (eBPF NPM/APM peers) and [`flow-log.md`](flow-log.md) (queryable history, RED, traces). Buyers: [`sales/buyers-guide.md`](sales/buyers-guide.md).
+Strategy maps: [`competitive-quantum.md`](research/competitive-quantum.md) (NGFW),
+[`competitive-sse.md`](research/competitive-sse.md) (SSE/ZT),
+[`competitive-observability.md`](research/competitive-observability.md) (eBPF NPM/APM peers) and [`flow-log.md`](flow-log.md) (queryable history, RED, traces). Buyers: [`sales/buyers-guide.md`](sales/buyers-guide.md).
 
 ## Hard boundaries (every surface)
 

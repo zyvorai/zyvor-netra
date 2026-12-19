@@ -42,4 +42,4 @@ Needs the metrics platform (`NETRA_METRICS_ENABLED=true`) and an agent new enoug
 
 ## Vendor context
 
-Capacity alerts are common; a forecast to exhaustion is an operations feature of monitoring tools rather than of NDR or DDoS products. See [`RESEARCH-vendors-network.md`](RESEARCH-vendors-network.md).
+Capacity alerts are common; a forecast to exhaustion is an operations feature of monitoring tools rather than of NDR or DDoS products. See [`RESEARCH-vendors-network.md`](research/RESEARCH-vendors-network.md).
