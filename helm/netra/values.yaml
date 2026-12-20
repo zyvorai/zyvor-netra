@@ -5,6 +5,8 @@ image:
 agentImage:
   repository: ghcr.io/zyvorai/netra-agent
   tag: "0.34.0"
+# Pull secrets for a private registry. On EKS, pulling from ECR needs none: the node role does it.
+imagePullSecrets: []
 replicaCount: 1
 ha:
   enabled: false
@@ -210,6 +212,8 @@ alerting:
     maxSessionMb: 50
 service:
   type: ClusterIP
+  # Annotations on the Service, e.g. an AWS Load Balancer Controller NLB when type is LoadBalancer.
+  annotations: {}
   port: 30870
   nodePort: null
 # Setura Gateway in front of the API/UI, through Gateway API (works with any

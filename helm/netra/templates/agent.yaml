@@ -13,6 +13,10 @@ spec:
         app.kubernetes.io/name: netra-agent
     spec:
       serviceAccountName: netra-agent
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       automountServiceAccountToken: false
       hostNetwork: true
       {{- if or .Values.agent.procMetaEnabled (and .Values.agent.tlsUprobes (ne (.Values.agent.tlsUprobes | toString) "off")) .Values.metricsPlatform.apps.discovery }}
