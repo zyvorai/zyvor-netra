@@ -11,7 +11,7 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
 	github.com/mdlayher/packet v1.2.0
-	github.com/snowflakedb/gosnowflake/v2 v2.4.0
+	github.com/snowflakedb/gosnowflake/v2 v2.4.1
 	github.com/vishvananda/netlink v1.3.2-0.20261027142342-e536899290fe
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/crypto v0.62.0
