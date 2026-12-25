@@ -61,6 +61,7 @@ type RuleEdit struct {
 
 type Store struct {
 	mu                    sync.RWMutex
+	denyGuard             DenyGuard
 	config                models.EBPFFastPathConfig
 	agents                map[string]models.AgentReport
 	audit                 []models.AuditEvent
@@ -466,7 +467,7 @@ func (s *Store) CaptureHistory(limit int) []models.CaptureHistoryEntry {
 	return out
 }
 
-func (s *Store) AddBlocked(ip, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddBlocked(ip, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.config.BlockedIPv4 {
@@ -478,6 +479,9 @@ func (s *Store) AddBlocked(ip, actor string) (models.EBPFFastPathConfig, error) 
 	auditLen := s.auditMark()
 	s.config.BlockedIPv4 = append(s.config.BlockedIPv4, ip)
 	sort.Strings(s.config.BlockedIPv4)
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.deny.add", Target: ip})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
@@ -516,7 +520,7 @@ func (s *Store) DelBlocked(ip, actor string) (models.EBPFFastPathConfig, error) 
 	return cloneConfig(s.config), nil
 }
 
-func (s *Store) AddBlockedIPv6(ip, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddBlockedIPv6(ip, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.config.BlockedIPv6 {
@@ -527,6 +531,9 @@ func (s *Store) AddBlockedIPv6(ip, actor string) (models.EBPFFastPathConfig, err
 	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedIPv6 = append(s.config.BlockedIPv6, ip)
 	sort.Strings(s.config.BlockedIPv6)
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.deny6.add", Target: ip})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
@@ -673,7 +680,7 @@ func (s *Store) DelSynDropCIDR(entry models.EBPFSynDropCIDR, actor string) (mode
 	return cloneConfig(s.config), nil
 }
 
-func (s *Store) AddCIDR(rule models.EBPFCIDRRule, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddCIDR(rule models.EBPFCIDRRule, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.config.BlockedCIDRs {
@@ -689,6 +696,9 @@ func (s *Store) AddCIDR(rule models.EBPFCIDRRule, actor string) (models.EBPFFast
 		}
 		return s.config.BlockedCIDRs[i].Direction < s.config.BlockedCIDRs[j].Direction
 	})
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.cidr.add", Target: rule.CIDR, Details: map[string]any{"direction": rule.Direction}})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
@@ -728,7 +738,7 @@ func (s *Store) DelCIDR(rule models.EBPFCIDRRule, actor string) (models.EBPFFast
 	return cloneConfig(s.config), nil
 }
 
-func (s *Store) AddPortRule(rule models.EBPFPortRule, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddPortRule(rule models.EBPFPortRule, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.config.BlockedPorts {
@@ -748,6 +758,9 @@ func (s *Store) AddPortRule(rule models.EBPFPortRule, actor string) (models.EBPF
 		}
 		return a.Port < b.Port
 	})
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.port.add", Target: fmt.Sprintf("%s/%d", rule.Protocol, rule.Port), Details: map[string]any{"direction": rule.Direction}})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
@@ -1223,7 +1236,7 @@ func (s *Store) DeleteRule(id, actor string) (models.EBPFFastPathConfig, error) 
 // change, and rolls both back explicitly on persistence failure since
 // reconcile's generic self-heal cannot tell "this ID's key changed" apart
 // from "this key was deleted and an unrelated new one was added".
-func (s *Store) PatchRule(id string, edit RuleEdit, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) PatchRule(id string, edit RuleEdit, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// An edit must not revive a deny whose lease has already ended.
@@ -1308,6 +1321,9 @@ func (s *Store) PatchRule(id string, edit RuleEdit, actor string) (models.EBPFFa
 		return cloneConfig(s.config), fmt.Errorf("rule type %s does not support edit", idx.Type)
 	}
 
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	now := time.Now().UTC()
 	newCompound := idx.Type + "|" + newKey
 	if other, taken := s.ruleIndexByKey[newCompound]; taken && other != id {
@@ -1347,7 +1363,7 @@ func (s *Store) PatchRule(id string, edit RuleEdit, actor string) (models.EBPFFa
 // "rollback revision N" means "undo the change revision N made", the
 // natural action for a history entry's rollback button, not "re-apply the
 // same edit again."
-func (s *Store) RollbackFirewallRule(ruleID string, revisionID uint64, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) RollbackFirewallRule(ruleID string, revisionID uint64, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.RLock()
 	var target models.FirewallRuleRevision
 	found := false
@@ -1369,7 +1385,7 @@ func (s *Store) RollbackFirewallRule(ruleID string, revisionID uint64, actor str
 	if err := json.Unmarshal(target.Before, &edit); err != nil {
 		return s.Config(), fmt.Errorf("revision %d is not a restorable edit: %w", revisionID, err)
 	}
-	return s.PatchRule(ruleID, edit, actor)
+	return s.PatchRule(ruleID, edit, actor, breakGlass...)
 }
 
 func (s *Store) recordFirewallRuleRevisionLocked(ruleID, action, actor string, before, after []byte) {

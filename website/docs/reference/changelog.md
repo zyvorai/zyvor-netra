@@ -18,6 +18,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 - fix(hubble): a pod filter without a namespace matches pods in every namespace, and a slow flow summary returns what it has instead of 502.
 - fix(fleet): peers are polled in parallel, so one hung peer no longer makes the others look unreachable.
 - fix(netrad): request bodies now have a 1-minute read timeout.
+- fix(api): the catch-all, protected-destination and breadth rails now also apply to deny rules added while enforcement is running (they ran only when it started). With rails configured, such a rule is refused unless the request carries `X-Netra-Break-Glass`.
 
 ## 0.34.0 — 2026-12-16
 

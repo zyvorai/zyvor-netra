@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/zyvorai/netra/internal/models"
+	"github.com/zyvorai/netra/internal/store"
 )
 
 const denyImportMaxEntries = 1000
@@ -63,7 +64,7 @@ func (s *Server) ebpfDenyImport(w http.ResponseWriter, r *http.Request) {
 	applied, failed := 0, 0
 	for i, e := range x.Entries {
 		res := denyImportResult{Index: i}
-		newCfg, err := s.applyDenyImportEntry(e, act)
+		newCfg, err := s.applyDenyImportEntry(e, act, r.Header.Get(breakGlassHeader))
 		if err != nil {
 			res.Error = err.Error()
 			failed++
@@ -77,7 +78,15 @@ func (s *Server) ebpfDenyImport(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"results": results, "applied": applied, "failed": failed, "config": cfg})
 }
 
-func (s *Server) applyDenyImportEntry(e denyImportEntry, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Server) applyDenyImportEntry(e denyImportEntry, actor, breakGlass string) (cfg models.EBPFFastPathConfig, err error) {
+	defer func() {
+		var re *store.RailError
+		if errors.As(err, &re) {
+			if rec := s.store.RecordRailReject(actor, enforceOwner, re.Decision); rec != nil {
+				s.metricsData.statePersistErrors.Add(1)
+			}
+		}
+	}()
 	switch strings.ToLower(strings.TrimSpace(e.Type)) {
 	case "ip":
 		a, err := listAddr(e.Value)
@@ -88,12 +97,11 @@ func (s *Server) applyDenyImportEntry(e denyImportEntry, actor string) (models.E
 		if !ok {
 			return models.EBPFFastPathConfig{}, errInvalidDirection
 		}
-		var cfg models.EBPFFastPathConfig
 		if dir == "egress" || dir == "both" {
 			if a.Is4() {
-				cfg, err = s.store.AddBlocked(a.String(), actor)
+				cfg, err = s.store.AddBlocked(a.String(), actor, breakGlass)
 			} else {
-				cfg, err = s.store.AddBlockedIPv6(a.String(), actor)
+				cfg, err = s.store.AddBlockedIPv6(a.String(), actor, breakGlass)
 			}
 			if err != nil {
 				return cfg, err
@@ -101,9 +109,9 @@ func (s *Server) applyDenyImportEntry(e denyImportEntry, actor string) (models.E
 		}
 		if dir == "ingress" || dir == "both" {
 			if a.Is4() {
-				cfg, err = s.store.AddBlockedIngress(a.String(), actor)
+				cfg, err = s.store.AddBlockedIngress(a.String(), actor, breakGlass)
 			} else {
-				cfg, err = s.store.AddBlockedIngressIPv6(a.String(), actor)
+				cfg, err = s.store.AddBlockedIngressIPv6(a.String(), actor, breakGlass)
 			}
 		}
 		return cfg, err
@@ -116,7 +124,7 @@ func (s *Server) applyDenyImportEntry(e denyImportEntry, actor string) (models.E
 		if !ok {
 			return models.EBPFFastPathConfig{}, errInvalidDirection
 		}
-		return s.store.AddCIDR(models.EBPFCIDRRule{CIDR: p.Masked().String(), Direction: dir}, actor)
+		return s.store.AddCIDR(models.EBPFCIDRRule{CIDR: p.Masked().String(), Direction: dir}, actor, breakGlass)
 	case "dns":
 		name, err := normalizeDNSName(e.Value)
 		if err != nil {

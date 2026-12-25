@@ -155,7 +155,7 @@ func (s *Server) intelApply(w http.ResponseWriter, r *http.Request) {
 	var outCfg = cfg
 	for i, e := range entries {
 		res := denyImportResult{Index: i}
-		newCfg, err := s.applyDenyImportEntry(denyImportEntry{Type: e.Type, Value: e.Value, Direction: e.Direction}, act)
+		newCfg, err := s.applyDenyImportEntry(denyImportEntry{Type: e.Type, Value: e.Value, Direction: e.Direction}, act, r.Header.Get(breakGlassHeader))
 		if err != nil {
 			res.Error = err.Error()
 			failed++
@@ -211,7 +211,7 @@ func (s *Server) aiDestinationsDeny(w http.ResponseWriter, r *http.Request) {
 	var outCfg = cfg
 	for i, e := range entries {
 		res := denyImportResult{Index: i}
-		newCfg, err := s.applyDenyImportEntry(denyImportEntry{Type: e.Type, Value: e.Value, Direction: e.Direction}, act)
+		newCfg, err := s.applyDenyImportEntry(denyImportEntry{Type: e.Type, Value: e.Value, Direction: e.Direction}, act, r.Header.Get(breakGlassHeader))
 		if err != nil {
 			res.Error = err.Error()
 			failed++
