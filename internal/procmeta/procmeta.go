@@ -12,7 +12,10 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // maxExeHashBytes caps how much of an executable Read will hash. A
@@ -364,27 +367,71 @@ func parseUint32(s string) uint32 {
 	return uint32(n)
 }
 
-// parseUint64Hex parses the hex masks printed in /proc/PID/status. The
-// kernel prints them without an 0x prefix, but tolerate one.
+// exeFileID identifies one version of one file. ctime cannot be set from
+// userspace, so a rewrite that restores size and mtime still changes the key.
+type exeFileID struct {
+	dev, ino            uint64
+	size                int64
+	mtimeSec, mtimeNsec int64
+	ctimeSec, ctimeNsec int64
+}
+
+// maxExeHashEntries bounds the digest cache; it is emptied when full.
+const maxExeHashEntries = 4096
+
+var exeHashes = struct {
+	sync.Mutex
+	m map[exeFileID]string
+}{m: map[exeFileID]string{}}
+
 // hashExe returns the hex SHA-256 of exePath's contents, or "" on any
 // read error (permission, race with process exit, over maxExeHashBytes).
 // A read error here is exactly as tolerable as every other best-effort
 // field in Meta — the rest of the struct is still useful without it.
+//
+// Digests are cached per file version: the agent rescans every process on the
+// node, and most of them run the same few unchanged binaries.
 func hashExe(exePath string) string {
 	f, err := os.Open(exePath)
 	if err != nil {
 		return ""
 	}
 	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil || fi.Size() > maxExeHashBytes {
+	var st unix.Stat_t
+	if err := unix.Fstat(int(f.Fd()), &st); err != nil || st.Size > maxExeHashBytes {
 		return ""
+	}
+	id := exeFileID{
+		dev: uint64(st.Dev), ino: st.Ino, size: st.Size,
+		mtimeSec: int64(st.Mtim.Sec), mtimeNsec: int64(st.Mtim.Nsec),
+		ctimeSec: int64(st.Ctim.Sec), ctimeNsec: int64(st.Ctim.Nsec),
+	}
+	exeHashes.Lock()
+	sum, ok := exeHashes.m[id]
+	exeHashes.Unlock()
+	if ok {
+		return sum
 	}
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
 		return ""
 	}
-	return hex.EncodeToString(h.Sum(nil))
+	sum = hex.EncodeToString(h.Sum(nil))
+	exeHashes.Lock()
+	if len(exeHashes.m) >= maxExeHashEntries {
+		clear(exeHashes.m)
+	}
+	exeHashes.m[id] = sum
+	exeHashes.Unlock()
+	return sum
+}
+
+// parseUint64Hex parses the hex masks printed in /proc/PID/status. The
+// kernel prints them without an 0x prefix, but tolerate one.
+func parseUint64Hex(s string) uint64 {
+	s = strings.TrimPrefix(s, "0x")
+	n, _ := strconv.ParseUint(s, 16, 64)
+	return n
 }
 
 // parseNSInode extracts the inode number from a /proc/PID/ns/* symlink
@@ -401,11 +448,5 @@ func parseNSInode(target string) uint64 {
 	if err != nil {
 		return 0
 	}
-	return n
-}
-
-func parseUint64Hex(s string) uint64 {
-	s = strings.TrimPrefix(s, "0x")
-	n, _ := strconv.ParseUint(s, 16, 64)
 	return n
 }
