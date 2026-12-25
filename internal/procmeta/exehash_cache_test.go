@@ -27,7 +27,7 @@ func TestHashExeCacheSeesRewrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ { // second read comes from the cache
-		if got := hashExe(p); got != digest("aaaa") {
+		if got, _ := hashExe(p); got != digest("aaaa") {
 			t.Fatalf("read %d: %s", i, got)
 		}
 	}
@@ -39,7 +39,31 @@ func TestHashExeCacheSeesRewrite(t *testing.T) {
 	if err := os.Chtimes(p, before.ModTime(), before.ModTime()); err != nil {
 		t.Fatal(err)
 	}
-	if got := hashExe(p); got != digest("bbbb") {
+	if got, _ := hashExe(p); got != digest("bbbb") {
 		t.Fatalf("stale digest after rewrite: %s", got)
+	}
+}
+
+// A binary over 64MiB (the old limit) is hashed; one over MaxExeHashBytes is
+// reported as too large rather than silently left without a digest. Sparse
+// files keep this cheap.
+func TestHashExeSizeLimit(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "big")
+	if err := os.WriteFile(p, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(p, 65<<20); err != nil {
+		t.Fatal(err)
+	}
+	h := sha256.New()
+	h.Write(make([]byte, 65<<20))
+	if got, large := hashExe(p); large || got != hex.EncodeToString(h.Sum(nil)) {
+		t.Fatalf("65MiB: digest %q tooLarge %v", got, large)
+	}
+	if err := os.Truncate(p, MaxExeHashBytes+1); err != nil {
+		t.Fatal(err)
+	}
+	if got, large := hashExe(p); !large || got != "" {
+		t.Fatalf("over limit: digest %q tooLarge %v", got, large)
 	}
 }

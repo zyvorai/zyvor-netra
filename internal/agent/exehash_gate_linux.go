@@ -34,15 +34,25 @@ func (a *Agent) applyExeHashGate(cfg models.EBPFFastPathConfig) error {
 		if err != nil {
 			return err
 		}
+		tooLarge := 0
 		for _, pid := range pids {
 			meta, err := procMetaCache.Get(pid)
-			if err != nil || meta.ExeHash == "" {
+			if err != nil {
+				continue
+			}
+			if meta.ExeTooLarge {
+				tooLarge++
+			}
+			if meta.ExeHash == "" {
 				continue
 			}
 			if _, ok := want[strings.ToLower(meta.ExeHash)]; ok && pid > 0 && pid <= math.MaxInt32 {
 				deny = append(deny, entry[uint32, uint8]{uint32(pid), 1})
 			}
 		}
+		if tooLarge > 0 {
+			a.log.Warn("exe hash deny does not cover processes whose executable is too large to hash", "processes", tooLarge, "maxBytes", procmeta.MaxExeHashBytes)
+		}
 	}
-	return syncMap(m, deny)
+	return syncMap(m, a.fitPIDGate("exehash_pids", deny))
 }

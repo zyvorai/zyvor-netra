@@ -66,7 +66,7 @@ When enrichment succeeds, the agent also writes `startTimeJiffies` and `exe` ont
 
 - Because of how `ExeHash` is read, a genuine change means the process's own backing inode content changed while it was running — a narrower, rarer signal than capability or namespace drift, not a false alarm from routine package upgrades.
 - Always `warning` (`exehash-changed`), plus `exehash-coverage-gap` (`info`) on recent agent restart, same coverage-gap honesty as capdrift/nsdrift.
-- Hashing is capped at 64MiB per executable (`internal/procmeta.maxExeHashBytes`) to bound a single pathological case; oversized or unreadable executables report an empty hash rather than a partial/misleading one.
+- Hashing is capped at 1GiB per executable (`internal/procmeta.MaxExeHashBytes`) to bound a single pathological case; digests are cached per file version, so a large binary is read once. Oversized or unreadable executables report an empty hash rather than a partial/misleading one, so an exe-hash deny does not match them; the agent logs a warning with the number of oversized ones while a deny is configured.
 
 `GET /api/v1/ebpf/exehash`, `netractl ebpf exehash`, and the `netra_ebpf_exehash` MCP tool return the same `{anomalies, events}` shape. Shown on **Datapath → Process Integrity** with the other drift boards. Same `NETRA_PROCMETA_ENABLED=true` gate.
 
