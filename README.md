@@ -1,12 +1,9 @@
 <div align="center">
 
-<img src="docs/social/netra-hero-dark.jpg" width="840" alt="Zyvor Netra: see every packet's story. Standalone eBPF network observability and emergency network control. A Kerala-style eye with a gold-ringed iris carrying MEKHA in hex, over a Kerala backwater at sunset. Dedicated to Kerala, Thiruvananthapuram." />
-
-# Netra
-
-**eBPF network observability and leased emergency network control for Linux and Kubernetes, on any CNI.**
-
-*Dedicated to Kerala · Thiruvananthapuram · കേരളം · തിരുവനന്തപുരം*
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/social/netra-banner-dark.png">
+  <img src="docs/social/netra-banner-light.png" width="840" alt="Netra: eBPF network observability, for Linux and Kubernetes on any CNI. Dedicated to Kerala, Thiruvananthapuram.">
+</picture>
 
 [![CI](https://github.com/zyvorai/zyvor-netra/actions/workflows/ci.yml/badge.svg)](https://github.com/zyvorai/zyvor-netra/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zyvorai/zyvor-netra?label=release&color=0071e3)](https://github.com/zyvorai/zyvor-netra/releases)
