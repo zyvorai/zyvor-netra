@@ -10,7 +10,7 @@
 | `netra-field-sheet.html` / `.pdf` | One-page field sheet | Print `netra-field-sheet.html` to PDF with Chrome |
 
 Every claim on the social card is one the [product brochure](../sales/brochure/README.md) already sources.
-Licence wording follows `LICENSE`: the Zyvor Production Licence v2.0; a commercial license is required for production use.
+Licence wording follows `LICENSE`: the Zyvor Production Licence v2.0; a commercial license is required beyond the free grants of the [Free Use Addendum](https://github.com/zyvorai/zyvor-netra/blob/main/FREE-USE-ADDENDUM.md) for production use.
 
 The dark hero (`netra-hero-dark.html` / `.jpg`) carries a dedication to Kerala and Thiruvananthapuram (English and Malayalam), a gold kasavu border along the bottom edge, and Malayalam letters mixed into the code rain.
 The hero eye is drawn Kerala style: heavy kohl with a winged tail, a gold-ringed iris with a ring of hex all the way round, a bindi, and a gold line-art backwater scene (palms and a kettuvallam houseboat) along the left.
