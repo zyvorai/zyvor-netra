@@ -107,11 +107,13 @@ type Store struct {
 	// denyset, with their timeline and the operator rail configuration.
 	denyLeases  map[string]models.DenyLease // key: rule index type|key
 	leaseEvents []models.LeaseEvent
-	leaseCounts map[string]uint64
-	railTrips   map[string]uint64
-	leaseRev    uint64
-	rails       leaserails.Config
-	actorOps    map[string][]time.Time
+	// declaredGrants: owner -> expiry of the one lease it was granted.
+	declaredGrants map[string]time.Time
+	leaseCounts    map[string]uint64
+	railTrips      map[string]uint64
+	leaseRev       uint64
+	rails          leaserails.Config
+	actorOps       map[string][]time.Time
 }
 
 func New() *Store {

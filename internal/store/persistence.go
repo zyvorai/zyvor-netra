@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -52,6 +53,7 @@ type diskState struct {
 	NodeIsolationRevision uint64                        `json:"nodeIsolationRevision,omitempty"`
 	DenyLeases            []models.DenyLease            `json:"denyLeases,omitempty"`
 	LeaseEvents           []models.LeaseEvent           `json:"leaseEvents,omitempty"`
+	DeclaredGrants        map[string]time.Time          `json:"declaredGrants,omitempty"`
 	// Not omitempty: absent means a file written before the marks existed.
 	AutoRules       []string             `json:"autoRules"`
 	RevokedSessions map[string]time.Time `json:"revokedSessions,omitempty"`
@@ -208,6 +210,7 @@ func (s *Store) load() error {
 			s.revokedSessions[k] = until
 		}
 	}
+	s.declaredGrants = maps.Clone(d.DeclaredGrants)
 	s.denyLeases = map[string]models.DenyLease{}
 	for i, l := range d.DenyLeases {
 		if i >= maxDenyLeases || l.Owner == "" || (l.Type != "cidr" && l.Type != "port") {
@@ -351,6 +354,7 @@ func (s *Store) persistLocked() error {
 		CaptureHistory:        append([]models.CaptureHistoryEntry(nil), s.captureHistory...),
 		NodeIsolationRevision: s.nodeIsolationRev,
 		LeaseEvents:           append([]models.LeaseEvent(nil), s.leaseEvents...),
+		DeclaredGrants:        maps.Clone(s.declaredGrants),
 	}
 	d.AutoRules = make([]string, 0, len(s.autoRules))
 	for k := range s.autoRules {

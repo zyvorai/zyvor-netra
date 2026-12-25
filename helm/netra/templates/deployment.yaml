@@ -104,6 +104,10 @@ spec:
         {{- end }}
         - name: NETRA_CILIUM_ENABLED
           value: {{ .Values.cilium.enabled | quote }}
+        {{- if .Values.leasedDeny.enabled }}
+        - {name: NETRA_LEASEDDENY_ENABLED, value: "true"}
+        - {name: NETRA_LEASEDDENY_ALLOW_BREAK_GLASS, value: {{ .Values.leasedDeny.allowBreakGlass | quote }}}
+        {{- end }}
         - name: NETRA_WORKLOAD_CONSOLE
           value: {{ .Values.workloadConsole.enabled | quote }}
         - name: NETRA_HUBBLE_ENABLED

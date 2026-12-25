@@ -1,0 +1,124 @@
+{{- if .Values.leasedDeny.enabled }}
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: leaseddenies.netra.zyvor.dev
+  annotations:
+    # Uninstalling or disabling must not delete everyone's objects.
+    helm.sh/resource-policy: keep
+spec:
+  group: netra.zyvor.dev
+  scope: Cluster
+  names:
+    kind: LeasedDeny
+    listKind: LeasedDenyList
+    plural: leaseddenies
+    singular: leaseddeny
+    shortNames: ["ldeny"]
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - {name: Phase, type: string, jsonPath: .status.phase}
+    - {name: Reason, type: string, jsonPath: '.status.conditions[?(@.type=="Ready")].reason'}
+    - {name: Rules, type: integer, jsonPath: .status.activeRules}
+    - {name: Mode, type: string, jsonPath: .status.mode}
+    - {name: TTL, type: string, jsonPath: .spec.ttl}
+    - {name: Expires, type: string, jsonPath: .status.expiresAt}
+    - {name: Age, type: date, jsonPath: .metadata.creationTimestamp}
+    schema:
+      openAPIV3Schema:
+        type: object
+        required: ["spec"]
+        properties:
+          spec:
+            type: object
+            required: ["ttl", "rules"]
+            x-kubernetes-validations:
+            - rule: self == oldSelf
+              message: spec is immutable; a lease is never changed or renewed, create a new LeasedDeny
+            properties:
+              ttl:
+                type: string
+                maxLength: 16
+                pattern: '^([0-9]+(\.[0-9]+)?(s|m|h))+$'
+                description: Lifetime counted from creation, 1m to 24h.
+                x-kubernetes-validations:
+                - rule: duration(self) >= duration('1m') && duration(self) <= duration('24h')
+                  message: ttl must be between 1m and 24h
+              rules:
+                type: array
+                minItems: 1
+                maxItems: 100
+                items:
+                  type: object
+                  required: ["direction"]
+                  x-kubernetes-validations:
+                  - rule: '(has(self.cidr) ? 1 : 0) + (has(self.ip) ? 1 : 0) + (has(self.port) ? 1 : 0) == 1'
+                    message: set exactly one of cidr, ip or port
+                  - rule: has(self.port) == has(self.protocol)
+                    message: protocol goes with port
+                  properties:
+                    cidr: {type: string, maxLength: 64}
+                    ip: {type: string, maxLength: 64}
+                    port: {type: integer, minimum: 1, maximum: 65535}
+                    protocol: {type: string, enum: ["tcp", "udp", "any"]}
+                    direction: {type: string, enum: ["egress", "ingress", "both"]}
+              confirmRisk:
+                type: string
+                enum: ["critical"]
+                description: Required when a rule likely cuts off a protected destination.
+              breakGlassReason:
+                type: string
+                minLength: 8
+                maxLength: 200
+                description: Audited justification to waive the catch-all and protected-destination rails. Ignored unless the operator enables it.
+          status:
+            type: object
+            properties:
+              observedGeneration: {type: integer, format: int64}
+              phase: {type: string}
+              mode: {type: string}
+              grantedAt: {type: string, format: date-time}
+              expiresAt: {type: string, format: date-time}
+              activeRules: {type: integer}
+              conditions:
+                type: array
+                x-kubernetes-list-type: map
+                x-kubernetes-list-map-keys: ["type"]
+                items:
+                  type: object
+                  required: ["type", "status", "reason", "message", "lastTransitionTime"]
+                  properties:
+                    type: {type: string}
+                    status: {type: string, enum: ["True", "False", "Unknown"]}
+                    reason: {type: string}
+                    message: {type: string}
+                    lastTransitionTime: {type: string, format: date-time}
+                    observedGeneration: {type: integer, format: int64}
+---
+# Controller access only. No ClusterRole for authors is shipped or aggregated:
+# a LeasedDeny drops traffic on every node, so grant it on purpose.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-netra-leaseddeny
+rules:
+- apiGroups: ["netra.zyvor.dev"]
+  resources: ["leaseddenies"]
+  verbs: ["get", "list"]
+- apiGroups: ["netra.zyvor.dev"]
+  resources: ["leaseddenies/status"]
+  verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-netra-leaseddeny
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ .Release.Name }}-netra-leaseddeny}
+subjects:
+- {kind: ServiceAccount, name: {{ include "netra.name" . }}, namespace: {{ .Release.Namespace }} }
+{{- end }}

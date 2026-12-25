@@ -9,6 +9,8 @@ Boundaries, in one place:
 - Apply goes through the **plan token** (single use, 5 minutes, bound to the plan hash) and **`X-Netra-Confirm-Risk`**. It never changes observe/enforce. Enforce stays leased and fails open.
 - Apply is refused when the plan hash no longer matches (the file or the leases changed), or when a [lease safety rail](lease-rails.md) trips.
 
+For Kubernetes and GitOps there is the [`LeasedDeny` custom resource](leased-deny.md).
+
 ## File format
 
 ```
