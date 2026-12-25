@@ -3,7 +3,7 @@
 | File | What it is | Rebuild |
 |---|---|---|
 | `netra-share-card.png` | 1200×630 card, an earlier design; the website image is now `netra-hero-dark.jpg` | Raster artwork with no source in the repository. Its licence pill and version were redrawn in place for 0.28.0 (Apache 2.0 and v0.14 before); when the version moves, redraw the footer text the same way |
-| `netra-social-preview.html` / `.png` | 1280×640 GitHub Social preview. Upload it by hand in **Settings → General → Social preview** | `./docs/social/build-social-preview.sh` (Google Chrome) |
+| `netra-social-preview.svg` / `.png` | 1280×640 GitHub Social preview. Upload it by hand in **Settings → General → Social preview** | `./docs/social/build-social-preview.sh` (Google Chrome) |
 | `netra-banner.html` / `-light.png` / `-dark.png` | README banner, light and dark | `./docs/social/build-banner.sh` (Google Chrome) |
 | `netra-social-card.html` / `.jpg` | 1600×900 (16:9) card for LinkedIn and X, in the brochure's look: the traffic-drop story in five steps | `./docs/social/build-social-card.sh` (Google Chrome and macOS `sips`, nothing to install) |
 | `readme/*.html` | Three cards used by the README: `readme-how-it-works.jpg`, `readme-capabilities.jpg`, `readme-lease-safety.jpg` (written to `docs/ux/`) | `./docs/social/readme/build.sh` (Google Chrome and macOS `sips`, nothing to install) |

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-# Render netra-social-preview.html to a 1280x640 PNG with Google Chrome.
+# Render netra-social-preview.svg to a 1280x640 PNG with Google Chrome.
 #   ./docs/social/build-social-preview.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -10,5 +10,5 @@ CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 
 "$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
   --window-size=1280,640 --screenshot="$HERE/netra-social-preview.png" \
-  "file://$HERE/netra-social-preview.html" >/dev/null 2>&1
+  "file://$HERE/netra-social-preview.svg" >/dev/null 2>&1
 echo "wrote docs/social/netra-social-preview.png"
