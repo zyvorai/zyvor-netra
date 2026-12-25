@@ -1,5 +1,5 @@
 # Netra controller + node agent with Docker Compose (or podman compose).
-# UNVERIFIED on Linux: see docs/run-modes.md before relying on it.
+# Tested on Ubuntu 24.04 arm64 only: see docs/run-modes.md, "What was verified".
 #
 #   cp controller.env.example controller.env && cp agent.env.example agent.env
 #   chmod 600 controller.env agent.env      # then replace every REPLACE_ME
@@ -9,11 +9,20 @@
 name: netra
 
 services:
-  # Distroless images have no shell, so a one-shot helper hands the state volume
-  # to the controller's non-root user (65532).
+  # Distroless images have no shell, so a one-shot helper refuses the shipped
+  # placeholder keys and hands the state volume to the controller's non-root user
+  # (65532). If it fails, the controller and the agent are not started.
   state-init:
     image: alpine:3.22
-    command: ["chown", "-R", "65532:65532", "/var/lib/netra"]
+    env_file: controller.env
+    command:
+      - sh
+      - -c
+      - |
+        case "$$NETRA_API_KEY$$NETRA_AGENT_KEY" in
+          *REPLACE_ME*) echo "netra: replace every REPLACE_ME in controller.env" >&2; exit 1 ;;
+        esac
+        chown -R 65532:65532 /var/lib/netra
     volumes:
       - netra-state:/var/lib/netra
     restart: "no"

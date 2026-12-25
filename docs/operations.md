@@ -27,7 +27,7 @@ journalctl -u netrad -u netra-agent --since "1 hour ago"
 journalctl -u netra-agent -p warning
 ```
 
-A line `node isolation unavailable; continuing without it` is normal until `NETRA_INTERFACES` is set. Run `netra-doctor` for host readiness (kernel, BTF, cgroup v2, memlock); it exits 2 and blocks the agent unit if a hard requirement fails.
+A line `node isolation unavailable; continuing without it` is expected only where the program has no interface to attach to: `NETRA_INTERFACES` is unset and there is no default route. Run `netra-doctor` for host readiness (kernel, BTF, cgroup v2, memlock); it exits 2 and blocks the agent unit if a hard requirement fails.
 
 ## Backup and restore
 
