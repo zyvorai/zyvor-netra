@@ -6,7 +6,7 @@
 <!--
   1200x630 dark hero card: README hero and GitHub social preview.
   The eye is hand-drawn SVG. The code rain is generated from a fixed seed so every render matches.
-  One rain column, right of the eye, reads 4D 45 4B 48 41: "MEKHA" in ASCII hex.
+  One rain column, right of the eye, reads 4D 45 4B 48 41.
   Build: ./docs/social/build-hero-dark.sh  ->  netra-hero-dark.jpg (2400x1260)
 -->
 <style>
@@ -21,7 +21,7 @@
   .col span { display:block; }
   .col .h { color:#e8fff0; text-shadow:0 0 8px #7dffb0, 0 0 16px var(--green); }
   .mk { z-index:6; }
-  #mekha { left:1170px; top:22px; }
+  #hexcol { left:1170px; top:22px; }
   .mk span { color:#bff1ff; text-shadow:0 0 6px var(--cyan), 0 0 14px var(--cyan), 0 0 26px var(--signal); font-weight:700; }
   .mk span.gap { color:transparent; text-shadow:none; }
   .aurora { position:absolute; inset:0; pointer-events:none;
@@ -58,7 +58,7 @@
 <body>
 <div id="rain"></div>
 <div class="aurora"></div>
-<div id="mekha" class="col mk"></div>
+<div id="hexcol" class="col mk"></div>
 <svg id="scene" viewBox="0 40 1200 160" aria-hidden="true">
   <defs>
     <radialGradient id="sunglow" cx="50%" cy="50%" r="50%">
@@ -184,7 +184,7 @@
   <g id="lashes" fill="none" stroke="#e8f4ff" stroke-linecap="round"></g>
   <g id="lowlashes" fill="none" stroke="#9ec9ff" stroke-linecap="round" stroke-opacity=".6"></g>
   <path d="M150,236 C200,170 270,145 335,145 C400,145 462,162 515,196" fill="none" stroke="#2997ff" stroke-width="10" opacity=".45" filter="url(#bloom)"/>
-  <!-- Kerala style: heavy kohl with a winged tail, gold-ringed iris with MEKHA in hex, a bindi -->
+  <!-- Kerala style: heavy kohl with a winged tail, gold-ringed iris ringed in hex, a bindi -->
   <defs>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#8a6a16"/><stop offset=".5" stop-color="#ffe8a3"/><stop offset="1" stop-color="#c9962b"/>
@@ -330,7 +330,7 @@
     }
     rain.appendChild(col);
   }
-  var mk = document.getElementById('mekha');
+  var mk = document.getElementById('hexcol');
   var code = ['4','D','','4','5','','4','B','','4','8','','4','1'];
   for (var r = 0; r < 18; r++) {
     var sp = document.createElement('span');

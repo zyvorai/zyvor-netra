@@ -13,5 +13,5 @@ Every claim on the social card is one the [product brochure](../sales/brochure/R
 Licence wording follows `LICENSE`: the Zyvor Production Licence v2.0; a commercial license is required for production use.
 
 The dark hero (`netra-hero-dark.html` / `.jpg`) carries a dedication to Kerala and Thiruvananthapuram (English and Malayalam), a gold kasavu border along the bottom edge, and Malayalam letters mixed into the code rain. The website's social preview uses it.
-The hero eye is drawn Kerala style: heavy kohl with a winged tail, a gold-ringed iris carrying MEKHA in hex (`4D 45 4B 48 41`) all the way round, a bindi, and a gold line-art backwater scene (palms and a kettuvallam houseboat) along the left.
+The hero eye is drawn Kerala style: heavy kohl with a winged tail, a gold-ringed iris with a ring of hex all the way round, a bindi, and a gold line-art backwater scene (palms and a kettuvallam houseboat) along the left.
 The 16:9 card and the three README cards share the Kerala backwater scene (sunset, palms, a lit kettuvallam and its reflection) from `kerala-scene.js`, which draws it from a fixed seed. The README cards render 142 px taller than before to make room for it.
