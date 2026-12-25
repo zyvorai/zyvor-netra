@@ -130,13 +130,13 @@ func (s *Server) applyDenyImportEntry(e denyImportEntry, actor, breakGlass strin
 		if err != nil {
 			return models.EBPFFastPathConfig{}, err
 		}
-		return s.store.AddDNS(name, actor)
+		return s.store.AddDNS(name, actor, breakGlass)
 	case "sni":
 		name, err := normalizeDNSName(e.Value)
 		if err != nil {
 			return models.EBPFFastPathConfig{}, err
 		}
-		return s.store.AddSNI(name, actor)
+		return s.store.AddSNI(name, actor, breakGlass)
 	default:
 		return models.EBPFFastPathConfig{}, errUnknownDenyImportType
 	}

@@ -1868,8 +1868,11 @@ func (s *Server) ebpfUIDAdd(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	cfg, err := s.store.AddUID(uid, actor(r))
+	cfg, err := s.store.AddUID(uid, actor(r), r.Header.Get(breakGlassHeader))
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist UID rule: "+err.Error())
 		return
@@ -1953,9 +1956,12 @@ func (s *Server) ebpfDNSMutate(w http.ResponseWriter, r *http.Request, del bool)
 	if del {
 		cfg, err = s.store.DelDNS(name, actor(r))
 	} else {
-		cfg, err = s.store.AddDNS(name, actor(r))
+		cfg, err = s.store.AddDNS(name, actor(r), r.Header.Get(breakGlassHeader))
 	}
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist DNS rule: "+err.Error())
 		return
@@ -1995,9 +2001,12 @@ func (s *Server) ebpfProcessMutate(w http.ResponseWriter, r *http.Request, del b
 	if del {
 		cfg, err = s.store.DelProcess(name, actor(r))
 	} else {
-		cfg, err = s.store.AddProcess(name, actor(r))
+		cfg, err = s.store.AddProcess(name, actor(r), r.Header.Get(breakGlassHeader))
 	}
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist process rule: "+err.Error())
 		return
@@ -2090,9 +2099,12 @@ func (s *Server) ebpfCapabilityMutate(w http.ResponseWriter, r *http.Request, de
 	if del {
 		cfg, err = s.store.DelDeniedCapability(name, actor(r))
 	} else {
-		cfg, err = s.store.AddDeniedCapability(name, actor(r))
+		cfg, err = s.store.AddDeniedCapability(name, actor(r), r.Header.Get(breakGlassHeader))
 	}
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist capability rule: "+err.Error())
 		return
@@ -2152,9 +2164,12 @@ func (s *Server) ebpfSNIMutate(w http.ResponseWriter, r *http.Request, del bool)
 	if del {
 		cfg, err = s.store.DelSNI(name, actor(r))
 	} else {
-		cfg, err = s.store.AddSNI(name, actor(r))
+		cfg, err = s.store.AddSNI(name, actor(r), r.Header.Get(breakGlassHeader))
 	}
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist SNI rule: "+err.Error())
 		return
@@ -2192,8 +2207,11 @@ func (s *Server) ebpfRateSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	x.Destination = a.String()
-	cfg, err := s.store.SetRateLimit(x, actor(r))
+	cfg, err := s.store.SetRateLimit(x, actor(r), r.Header.Get(breakGlassHeader))
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist rate limit: "+err.Error())
 		return
@@ -2306,8 +2324,11 @@ func (s *Server) ebpfNetPolV2ConfigSet(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, err.Error())
 		return
 	}
-	cfg, err := s.store.SetNetPolV2Enabled(x.Enabled, actor(r))
+	cfg, err := s.store.SetNetPolV2Enabled(x.Enabled, actor(r), r.Header.Get(breakGlassHeader))
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist NetPol v2 config: "+err.Error())
 		return
@@ -2359,8 +2380,11 @@ func (s *Server) ebpfNetPolRuleAdd(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, "action must be allow or deny")
 		return
 	}
-	cfg, err := s.store.AddNetPolRule(x, actor(r))
+	cfg, err := s.store.AddNetPolRule(x, actor(r), r.Header.Get(breakGlassHeader))
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist netpol rule: "+err.Error())
 		return
@@ -2557,6 +2581,9 @@ func (s *Server) ebpfNetPolDefaultDenySet(w http.ResponseWriter, r *http.Request
 			return
 		}
 		lease = d
+	}
+	if x.Enabled && !s.railsForModeLease(w, lease) {
+		return
 	}
 	cfg, err := s.store.SetNetPolDefaultDeny(x.Selector, x.Enabled, lease, actor(r))
 	if err != nil {

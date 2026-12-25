@@ -59,11 +59,12 @@ func denyAddGate(c leaserails.Config, before, after models.EBPFFastPathConfig, b
 	if len(req.Resulting) > 0 {
 		req.Resulting = denyRailRequest(after, nil).Resulting
 	}
+	req.Ops = append(req.Ops, netPolRailOps(addedNetPolDenies(before, after))...)
 	return leaserails.Evaluate(c, req)
 }
 
-// addedDenyRules returns the address, CIDR and port denies in after that are
-// not in before.
+// addedDenyRules returns the denies in after that are not in before, for every
+// kind the rails judge (docs/lease-rails.md lists the kinds left out).
 func addedDenyRules(before, after models.EBPFFastPathConfig) models.EBPFFastPathConfig {
 	return models.EBPFFastPathConfig{
 		BlockedIPv4:        added(before.BlockedIPv4, after.BlockedIPv4),
@@ -72,7 +73,59 @@ func addedDenyRules(before, after models.EBPFFastPathConfig) models.EBPFFastPath
 		BlockedIngressIPv6: added(before.BlockedIngressIPv6, after.BlockedIngressIPv6),
 		BlockedCIDRs:       added(before.BlockedCIDRs, after.BlockedCIDRs),
 		BlockedPorts:       added(before.BlockedPorts, after.BlockedPorts),
+		BlockedDNS:         added(before.BlockedDNS, after.BlockedDNS),
+		BlockedSNI:         added(before.BlockedSNI, after.BlockedSNI),
+		BlockedProcesses:   added(before.BlockedProcesses, after.BlockedProcesses),
+		BlockedUIDs:        added(before.BlockedUIDs, after.BlockedUIDs),
+		DeniedCapabilities: added(before.DeniedCapabilities, after.DeniedCapabilities),
+		RateLimits:         added(before.RateLimits, after.RateLimits),
 	}
+}
+
+// addedNetPolDenies returns the NetPol v2 deny rules that are in force after a
+// change and were not before it: a new rule, or the engine being switched on.
+func addedNetPolDenies(before, after models.EBPFFastPathConfig) []models.NetPolRule {
+	if !after.NetPolV2Enabled {
+		return nil
+	}
+	had := map[string]bool{}
+	if before.NetPolV2Enabled {
+		for _, r := range before.NetPolRules {
+			had[r.ID] = true
+		}
+	}
+	var out []models.NetPolRule
+	for _, r := range after.NetPolRules {
+		if !had[r.ID] && strings.EqualFold(r.Action, "deny") {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// netPolRailOps reports the deny rules that reach a protected destination. A
+// rule is scoped to its workloads, so it counts for no breadth.
+func netPolRailOps(rules []models.NetPolRule) []leaserails.Op {
+	prot, _ := protectedDestinations()
+	var ops []leaserails.Op
+	for _, r := range rules {
+		p := denysim.Proposal{Kind: denysim.KindIP, Value: r.PeerIPv4, Port: r.Port, Protocol: r.Protocol, Direction: r.Direction}
+		what := r.PeerIPv4
+		if r.PeerIPv4 == "" {
+			p.Kind, p.Value = denysim.KindPort, fmt.Sprint(r.Port)
+			what = "port " + p.Value
+		}
+		if reaches(p, prot) {
+			ops = append(ops, leaserails.Op{Rule: ruleText("netpol "+what, r.Direction), Protected: true})
+		}
+	}
+	return ops
+}
+
+// reaches reports whether the lockout check says p touches a protected path.
+func reaches(p denysim.Proposal, prot []denysim.Protected) bool {
+	lo, err := denysim.CheckLockout(p, prot)
+	return err == nil && lo.Risk != denysim.RiskNoneDetected
 }
 
 func added[T comparable](before, after []T) []T {
@@ -141,6 +194,34 @@ func denyRailRequest(cfg models.EBPFFastPathConfig, leased map[string]bool) leas
 			req.Ops = append(req.Ops, leaserails.Op{Rule: ruleText(strings.ToLower(r.Protocol)+"/"+fmt.Sprint(r.Port), r.Direction), Protected: true})
 		}
 	}
+	named := func(kind, value, text, dir string) {
+		if reaches(denysim.Proposal{Kind: kind, Value: value, Direction: dir}, prot) {
+			req.Ops = append(req.Ops, leaserails.Op{Rule: ruleText(text, dir), Protected: true})
+		}
+	}
+	for _, n := range cfg.BlockedDNS {
+		named(denysim.KindDNS, n, "dns "+n, "egress")
+	}
+	for _, n := range cfg.BlockedSNI {
+		named(denysim.KindSNI, n, "sni "+n, "egress")
+	}
+	for _, n := range cfg.BlockedProcesses {
+		named(denysim.KindProcess, n, "process "+n, "egress")
+	}
+	// A rate limit drops what is over it, so a low one cuts the destination off.
+	for _, r := range cfg.RateLimits {
+		named(denysim.KindIP, r.Destination, "rate-limit "+r.Destination, "egress")
+	}
+	// UID 0 and any capability match root daemons (kubelet, DNS, this agent),
+	// which the lockout check cannot express, so both always count.
+	for _, uid := range cfg.BlockedUIDs {
+		if uid == 0 {
+			req.Ops = append(req.Ops, leaserails.Op{Rule: ruleText("uid 0", "egress"), Protected: true})
+		}
+	}
+	for _, c := range cfg.DeniedCapabilities {
+		req.Ops = append(req.Ops, leaserails.Op{Rule: ruleText("capability "+c, "egress"), Protected: true})
+	}
 	return req
 }
 
@@ -166,11 +247,16 @@ func (s *Server) rejectDenyAdd(w http.ResponseWriter, who string, err error) boo
 	if err := s.store.RecordRailReject(who, enforceOwner, d); err != nil {
 		s.metricsData.statePersistErrors.Add(1)
 	}
+	why, other := "enforcement is running", ", or switch to observe first"
+	if re.NetPol {
+		// Observe mode does not help: NetPol v2 drops in either mode.
+		why, other = "NetPol v2 rules take effect at once", ""
+	}
 	hint := ""
 	if d.NeedsBreakGlass {
-		hint = "; to add it anyway, resend with the " + breakGlassHeader + " header set to a justification of 8 to 200 characters, or switch to observe first"
+		hint = "; to add it anyway, resend with the " + breakGlassHeader + " header set to a justification of 8 to 200 characters" + other
 	}
-	codedError(w, railStatus(d), d.Trips[0].Code, "enforcement is running, rule not added: "+d.Trips[0].Message+hint,
+	codedError(w, railStatus(d), d.Trips[0].Code, why+", rule not added: "+d.Trips[0].Message+hint,
 		map[string]any{"trips": d.Trips, "breakGlassRequired": d.NeedsBreakGlass})
 	return true
 }

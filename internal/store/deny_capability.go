@@ -18,7 +18,7 @@ import (
 // models.CapabilityBit knows about; callers (internal/api) are expected to
 // validate that before calling, same convention as every other add
 // mutator here.
-func (s *Store) AddDeniedCapability(name, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddDeniedCapability(name, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.config.DeniedCapabilities {
@@ -29,6 +29,9 @@ func (s *Store) AddDeniedCapability(name, actor string) (models.EBPFFastPathConf
 	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.DeniedCapabilities = append(s.config.DeniedCapabilities, name)
 	sort.Strings(s.config.DeniedCapabilities)
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.deny-capability.add", Target: name})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())

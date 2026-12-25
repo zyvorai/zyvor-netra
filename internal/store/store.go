@@ -800,7 +800,7 @@ func (s *Store) DelPortRule(rule models.EBPFPortRule, actor string) (models.EBPF
 	return cloneConfig(s.config), nil
 }
 
-func (s *Store) AddUID(uid uint32, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddUID(uid uint32, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.config.BlockedUIDs {
@@ -811,6 +811,9 @@ func (s *Store) AddUID(uid uint32, actor string) (models.EBPFFastPathConfig, err
 	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedUIDs = append(s.config.BlockedUIDs, uid)
 	sort.Slice(s.config.BlockedUIDs, func(i, j int) bool { return s.config.BlockedUIDs[i] < s.config.BlockedUIDs[j] })
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.uid.add", Target: fmt.Sprint(uid)})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
@@ -849,7 +852,7 @@ func (s *Store) DelUID(uid uint32, actor string) (models.EBPFFastPathConfig, err
 	return cloneConfig(s.config), nil
 }
 
-func (s *Store) AddDNS(name, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddDNS(name, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.config.BlockedDNS {
@@ -860,6 +863,9 @@ func (s *Store) AddDNS(name, actor string) (models.EBPFFastPathConfig, error) {
 	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedDNS = append(s.config.BlockedDNS, name)
 	sort.Strings(s.config.BlockedDNS)
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.dns.add", Target: name})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
@@ -896,7 +902,7 @@ func (s *Store) DelDNS(name, actor string) (models.EBPFFastPathConfig, error) {
 	}
 	return cloneConfig(s.config), nil
 }
-func (s *Store) AddSNI(name, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddSNI(name, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.config.BlockedSNI {
@@ -907,6 +913,9 @@ func (s *Store) AddSNI(name, actor string) (models.EBPFFastPathConfig, error) {
 	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedSNI = append(s.config.BlockedSNI, name)
 	sort.Strings(s.config.BlockedSNI)
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.sni.add", Target: name})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
@@ -945,7 +954,7 @@ func (s *Store) DelSNI(name, actor string) (models.EBPFFastPathConfig, error) {
 	return cloneConfig(s.config), nil
 }
 
-func (s *Store) AddProcess(name, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddProcess(name, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.config.BlockedProcesses {
@@ -956,6 +965,9 @@ func (s *Store) AddProcess(name, actor string) (models.EBPFFastPathConfig, error
 	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedProcesses = append(s.config.BlockedProcesses, name)
 	sort.Strings(s.config.BlockedProcesses)
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.process.add", Target: name})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
@@ -1013,7 +1025,7 @@ func (s *Store) SetWorkloadScopes(mode string, scopes []models.EBPFWorkloadScope
 	return cloneConfig(s.config), nil
 }
 
-func (s *Store) SetRateLimit(rule models.EBPFRateLimit, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) SetRateLimit(rule models.EBPFRateLimit, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before, auditLen := cloneConfig(s.config), s.auditMark()
@@ -1028,6 +1040,9 @@ func (s *Store) SetRateLimit(rule models.EBPFRateLimit, actor string) (models.EB
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Destination < out[j].Destination })
 	s.config.RateLimits = out
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	action := "ebpf.rate.set"
 	if rule.PPS == 0 && rule.BPS == 0 {
@@ -1545,11 +1560,14 @@ func (s *Store) SetNetPolEnabled(enabled bool, actor string) (models.EBPFFastPat
 	return cloneConfig(s.config), nil
 }
 
-func (s *Store) SetNetPolV2Enabled(enabled bool, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) SetNetPolV2Enabled(enabled bool, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.NetPolV2Enabled = enabled
+	if err := s.guardNetPolLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	action := "ebpf.netpol.v2.disable"
 	if enabled {
@@ -1569,7 +1587,7 @@ func (s *Store) SetNetPolV2Enabled(enabled bool, actor string) (models.EBPFFastP
 // rules from different callers are legitimately distinct entries with
 // their own lifecycle, since NetPolRule doesn't feed the Phase 2 rule-ID
 // system (see docs/firewall.md).
-func (s *Store) AddNetPolRule(rule models.NetPolRule, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddNetPolRule(rule models.NetPolRule, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before, auditLen := cloneConfig(s.config), s.auditMark()
@@ -1579,6 +1597,10 @@ func (s *Store) AddNetPolRule(rule models.NetPolRule, actor string) (models.EBPF
 	rule.CreatedBy = actor
 	rule.Selector = cloneScopes([]models.EBPFWorkloadScope{rule.Selector})[0]
 	s.config.NetPolRules = append(s.config.NetPolRules, rule)
+	if err := s.guardNetPolLocked(before, actor, breakGlass); err != nil {
+		s.nextNetPolRuleSeq--
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: rule.CreatedAt, Actor: actor, Action: "ebpf.netpol.rule.add", Target: rule.ID, Details: map[string]any{"action": rule.Action, "peer": rule.PeerIPv4}})
 	if err := s.persistLocked(); err != nil {

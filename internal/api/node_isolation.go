@@ -166,6 +166,9 @@ func (s *Server) nodeIsolationSet(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, err.Error())
 		return
 	}
+	if spec.LeaseUntil != nil && !s.railsForModeLease(w, time.Until(*spec.LeaseUntil).Round(time.Second)) {
+		return
+	}
 	saved, err := s.store.SetNodeIsolation(spec, actor(r))
 	if err != nil {
 		s.metricsData.statePersistErrors.Add(1)
