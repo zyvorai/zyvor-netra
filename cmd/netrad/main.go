@@ -1177,6 +1177,12 @@ func tlsConfigured() bool {
 	return strings.TrimSpace(os.Getenv("NETRA_TLS_CERT")) != "" && strings.TrimSpace(os.Getenv("NETRA_TLS_KEY")) != ""
 }
 
+// requestReadTimeout bounds receiving one request, body included. Without it a
+// client that sends a body a byte at a time, signed in or not, keeps its
+// connection and handler for as long as it likes. It does not limit responses,
+// event streams or websockets. A var so tests can shorten it.
+var requestReadTimeout = time.Minute
+
 // runHTTP serves until ctx ends. It returns an error when the server could not
 // be started or stopped serving for any other reason.
 func runHTTP(ctx context.Context, log *slog.Logger, handler http.Handler, persistent, haMode bool) error {
@@ -1184,6 +1190,7 @@ func runHTTP(ctx context.Context, log *slog.Logger, handler http.Handler, persis
 		Addr:              env("NETRA_LISTEN", ":30870"),
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       requestReadTimeout,
 		IdleTimeout:       60 * time.Second,
 	}
 	// ListenAndServe returns the moment Shutdown starts, not when in-flight
