@@ -321,6 +321,9 @@ func TestAuthKeysProblem(t *testing.T) {
 		{"identical keys hand the admin key to every node", "same", "same", false, true},
 		{"identical after trimming", "same", " same ", false, true},
 		{"dev mode skips the check", "", "", true, false},
+		{"example API key", "REPLACE_ME_API_KEY", "b", false, true},
+		{"example agent key", "a", "REPLACE_ME_AGENT_KEY", false, true},
+		{"example key in dev mode", "REPLACE_ME_API_KEY", "", true, true},
 	}
 	for _, c := range cases {
 		if got := authKeysProblem(c.api, c.agent, c.allowUnauth) != ""; got != c.wantProblem {

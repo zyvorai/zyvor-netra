@@ -15,7 +15,7 @@ openssl rand -hex 32   # NETRA_API_KEY (operator, UI, API)
 openssl rand -hex 32   # NETRA_AGENT_KEY (every agent, and the controller)
 ```
 
-The systemd units, the Quadlet files and the Compose file refuse to start while a `REPLACE_ME` placeholder remains (Compose checks `controller.env`; an agent left with a placeholder key is rejected by the controller). `NETRA_ALLOW_UNAUTHENTICATED=true` exists for throwaway labs only.
+`netrad` itself refuses to start with a `REPLACE_ME` API or agent key, however it is run. The systemd units, the Quadlet files and the Compose file also refuse to start while a placeholder remains (Compose checks `controller.env`; an agent left with a placeholder key is rejected by the controller). `NETRA_ALLOW_UNAUTHENTICATED=true` exists for throwaway labs only.
 
 ## systemd
 

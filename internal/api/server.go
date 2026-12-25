@@ -602,10 +602,24 @@ func (s *Server) agentAuth(next http.Handler) http.Handler {
 	})
 }
 
+// validNodeName bounds an agent's node name. It is looser than a Kubernetes
+// object name, because a standalone host's name need not be one. Empty is left
+// to the caller.
+func validNodeName(n string) bool {
+	return len(n) <= 253 && !strings.ContainsFunc(n, func(c rune) bool {
+		return c == '/' || c == unicode.ReplacementChar || unicode.IsSpace(c) || !unicode.IsPrint(c)
+	})
+}
+
 // requireAgentNode enforces per-node certificate binding when enabled.
 // When bind is off, or the request has no verified client cert (optional mode),
 // it returns true. When bind is on and a cert is present, claimed must match.
 func (s *Server) requireAgentNode(w http.ResponseWriter, r *http.Request, claimed string) bool {
+	// The name becomes a map key, a metric label and state on disk.
+	if !validNodeName(claimed) {
+		errorJSON(w, 400, "node must be at most 253 characters, without spaces, control characters or '/'")
+		return false
+	}
 	if !s.agentMTLSBind || !mtls.Verified(r) {
 		return true
 	}
@@ -1190,9 +1204,18 @@ func (s *Server) streamFlows(w http.ResponseWriter, r *http.Request) {
 		f.Flush()
 		return nil
 	})
-	if err != nil && !errors.Is(err, context.Canceled) {
+	if errors.Is(err, context.Canceled) || ctx.Err() != nil {
+		return // the client left or its sign-in expired
+	}
+	// The 200 and "ready" are long sent: only an event can say the stream failed.
+	msg := "the Hubble relay closed the stream"
+	if err != nil {
+		msg = err.Error()
 		s.log.Warn("Hubble stream ended", "error", err)
 	}
+	b, _ := json.Marshal(map[string]string{"error": msg})
+	fmt.Fprintf(w, "event: error\ndata: %s\n\n", b)
+	f.Flush()
 }
 
 // ebpfDropExplain is the unified "explain a drop" endpoint: standalone
@@ -1274,7 +1297,7 @@ func (s *Server) ebpfConfig(w http.ResponseWriter, r *http.Request) {
 		cfg.DesiredCapture = s.store.Capture(node)
 		cfg.NodeIsolation = s.store.NodeIsolation(node)
 	}
-	if node != "" && s.kube != nil {
+	if node != "" && s.kube != nil && s.kube.InCluster() {
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
 		items, err := s.kube.ListWorkloads(ctx, node)

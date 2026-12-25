@@ -45,10 +45,17 @@ const version = "0.34.0"
 // authKeysProblem is why the configured keys must not be used, or "". The
 // agent key lives on every node, so it must not also be the admin API key.
 func authKeysProblem(apiKey, agentKey string, allowUnauthenticated bool) string {
+	apiKey, agentKey = strings.TrimSpace(apiKey), strings.TrimSpace(agentKey)
+	// The example env files ship public placeholder values, which are keys an
+	// attacker knows; unauthenticated mode does not make them acceptable.
+	for name, v := range map[string]string{"NETRA_API_KEY": apiKey, "NETRA_AGENT_KEY": agentKey} {
+		if strings.Contains(v, "REPLACE_ME") {
+			return name + " is still the REPLACE_ME placeholder: set a generated key"
+		}
+	}
 	if allowUnauthenticated {
 		return ""
 	}
-	apiKey, agentKey = strings.TrimSpace(apiKey), strings.TrimSpace(agentKey)
 	if apiKey == "" || agentKey == "" {
 		return "NETRA_API_KEY and NETRA_AGENT_KEY are required unless NETRA_ALLOW_UNAUTHENTICATED=true"
 	}
@@ -77,6 +84,10 @@ func main() {
 			os.Exit(1)
 		}
 	} else {
+		if reason := authKeysProblem(os.Getenv("NETRA_API_KEY"), os.Getenv("NETRA_AGENT_KEY"), true); reason != "" {
+			log.Error("secure startup refused", "reason", reason)
+			os.Exit(1)
+		}
 		log.Warn("unauthenticated development mode enabled")
 	}
 
