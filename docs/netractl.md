@@ -185,6 +185,8 @@ Full reference: [`ebpf-maps.md`](ebpf-maps.md). Related:
 ```bash
 netractl ebpf census        # counts only
 netractl ebpf coverage      # programs + missing pins per node
+netractl ebpf l7-red        # per-service rate/errors/latency (served|issued|all), docs/l7-red.md
+netractl ebpf tetragon shop # Tetragon events + flows, docs/tetragon-ingest.md
 netractl ebpf scope show    # raw config JSON
 netractl ebpf rules list    # durable rule IDs
 ```

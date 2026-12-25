@@ -447,6 +447,10 @@ agent:
   l7SamplePorts: ""
   # Minimum time between samples of one flow and direction. Empty: 100ms.
   l7SampleGap: ""
+  # Path of Tetragon's JSON export on the node, for example
+  # /var/run/cilium/tetragon/tetragon.log (docs/tetragon-ingest.md). Netra only
+  # reads it; its directory is mounted read-only. Empty: off.
+  tetragonExport: ""
   # TLS plaintext sampling via OpenSSL uprobes (bpf/netra_ssl.c,
   # docs/tls-plaintext.md): the same operation counts as l7Sample for HTTPS, read
   # where the application hands bytes to SSL_write and gets them from SSL_read.

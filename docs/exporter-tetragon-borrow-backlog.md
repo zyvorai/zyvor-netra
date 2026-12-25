@@ -15,6 +15,7 @@ Netra stays a Cilium-independent network observability + leased emergency contai
 | Process↔socket ownership hardening | Tetragon TrackSock / exec id | When `NETRA_PROCMETA_ENABLED`: confirm PID via `pid+startTimeJiffies`; clear stale attribution; surface `exe` on TCP health |
 | Cap change observe (socket owners) | Tetragon capability-change match | Agent compares CapEff across syncs for procmeta-enriched socket owners → `capChanges` |
 | Tetragon coexistence | Tetragon | `netra-doctor` `tetragon` info check (bpffs/runtime paths / process) |
+| Process and file events | Tetragon JSON export | Read-only, off by default: `internal/tetragon`, `GET /api/v1/tetragon/events` ([`tetragon-ingest.md`](tetragon-ingest.md)). No enforcement, no policy, no gRPC client |
 
 ## Adapted later
 

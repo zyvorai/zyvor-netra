@@ -359,6 +359,8 @@ All tool names are prefixed `netra_`. Every tool maps 1:1 to one Netra controlle
 | `netra_insights_remediations` | `GET /api/v1/insights/remediations` | `limit` (1-200, default 50), `window` | Proposed remediations; result always carries `reviewRequired: true`, `autoApply: false` |
 | `netra_insights_red` | `GET /api/v1/insights/red` | `window` (duration, default 5m, max 168h) | Per-workload rate, drop/retransmit errors, and TCP SRTT. Not HTTP status. See `docs/flow-log.md` |
 | `netra_insights_traces` | `GET /api/v1/insights/traces` | `since` (duration, default 15m, max 168h), `namespace`, `pod` | Inferred spans from flow edges and pod IPs. No propagated traceparent |
+| `netra_l7_red` | `GET /api/v1/l7/red` | `role` (served, issued, all), `namespace`, `protocol` | Per-service rate, errors and latency from sampled plaintext traffic. See `docs/l7-red.md` |
+| `netra_tetragon_events` | `GET /api/v1/tetragon/events` | `namespace`, `pod`, `type`, `limit` | Events from Tetragon's export with the pod's flows. See `docs/tetragon-ingest.md` |
 | `netra_insights_profiles` | `GET /api/v1/insights/profiles` | — | Kernel stacks and `wchan` for the hottest host comms. No argv. Not a user-space flame graph |
 | `netra_insights_workload_events` | `GET /api/v1/insights/workload-events` | `namespace`, `pod` | Kubernetes Warning events for pods. Not the application journal |
 | `netra_insights_kernel_notes` | `GET /api/v1/insights/kernel-notes` | — | Scrubbed kernel lines about netdev, TCP, UDP, conntrack, and OOM |

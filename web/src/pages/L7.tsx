@@ -24,6 +24,7 @@ export default function L7() {
   const [l7tls, setL7tls] = useState<any>();
 
   const [downgrades, setDowngrades] = useState<any>();
+  const [red, setRed] = useState<any>();
 
   const load = () => Promise.all([
     api<any>('/api/v1/ebpf/l7?limit=200'),
@@ -33,7 +34,9 @@ export default function L7() {
     api<any>('/api/v1/ebpf/encrypted-dns?limit=30'),
     api<any>('/api/v1/l7/sampled?limit=30').catch(() => null),
     api<any>('/api/v1/l7/tls?limit=30').catch(() => null),
-  ]).then(([d, c, dg, fp, ed, samp, lt]) => {
+    api<any>('/api/v1/l7/red?limit=50').catch(() => null),
+  ]).then(([d, c, dg, fp, ed, samp, lt, rd]) => {
+    setRed(rd);
     setData(d); setCfg(c); setDowngrades(dg); setTlsFP(fp); setEncDNS(ed); setSampled(samp); setL7tls(lt); setErr('');
   }).catch(e => setErr(String(e)));
 
@@ -163,6 +166,26 @@ export default function L7() {
           l7/tls sampled requests: {l7SampleTotal(l7tls)} (observe-only plaintext at OpenSSL, no payloads)
         </p>
       )}
+    </section>
+
+    <section className="card span3">
+      <p className="eyebrow">SERVICE RED</p>
+      <h2 className="card-title">Rate, errors and latency per service</h2>
+      <p>Sampled plaintext traffic on the configured ports, last five minutes at most. Partial: TLS traffic is invisible here, the estimated rate is scaled from samples, and latency covers only unambiguous request/response pairs.</p>
+      {!(red?.services || []).length && <p className="empty-state">{red && !red.nodesReporting ? 'L7 sampling is off (NETRA_L7_SAMPLE), so there is nothing to measure.' : 'No sampled service requests yet. That does not mean services are idle.'}</p>}
+      {(red?.services || []).length > 0 && <div className="datatable-scroll" tabIndex={0} role="group" aria-label="Scrollable table">
+        <div className="datahead obs"><span>SERVICE</span><span>PROTO:PORT</span><span>REQ/S (EST.)</span><span>ERRORS</span><span>P50 / P95 MS</span></div>
+        {(red?.services || []).map((x: any) => {
+          const who = `${x.namespace ? `${x.namespace}/` : ''}${x.workload || 'host/unresolved'}`;
+          return <div className="datarow obs" key={`${who} ${x.protocol} ${x.port}`} title={(x.partial || []).join(', ')}>
+            <span className="truncate" title={who} aria-label={who}>{who}</span>
+            <span>{x.protocol}:{x.port}</span>
+            <span>{Number(x.estimatedRatePerSec).toFixed(2)}</span>
+            <span className={x.sampledErrors ? 'blocked' : ''}>{x.sampledResponses ? `${(x.errorRatio * 100).toFixed(1)}%` : 'n/a'}</span>
+            <span>{x.latencySamples ? `${x.p50Ms} / ${x.p95Ms}` : 'n/a'}</span>
+          </div>;
+        })}
+      </div>}
     </section>
 
     <section className="card span3">

@@ -50,6 +50,7 @@ import (
 	"github.com/zyvorai/netra/internal/sysctlaudit"
 	"github.com/zyvorai/netra/internal/sysres"
 	"github.com/zyvorai/netra/internal/tcpevents"
+	"github.com/zyvorai/netra/internal/tetragon"
 	"github.com/zyvorai/netra/internal/tlsfp"
 	"github.com/zyvorai/netra/internal/workload"
 )
@@ -157,6 +158,8 @@ type Agent struct {
 	l7SampleObject string
 	l7Sampler      *l7sample.Sampler
 	l7Counters     *l7sample.Counters
+	l7RED          *l7sample.RED
+	tetragon       *tetragon.Reader // nil unless NETRA_TETRAGON_EXPORT is set
 	l7SampleWhy    string
 	l7SamplePorts  []string
 	// ssl* are the TLS plaintext sampler (bpf/netra_ssl.c, docs/tls-plaintext.md):
@@ -322,9 +325,13 @@ func (a *Agent) Run(ctx context.Context) error {
 		a.startRTNLActor(ctx, a.netlinkWatch)
 	}
 	a.startBPFAttach()
+	if path := env("NETRA_TETRAGON_EXPORT", ""); path != "" {
+		a.tetragon = tetragon.NewReader(path)
+		_ = a.tetragon.Poll() // start at the end of the file now, not at the first report
+	}
 	a.startMetrics(ctx)
 	if a.l7Sampler != nil {
-		go a.l7Sampler.Run(ctx, a.l7Counters.Observe)
+		go a.l7Sampler.Run(ctx, a.observeL7)
 	}
 	if a.nodeIso != nil {
 		go a.refreshControllerRules(ctx, controllerRules, nodeIsoResolveEvery, nodeIsoResolveRetry)
@@ -1313,6 +1320,7 @@ func (a *Agent) syncAndReport(ctx context.Context) error {
 	dropInfo := a.readDropInfo()
 	listenQueues := a.readListenQueues()
 	l7 := a.readL7Sample()
+	tetra := a.readTetragon()
 	tlsSample := a.readTLSSample()
 	netlinkReport, commitNetlink := a.readNetlink()
 	bpfAttachReport, commitBPFAttach := a.readBPFAttach(time.Now().UTC())
@@ -1323,7 +1331,7 @@ func (a *Agent) syncAndReport(ctx context.Context) error {
 		TCPSignals: tcpSignals, DNSHealth: dnsHealth, TLSMetadata: tlsMeta, TLSFingerprints: a.drainTLSFingerprints(200), HTTPMetadata: httpMeta, HTTPStatus: httpStatus,
 		ConnectionAttempts: connAttempts, KernelDrops: kernelDrops, ICMPTypes: icmpTypes, ICMP6Types: icmp6Types, RateDrops: rateDrops, ByteRateDrops: byteRateDrops, ConnRateDrops: connRateDrops, MissingMaps: a.missingMaps(), ICMPErrors: icmpErrors, IPv6ExtHeaders: ipv6ExtHeaders, PolicyDrops: policyDrops,
 		ConntrackEntries: ctEntries, Shield: shieldStats, ShieldClasses: shieldClasses, ShieldSources: shieldSources, InterfaceFlows: ifaceFlows, UDPFlowHealth: udpFlowHealth, QUICObserved: quicObserved, ProcessMeta: processMeta,
-		Programs: programs, Histograms: &histJSON, EdgeIntel: edgeIntel, TCPEvents: tcpEvents, NodeIsolation: nodeIsolation, DropInfo: dropInfo, ListenQueues: listenQueues, L7Sample: l7, TLSSample: tlsSample, MapScans: a.mapScans(), CapChanges: capChanges, NamespaceChanges: namespaceChanges, ExeHashChanges: exeHashChanges, AgentStartedAt: a.startedAt,
+		Programs: programs, Histograms: &histJSON, EdgeIntel: edgeIntel, TCPEvents: tcpEvents, NodeIsolation: nodeIsolation, DropInfo: dropInfo, ListenQueues: listenQueues, L7Sample: l7, Tetragon: tetra, TLSSample: tlsSample, MapScans: a.mapScans(), CapChanges: capChanges, NamespaceChanges: namespaceChanges, ExeHashChanges: exeHashChanges, AgentStartedAt: a.startedAt,
 		Stack: stack, Events: events, ObservedAt: time.Now().UTC(),
 		Workloads: a.workloadSnapshot(), ScopeMode: a.scopeMode, SelectedCgroups: a.selectedCgroups,
 		QdiscStats:         qdiscStats,

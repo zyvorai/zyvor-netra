@@ -119,6 +119,10 @@ spec:
         - name: NETRA_L7_SAMPLE_GAP
           value: {{ .Values.agent.l7SampleGap | quote }}
         {{- end }}
+        {{- if .Values.agent.tetragonExport }}
+        - name: NETRA_TETRAGON_EXPORT
+          value: {{ .Values.agent.tetragonExport | quote }}
+        {{- end }}
         {{- with .Values.metricsPlatform }}
         - name: NETRA_METRICS_ENABLED
           value: {{ .enabled | quote }}
@@ -170,6 +174,11 @@ spec:
         - name: kmsg
           mountPath: /dev/kmsg
           readOnly: true
+        {{- if .Values.agent.tetragonExport }}
+        - name: tetragon-export
+          mountPath: {{ dir .Values.agent.tetragonExport | quote }}
+          readOnly: true
+        {{- end }}
         {{- if ne (include "netra.mtlsMode" .) "off" }}
         - name: agent-mtls
           mountPath: /mtls
@@ -198,6 +207,12 @@ spec:
         hostPath:
           path: /dev/kmsg
           type: CharDevice
+      {{- if .Values.agent.tetragonExport }}
+      - name: tetragon-export
+        hostPath:
+          path: {{ dir .Values.agent.tetragonExport | quote }}
+          type: Directory
+      {{- end }}
       {{- if ne (include "netra.mtlsMode" .) "off" }}
       - name: agent-mtls
         secret:

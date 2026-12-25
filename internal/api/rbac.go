@@ -133,6 +133,8 @@ var scopeFilteredGET = map[string]bool{
 	"GET /api/v1/insights/dependency-drift":           true,
 	"GET /api/v1/insights/volume-shift":               true,
 	"GET /api/v1/insights/tls-posture":                true,
+	"GET /api/v1/l7/red":                              true,
+	"GET /api/v1/tetragon/events":                     true,
 }
 
 // scopeNeutralGET lists reads that return nothing about any workload, node or

@@ -82,6 +82,7 @@ func (a *Agent) attachL7Sample() error {
 	}
 	a.l7Sampler = s
 	a.l7Counters = l7sample.NewCounters()
+	a.l7RED = l7sample.NewRED(gap)
 	a.l7SamplePorts = a.l7SamplePorts[:0]
 	for p, proto := range ports {
 		a.l7SamplePorts = append(a.l7SamplePorts, fmt.Sprintf("%d:%s", p, proto))
@@ -111,7 +112,62 @@ func (a *Agent) readL7Sample() *models.L7SampleSummary {
 	if err != nil {
 		a.log.Warn("read L7 sampler counters", "error", err)
 	}
-	return summarizeL7(a.l7SamplePorts, ks, err == nil, a.l7Counters.Snapshot())
+	out := summarizeL7(a.l7SamplePorts, ks, err == nil, a.l7Counters.Snapshot())
+	rows, window, dropped := a.l7RED.Snapshot()
+	out.Services, out.ServicesDropped = serviceRED(rows, a.workloadIdentity)
+	out.ServicesDropped += dropped
+	out.WindowSeconds = window.Seconds()
+	return out
+}
+
+// observeL7 classifies one sample once, for both the totals and the per-service view.
+func (a *Agent) observeL7(s l7sample.Sample) {
+	o, ok := l7sample.Parse(s.Proto, s.ToServer, s.Data)
+	a.l7Counters.ObserveObs(o, ok, l7sample.RoleOf(s))
+	a.l7RED.Observe(s, o, ok)
+}
+
+const maxReportServices = 200
+
+// serviceRED names each row's workload and merges the cgroups of one workload
+// (its containers and pods). Cgroups with no resolved workload share one unnamed
+// row per port: host processes and unresolved pods.
+func serviceRED(rows []l7sample.REDRow, identify func(uint64) (models.WorkloadIdentity, bool)) ([]models.L7ServiceRED, uint64) {
+	type key struct {
+		ns, kind, name, pod, proto, role string
+		port                             uint16
+	}
+	index := map[key]int{}
+	var out []models.L7ServiceRED
+	var dropped uint64
+	for _, r := range rows {
+		k := key{proto: r.Proto.String(), role: r.Role, port: r.Port}
+		if w, ok := identify(r.CgroupID); ok {
+			k.ns, k.kind, k.name = w.Namespace, w.WorkloadKind, w.WorkloadName
+			if k.name == "" {
+				k.kind, k.pod = "", w.Pod
+			}
+		}
+		i, ok := index[k]
+		if !ok {
+			if len(out) >= maxReportServices {
+				dropped++
+				continue
+			}
+			i = len(out)
+			index[k] = i
+			out = append(out, models.L7ServiceRED{Namespace: k.ns, Pod: k.pod, WorkloadKind: k.kind, WorkloadName: k.name, Protocol: k.proto, Port: k.port, Role: k.role, LatencyBuckets: make([]uint64, len(r.Latency))})
+		}
+		s := &out[i]
+		s.Requests += r.Requests
+		s.Responses += r.Responses
+		s.Errors += r.Errors
+		s.ServerErrors += r.ServerErrors
+		for j, n := range r.Latency {
+			s.LatencyBuckets[j] += n
+		}
+	}
+	return out, dropped
 }
 
 // summarizeL7 builds the report from the kernel counters and the parsed counts.

@@ -258,6 +258,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/netlink/findings", s.auth(http.HandlerFunc(s.netlinkFindings)))
 	mux.Handle("GET /api/v1/ebpf/attachments", s.auth(http.HandlerFunc(s.bpfAttachments)))
 	mux.Handle("GET /api/v1/l7/sampled", s.auth(http.HandlerFunc(s.l7Sampled)))
+	mux.Handle("GET /api/v1/l7/red", s.auth(http.HandlerFunc(s.l7RED)))
+	mux.Handle("GET /api/v1/tetragon/events", s.auth(http.HandlerFunc(s.tetragonEvents)))
 	mux.Handle("GET /api/v1/l7/tls", s.auth(http.HandlerFunc(s.tlsSampled)))
 	mux.Handle("GET /api/v1/features", s.auth(http.HandlerFunc(s.listFeatures)))
 	mux.Handle("POST /api/v1/features/{id}", s.auth(http.HandlerFunc(s.setFeature)))

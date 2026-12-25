@@ -1235,6 +1235,8 @@ type AgentReport struct {
 	// L7Sample is nil when sampled L7 protocol observation is off (the default);
 	// when it tried and could not start it carries Unavailable with the reason.
 	L7Sample *L7SampleSummary `json:"l7Sample,omitempty"`
+	// Tetragon is nil when Tetragon ingestion is off (the default).
+	Tetragon *TetragonSummary `json:"tetragon,omitempty"`
 	// TLSSample is nil when TLS plaintext sampling is off (the default); when it
 	// tried and could not start it carries Unavailable with the reason.
 	TLSSample *TLSSampleSummary `json:"tlsSample,omitempty"`
@@ -1555,6 +1557,37 @@ type LockdownRequest struct {
 	Selector  map[string]string `json:"selector"`
 }
 
+// TetragonEvent is one process or file event read from a Tetragon JSON export.
+// Only these fields are ever read from it: no arguments, environment or cwd.
+type TetragonEvent struct {
+	Time         time.Time `json:"time"`
+	Type         string    `json:"type"` // exec, exit or file
+	Namespace    string    `json:"namespace,omitempty"`
+	Pod          string    `json:"pod,omitempty"`
+	WorkloadKind string    `json:"workloadKind,omitempty"`
+	WorkloadName string    `json:"workloadName,omitempty"`
+	ContainerID  string    `json:"containerId,omitempty"`
+	PID          uint32    `json:"pid,omitempty"`
+	UID          uint32    `json:"uid,omitempty"`
+	Binary       string    `json:"binary,omitempty"`
+	Function     string    `json:"function,omitempty"`
+	Path         string    `json:"path,omitempty"`
+}
+
+// TetragonSummary is one node's recent Tetragon events and running counts.
+type TetragonSummary struct {
+	Attached     bool            `json:"attached"`
+	Unavailable  string          `json:"unavailable,omitempty"`
+	Exec         uint64          `json:"exec,omitempty"`
+	Exit         uint64          `json:"exit,omitempty"`
+	File         uint64          `json:"file,omitempty"`
+	Ignored      uint64          `json:"ignored,omitempty"`
+	Malformed    uint64          `json:"malformed,omitempty"`
+	Oversize     uint64          `json:"oversize,omitempty"`
+	SkippedBytes uint64          `json:"skippedBytes,omitempty"`
+	Events       []TetragonEvent `json:"events,omitempty"`
+}
+
 // L7SampleSummary is one node's sampled application-protocol counts: which
 // Redis commands, SQL verbs, Kafka APIs and gRPC methods a workload uses and how
 // often they fail (internal/l7sample, docs/l7-sampling.md). It is built from a
@@ -1582,6 +1615,32 @@ type L7SampleSummary struct {
 	Overflow   uint64             `json:"overflow,omitempty"`
 	Protocols  []L7SampleProtocol `json:"protocols,omitempty"`
 	Hosts      []L7SampleHost     `json:"hosts,omitempty"`
+	// Services is the per-service RED view of the last WindowSeconds: sampled
+	// counts, not totals. Empty from agents that predate it.
+	Services      []L7ServiceRED `json:"services,omitempty"`
+	WindowSeconds float64        `json:"windowSeconds,omitempty"`
+	// ServicesDropped counts samples or rows left out because a table was full.
+	ServicesDropped uint64 `json:"servicesDropped,omitempty"`
+}
+
+// L7ServiceRED is one workload's sampled requests, errors and latency on one
+// configured service port. Role "served" means the workload is the server;
+// "issued" means it is the client.
+type L7ServiceRED struct {
+	Namespace    string `json:"namespace,omitempty"`
+	Pod          string `json:"pod,omitempty"`
+	WorkloadKind string `json:"workloadKind,omitempty"`
+	WorkloadName string `json:"workloadName,omitempty"`
+	Protocol     string `json:"protocol"`
+	Port         uint16 `json:"port"`
+	Role         string `json:"role"`
+	Requests     uint64 `json:"requests"`
+	Responses    uint64 `json:"responses"`
+	Errors       uint64 `json:"errors"`
+	ServerErrors uint64 `json:"serverErrors,omitempty"`
+	// LatencyBuckets counts paired request/response samples by the bounds of
+	// l7sample.LatencyBoundsUS plus one overflow bucket.
+	LatencyBuckets []uint64 `json:"latencyBuckets,omitempty"`
 }
 
 // L7SampleProtocol is one protocol's sampled counts.
