@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Render docs/social/netra-hero-dark.html to netra-hero-dark.jpg (2400x1260): README hero and GitHub social preview.
+# Render docs/social/netra-hero-dark.html to netra-hero-dark.jpg (2400x1260): dark illustration.
 # Needs Google Chrome and macOS `sips`; nothing is installed.
 #   ./docs/social/build-hero-dark.sh
 set -euo pipefail

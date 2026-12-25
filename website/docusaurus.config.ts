@@ -89,7 +89,7 @@ const config: Config = {
   ],
 
   themeConfig: {
-    image: 'netra-hero-dark.jpg',
+    image: 'netra-social-preview.png',
     colorMode: {
       defaultMode: 'dark',
       respectPrefersColorScheme: false,
