@@ -157,7 +157,7 @@ func (s *Store) DelAllowedCIDR(rule models.EBPFCIDRRule, actor string) (models.E
 	return cloneConfig(s.config), nil
 }
 
-func (s *Store) AddBlockedIngress(ip, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddBlockedIngress(ip, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.config.BlockedIngressIPv4 {
@@ -168,6 +168,9 @@ func (s *Store) AddBlockedIngress(ip, actor string) (models.EBPFFastPathConfig, 
 	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedIngressIPv4 = append(s.config.BlockedIngressIPv4, ip)
 	sort.Strings(s.config.BlockedIngressIPv4)
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.deny-ingress.add", Target: ip})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
@@ -206,7 +209,7 @@ func (s *Store) DelBlockedIngress(ip, actor string) (models.EBPFFastPathConfig, 
 	return cloneConfig(s.config), nil
 }
 
-func (s *Store) AddBlockedIngressIPv6(ip, actor string) (models.EBPFFastPathConfig, error) {
+func (s *Store) AddBlockedIngressIPv6(ip, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.config.BlockedIngressIPv6 {
@@ -217,6 +220,9 @@ func (s *Store) AddBlockedIngressIPv6(ip, actor string) (models.EBPFFastPathConf
 	before, auditLen := cloneConfig(s.config), s.auditMark()
 	s.config.BlockedIngressIPv6 = append(s.config.BlockedIngressIPv6, ip)
 	sort.Strings(s.config.BlockedIngressIPv6)
+	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
+		return cloneConfig(s.config), err
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.deny-ingress6.add", Target: ip})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())

@@ -3,7 +3,7 @@ import { wsURL } from '../api';
 
 // @novnc/novnc ships ESM without types
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type RFBInstance = { disconnect: () => void; scaleViewport: boolean; resizeSession: boolean };
+type RFBInstance = EventTarget & { disconnect: () => void; scaleViewport: boolean; resizeSession: boolean };
 
 type Props = { namespace: string; name: string };
 
@@ -36,6 +36,13 @@ export default function VMVnc({ namespace, name }: Props) {
       const rfb = new RFB(screenRef.current, url);
       rfb.scaleViewport = true;
       rfb.resizeSession = true;
+      // noVNC reports a refused or dropped connection only as an event.
+      rfb.addEventListener('disconnect', (ev) => {
+        if (rfbRef.current !== rfb) return;
+        rfbRef.current = null;
+        setConnected(false);
+        if ((ev as CustomEvent<{ clean?: boolean }>).detail?.clean === false) setErr('The VNC connection failed or was dropped.');
+      });
       rfbRef.current = rfb;
       setConnected(true);
     } catch (e: any) {

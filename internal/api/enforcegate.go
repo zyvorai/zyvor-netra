@@ -3,6 +3,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/zyvorai/netra/internal/denysim"
 	"github.com/zyvorai/netra/internal/leaserails"
+	"github.com/zyvorai/netra/internal/models"
+	"github.com/zyvorai/netra/internal/store"
 )
 
 // enforceOwner labels refusals of the enforce-start gate on the lease timeline.
@@ -38,11 +41,58 @@ func (s *Server) enforceGate(breakGlass string) leaserails.Decision {
 	if !c.Enabled() {
 		return leaserails.Decision{}
 	}
-	cfg := s.store.Config()
-	leased := s.store.LeasedRuleKeys()
-	prot, _ := protectedDestinations()
-	req := leaserails.Request{BreakGlass: breakGlass}
+	req := denyRailRequest(s.store.Config(), s.store.LeasedRuleKeys())
+	req.BreakGlass = breakGlass
+	return leaserails.Evaluate(c, req)
+}
 
+// denyAddGate is the same judgement for rules added while enforcement is
+// already running, when nothing else would check them. Only the added rules are
+// judged; breadth counts every rule, and only when an address rule was added.
+func denyAddGate(c leaserails.Config, before, after models.EBPFFastPathConfig, breakGlass string) leaserails.Decision {
+	c.MaxConcurrent, c.RateCount, c.MaxDuration = 0, 0, 0
+	if !c.Enabled() {
+		return leaserails.Decision{}
+	}
+	req := denyRailRequest(addedDenyRules(before, after), nil)
+	req.BreakGlass = breakGlass
+	if len(req.Resulting) > 0 {
+		req.Resulting = denyRailRequest(after, nil).Resulting
+	}
+	return leaserails.Evaluate(c, req)
+}
+
+// addedDenyRules returns the address, CIDR and port denies in after that are
+// not in before.
+func addedDenyRules(before, after models.EBPFFastPathConfig) models.EBPFFastPathConfig {
+	return models.EBPFFastPathConfig{
+		BlockedIPv4:        added(before.BlockedIPv4, after.BlockedIPv4),
+		BlockedIPv6:        added(before.BlockedIPv6, after.BlockedIPv6),
+		BlockedIngressIPv4: added(before.BlockedIngressIPv4, after.BlockedIngressIPv4),
+		BlockedIngressIPv6: added(before.BlockedIngressIPv6, after.BlockedIngressIPv6),
+		BlockedCIDRs:       added(before.BlockedCIDRs, after.BlockedCIDRs),
+		BlockedPorts:       added(before.BlockedPorts, after.BlockedPorts),
+	}
+}
+
+func added[T comparable](before, after []T) []T {
+	had := make(map[T]bool, len(before))
+	for _, x := range before {
+		had[x] = true
+	}
+	var out []T
+	for _, x := range after {
+		if !had[x] {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// denyRailRequest describes cfg's deny rules to the rails.
+func denyRailRequest(cfg models.EBPFFastPathConfig, leased map[string]bool) leaserails.Request {
+	prot, _ := protectedDestinations()
+	req := leaserails.Request{}
 	// addPrefix stages one IP or CIDR rule; protected-destination checks reuse
 	// the same lockout test the deny preview and the denyset plan run.
 	addPrefix := func(p netip.Prefix, dir string) {
@@ -91,7 +141,7 @@ func (s *Server) enforceGate(breakGlass string) leaserails.Decision {
 			req.Ops = append(req.Ops, leaserails.Op{Rule: ruleText(strings.ToLower(r.Protocol)+"/"+fmt.Sprint(r.Port), r.Direction), Protected: true})
 		}
 	}
-	return leaserails.Evaluate(c, req)
+	return req
 }
 
 func ruleText(what, dir string) string {
@@ -99,6 +149,30 @@ func ruleText(what, dir string) string {
 		dir = "egress"
 	}
 	return "deny " + what + " " + dir
+}
+
+// breakGlassHeader carries the justification for adding a rule that trips a
+// rail while enforcement is running.
+const breakGlassHeader = "X-Netra-Break-Glass"
+
+// rejectDenyAdd answers err if a safety rail refused the rule, and reports
+// whether it did.
+func (s *Server) rejectDenyAdd(w http.ResponseWriter, who string, err error) bool {
+	var re *store.RailError
+	if !errors.As(err, &re) {
+		return false
+	}
+	d := re.Decision
+	if err := s.store.RecordRailReject(who, enforceOwner, d); err != nil {
+		s.metricsData.statePersistErrors.Add(1)
+	}
+	hint := ""
+	if d.NeedsBreakGlass {
+		hint = "; to add it anyway, resend with the " + breakGlassHeader + " header set to a justification of 8 to 200 characters, or switch to observe first"
+	}
+	codedError(w, railStatus(d), d.Trips[0].Code, "enforcement is running, rule not added: "+d.Trips[0].Message+hint,
+		map[string]any{"trips": d.Trips, "breakGlassRequired": d.NeedsBreakGlass})
+	return true
 }
 
 // rejectEnforceGate answers a refused enforce start with the stable rail code.

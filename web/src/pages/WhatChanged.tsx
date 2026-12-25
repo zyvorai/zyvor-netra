@@ -18,20 +18,22 @@ export default function WhatChanged() {
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
+    let live = true;
     const load = () => {
       const q = new URLSearchParams({ since, lead });
       if (node.trim()) q.set('node', node.trim());
       api<ChangesResult>(`/api/v1/incidents/changes?${q}`)
         .then((d) => {
+          if (!live) return;
           setData(d);
           setErr('');
           setTick(Date.now());
         })
-        .catch((e) => setErr(String(e.message || e)));
+        .catch((e) => { if (live) setErr(String(e.message || e)); });
     };
     load();
     const t = setInterval(load, 15000);
-    return () => clearInterval(t);
+    return () => { live = false; clearInterval(t); };
   }, [since, lead, node]);
 
   const { timed, state } = splitEntries(data?.entries);

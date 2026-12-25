@@ -35,6 +35,14 @@ In the console, the same refusal appears under **Enforce lease** on the eBPF pag
 
 The justification (8 to 200 printable characters) is audited as `ebpf.enforce.breakglass` and shown on the timeline. The MCP tool `netra_ebpf_mode` takes the same `breakGlass` field.
 
+## Adding rules while enforcement is running
+
+A rule added after enforcement has started takes effect at once, so the controller checks it before staging it: the catch-all, protected-destination and breadth rails apply to the address, CIDR and port rules being added by `/deny`, `/deny/import`, `/cidr`, `/port`, rule edit and rollback, intel apply and auto-mitigate. A refused rule is not staged, and the answer is HTTP 422 with the same `code` and `trips` as above.
+
+To add a rule past a waivable rail, send the justification (8 to 200 printable characters) in the `X-Netra-Break-Glass` header. It is audited as `ebpf.enforce.breakglass`. The console and `netractl` do not send this header: switch to observe, add the rule, then start enforcement with break-glass, or call the API directly. Auto-mitigate never sends it.
+
+With no rail configured nothing changes. In observe mode rules are staged unchecked and are judged when enforcement starts.
+
 ## Break-glass
 
 With the break-glass rail on, a request that would add a catch-all or protected-destination rule passes only with `breakGlass` (a justification of 8 to 200 printable characters). It is recorded on the lease timeline and as the audit event `ebpf.denyset.breakglass` with the actor, rail codes and reason. Break-glass waives only those two rails. Count, duration, breadth and rate always hold. An invalid justification is refused with `lease_rail_break_glass_invalid`.

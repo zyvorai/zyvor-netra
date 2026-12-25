@@ -2,6 +2,7 @@ import { barPercent, dropRows, reasonCategory, shortReason, tcpFlowRows, DROP_NU
 import DataTable, { type Col } from '../components/DataTable';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
+import { singleFlight } from '../lib/singleFlight';
 import { groupDigits } from '../lib/groupDigits';
 import { navigate } from '../hooks/useInvestigation';
 import { captureScopeForFinding } from '../lib/investigation';
@@ -103,8 +104,10 @@ export default function Drops() {
     .catch((e) => { if (current()) setErr(String(e)); });
   };
   useEffect(() => {
-    load();
-    const t = setInterval(load, 5000);
+    void load();
+    // A tick is skipped while the last poll is still loading, so a slow controller cannot supersede every answer.
+    const poll = singleFlight(load);
+    const t = setInterval(() => void poll(), 5000);
     return () => clearInterval(t);
   }, [kernelWindow]);
   const s = data?.summary || {};

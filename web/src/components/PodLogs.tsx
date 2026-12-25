@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { authHeaders } from '../api';
+import { authHeaders, errorMessage } from '../api';
 import TerminalFrame from './TerminalFrame';
 
 type Props = {
@@ -47,7 +47,7 @@ export default function PodLogs({ namespace, name, containers = [], defaultConta
         `/api/v1/pods/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/logs?${q}`,
         { headers: authHeaders(), signal: c.signal }
       );
-      if (!r.ok) throw new Error(await r.text());
+      if (!r.ok) throw new Error(errorMessage(await r.text()) || r.statusText);
       if (!r.body) throw new Error('no response body');
       const rd = r.body.getReader();
       const dec = new TextDecoder();

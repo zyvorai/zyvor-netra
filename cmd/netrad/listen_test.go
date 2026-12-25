@@ -105,3 +105,72 @@ func TestRunHTTPWaitsForInFlightRequestsOnStop(t *testing.T) {
 	}
 	close(release)
 }
+
+// A request body that never arrives is given up on, while a response that
+// outlasts the read timeout (an event stream) is not cut.
+func TestRunHTTPBoundsSlowRequestBodiesNotStreams(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	t.Setenv("NETRA_TLS_CERT", "")
+	t.Setenv("NETRA_TLS_KEY", "")
+	t.Setenv("NETRA_AGENT_MTLS", "")
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	l.Close()
+	t.Setenv("NETRA_LISTEN", addr)
+	old := requestReadTimeout
+	requestReadTimeout = 300 * time.Millisecond
+	defer func() { requestReadTimeout = old }()
+
+	bodyErr := make(chan error, 1)
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			_, err := io.ReadAll(r.Body)
+			bodyErr <- err
+			return
+		}
+		select {
+		case <-time.After(3 * requestReadTimeout):
+			_, _ = io.WriteString(w, "still here")
+		case <-r.Context().Done():
+		}
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- runHTTP(ctx, log, h, false, false) }()
+	defer func() { cancel(); <-done }()
+
+	var conn net.Conn
+	for i := 0; i < 100; i++ {
+		if conn, err = net.Dial("tcp", addr); err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if _, err := io.WriteString(conn, "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n{"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-bodyErr:
+		if err == nil {
+			t.Fatal("a body that stopped short read as complete")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the server is still waiting for the body")
+	}
+
+	resp, err := http.Get("http://" + addr + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if b, _ := io.ReadAll(resp.Body); string(b) != "still here" {
+		t.Fatalf("long response was cut: %q", b)
+	}
+}

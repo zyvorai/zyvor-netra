@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -126,11 +127,25 @@ func AggregateWithTenant(ctx context.Context, localName, localTenant string, loc
 		PeerCount: len(peers),
 		Note:      "Read-only aggregator. Remotes are polled best-effort; failures are reported per cluster. Optional peer tenant: name|url|key|tenant.",
 	}
-	for _, p := range peers {
-		cs := fetchPeer(ctx, client, p)
-		out.Clusters = append(out.Clusters, cs)
-	}
+	summaries := make([]ClusterSummary, len(peers))
+	eachPeer(peers, func(i int, p Peer) { summaries[i] = fetchPeer(ctx, client, p) })
+	out.Clusters = append(out.Clusters, summaries...)
 	return out
+}
+
+// eachPeer runs fetch for every peer at once and waits. One after another, a
+// peer that never answers used up the caller's deadline and the healthy peers
+// behind it were reported unreachable.
+func eachPeer(peers []Peer, fetch func(int, Peer)) {
+	var wg sync.WaitGroup
+	for i, p := range peers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			fetch(i, p)
+		}()
+	}
+	wg.Wait()
 }
 
 // RollupTenants groups a MultiCluster by tenant label for MSSP/partner views.

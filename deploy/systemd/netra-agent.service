@@ -39,6 +39,8 @@ LockPersonality=yes
 #   BPF + PERFMON + NET_ADMIN            works (the minimum)
 #   BPF + PERFMON                        fails: cgroup sockops/sendmsg programs cannot load (operation not permitted)
 #   unrestricted, or + SYS_ADMIN/PTRACE/DAC_READ_SEARCH   same result as the minimum
+# On Ubuntu 24.04 (kernel 6.8) the same set attached all hooks; only BPF program run statistics were
+# unavailable ("operation not permitted", logged at info).
 # SYS_RESOURCE is kept for kernels before 5.11, where BPF memory is charged to RLIMIT_MEMLOCK (not tested here).
 # If you enable NETRA_PROCMETA_ENABLED or the exe-hash gate and see missing process data, add CAP_SYS_PTRACE and
 # CAP_DAC_READ_SEARCH (reading other processes' /proc/<pid>/exe needs them); that effect was NOT measured.

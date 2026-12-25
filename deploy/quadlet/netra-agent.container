@@ -1,6 +1,6 @@
 # Rootful Podman Quadlet for the Netra node agent (eBPF; must be rootful).
 # Copy to /etc/containers/systemd/, then: systemctl daemon-reload && systemctl start netra-agent
-# UNVERIFIED on Linux: see docs/run-modes.md. Needs Podman 4.4+ (5.x preferred).
+# Tested with Podman 4.9.3 on Ubuntu 24.04 arm64 only (docs/run-modes.md). Needs Podman 4.4+.
 [Unit]
 Description=Netra node agent (container)
 After=network-online.target netra-controller.service
@@ -22,6 +22,8 @@ Volume=/sys/fs/cgroup:/sys/fs/cgroup:ro
 Volume=/sys/kernel/tracing:/sys/kernel/tracing:ro
 
 [Service]
+# Refuse to start with the shipped placeholder key(s). Runs on the host, as root.
+ExecStartPre=/bin/sh -c 'if grep -q "=REPLACE_ME" /etc/netra/agent.env; then echo "netra: replace every REPLACE_ME in /etc/netra/agent.env" >&2; exit 1; fi'
 Restart=always
 RestartSec=5s
 

@@ -372,6 +372,7 @@ func (s *Server) ebpfLeaseRails(w http.ResponseWriter, _ *http.Request) {
 // malformed value is reported on the rails endpoint and in the log; the rails
 // stay at their off defaults rather than guessing.
 func (s *Server) initLeaseRails() {
+	s.store.SetDenyGuard(denyAddGate)
 	c, err := leaserails.ParseEnv(os.Getenv)
 	if err != nil {
 		s.leaseRailsErr = err.Error()

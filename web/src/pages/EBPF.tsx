@@ -3,6 +3,8 @@ import { api, ApiError } from '../api';
 import { ruleTypeClass } from '../lib/ebpfRules';
 import { parseUID } from '../lib/parseUID';
 import { latestTicket } from '../lib/latest';
+import { liveDenyPrompt, selectorFrom, shieldListBody } from '../lib/fwGuard';
+import { singleFlight } from '../lib/singleFlight';
 import { runOnce } from '../lib/runOnce';
 import Reveal from '../components/Reveal';
 import PagePulse from '../components/kit/PagePulse';
@@ -161,7 +163,9 @@ export default function EBPF() {
     if (!silent) setErr(failed.length ? String(failed[0].reason) : '');
   }); };
 
-  useEffect(() => { load(); const t = setInterval(() => load(true), 5000); return () => clearInterval(t); }, []);
+  // The poll skips a tick while its last one is still loading: with the newest-load-wins ticket, a controller
+  // slower than 5s would otherwise have every answer superseded and the page would never fill in.
+  useEffect(() => { load(); const poll = singleFlight(() => load(true)); const t = setInterval(() => void poll(), 5000); return () => clearInterval(t); }, []);
 
   // Sync the shield form from server state only when the server's config
   // actually changed (generation bump), not on every 5s poll — otherwise
@@ -180,13 +184,21 @@ export default function EBPF() {
   // One state-changing request at a time: a double click must not send an add/remove twice (a plan
   // token, for instance, is one-shot, and the second refusal would hide the first one's success).
   const mutating = useRef(false);
-  async function call(path: string, method: string, body?: any) {
+  const enforcingRef = useRef(false);
+  enforcingRef.current = cfg?.mode === 'enforce';
+  /** Resolves true only when the request was sent and accepted. */
+  async function call(path: string, method: string, body?: any): Promise<boolean> {
+    const prompt = liveDenyPrompt(enforcingRef.current, method, path, body);
+    if (prompt && !confirm(prompt)) return false;
+    let ok = false;
     await runOnce(mutating, async () => {
       try {
         await api(path, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+        ok = true;
         void load(); // not awaited: the flag covers the request, not the refresh behind it
       } catch (e) { setErr(String(e)); }
     });
+    return ok;
   }
 
   // An empty UID box must not become uid 0 (root): parseUID refuses it.
@@ -252,26 +264,24 @@ export default function EBPF() {
     };
   }
   async function applyShield() {
-    if (shieldMode === 'enforce' && !confirm('Enable Shield enforce mode? This will drop traffic exceeding configured PPS thresholds for protected IPs.')) return;
+    if (shieldMode === 'enforce' && !confirm(`Enable Shield enforce mode? This will drop traffic exceeding the configured PPS thresholds for ${shieldProtectAll ? 'all traffic' : 'protected IPs'}.`)) return;
     await call('/api/v1/ebpf/shield', 'PUT', shieldBody());
   }
-  function addShieldIP() {
-    if (!shieldIP.trim()) return;
-    const ips = Array.from(new Set([...(cfg?.shield?.protectedIpv4 || []), shieldIP.trim()]));
-    call('/api/v1/ebpf/shield', 'PUT', shieldBody({ protectedIpv4: ips }));
-    setShieldIP('');
+  // Protected-address changes start from the saved config, so an unapplied mode or threshold in the form is not sent.
+  const putShieldList = (lists: { protectedIpv4?: string[]; protectedIpv6?: string[] }) => call('/api/v1/ebpf/shield', 'PUT', shieldListBody(cfg?.shield, lists));
+  async function addShieldIP() {
+    if (!cfg || !shieldIP.trim()) return;
+    if (await putShieldList({ protectedIpv4: Array.from(new Set([...(cfg.shield?.protectedIpv4 || []), shieldIP.trim()])) })) setShieldIP('');
   }
   function delShieldIP(x: string) {
-    call('/api/v1/ebpf/shield', 'PUT', shieldBody({ protectedIpv4: (cfg?.shield?.protectedIpv4 || []).filter((y: string) => y !== x) }));
+    void putShieldList({ protectedIpv4: (cfg?.shield?.protectedIpv4 || []).filter((y: string) => y !== x) });
   }
-  function addShieldIPv6() {
-    if (!shieldIPv6.trim()) return;
-    const ips = Array.from(new Set([...(cfg?.shield?.protectedIpv6 || []), shieldIPv6.trim()]));
-    call('/api/v1/ebpf/shield', 'PUT', shieldBody({ protectedIpv6: ips }));
-    setShieldIPv6('');
+  async function addShieldIPv6() {
+    if (!cfg || !shieldIPv6.trim()) return;
+    if (await putShieldList({ protectedIpv6: Array.from(new Set([...(cfg.shield?.protectedIpv6 || []), shieldIPv6.trim()])) })) setShieldIPv6('');
   }
   function delShieldIPv6(x: string) {
-    call('/api/v1/ebpf/shield', 'PUT', shieldBody({ protectedIpv6: (cfg?.shield?.protectedIpv6 || []).filter((y: string) => y !== x) }));
+    void putShieldList({ protectedIpv6: (cfg?.shield?.protectedIpv6 || []).filter((y: string) => y !== x) });
   }
   function toggleNetPol() {
     const next = !cfg?.netPolEnabled;
@@ -279,17 +289,8 @@ export default function EBPF() {
     call('/api/v1/ebpf/netpol/config', 'PUT', { enabled: next });
   }
 
-  function selectorFrom(ns: string, pod: string, label: string) {
-    const sel: any = {};
-    if (ns.trim()) sel.namespace = ns.trim();
-    if (pod.trim()) sel.pod = pod.trim();
-    if (label.trim()) {
-      const [k, ...rest] = label.split('=');
-      if (k && rest.length) sel.labels = { [k.trim()]: rest.join('=').trim() };
-    }
-    return sel;
-  }
   function toggleNetPolV2() {
+    if (!cfg?.netPolV2Enabled && !confirm('Enable NetPol v2? Its deny rules and any default-deny postures start applying to matching workloads.')) return;
     call('/api/v1/ebpf/netpol/v2/config', 'PUT', { enabled: !cfg?.netPolV2Enabled });
   }
   async function addNetPolRule() {
@@ -297,6 +298,7 @@ export default function EBPF() {
       setErr('peer IPv4 or port is required (leave peer blank for a port-only rule)');
       return;
     }
+    if (npAction === 'deny' && enforcingRef.current && !confirm(`Enforcement is live: this deny rule for ${npPeer || 'any peer'}${npPort ? ':' + npPort : ''} can drop matching traffic immediately. Add it?`)) return;
     try {
       await api('/api/v1/ebpf/netpol/rules', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -322,14 +324,19 @@ export default function EBPF() {
   function delConnRateLimit(id: string) {
     call('/api/v1/ebpf/conn-rate-limit/' + encodeURIComponent(id), 'DELETE');
   }
+  // A plan is bound to the boxes it was made from: editing them discards it, including one still on its way.
+  const nextPlan = useRef(latestTicket()).current;
+  useEffect(() => { nextPlan(); setDdPlan(null); }, [ddSelNS, ddSelPod, ddSelLabel, ddLease]);
   async function planDefaultDeny(enabled: boolean) {
-    const body: any = { selector: selectorFrom(ddSelNS, ddSelPod, ddSelLabel), enabled };
-    if (enabled) body.lease = ddLease;
+    const current = nextPlan();
     try {
+      const body: any = { selector: selectorFrom(ddSelNS, ddSelPod, ddSelLabel), enabled };
+      if (enabled) body.lease = ddLease;
       const res = await api<any>('/api/v1/ebpf/netpol/default-deny/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!current()) return;
       setDdPlan({ ...res, body });
       setErr('');
-    } catch (e) { setErr(String(e)); setDdPlan(null); }
+    } catch (e) { if (current()) { setErr(String(e)); setDdPlan(null); } }
   }
   async function applyDefaultDeny() {
     if (!ddPlan) return;
@@ -424,7 +431,7 @@ export default function EBPF() {
       value: r.type === 'cidr' || r.type === 'allow-cidr' ? r.cidr : r.type === 'port' || r.type === 'allow-port' ? `${r.protocol}/${r.port}` : r.type === 'rate' ? r.destination : r.value,
       detail: r.direction || '', extra: r.type === 'rate' ? `${r.pps || 0}pps${r.bps ? ` · ${r.bps}Bps` : ''}` : '',
       created: r.createdBy ? `${r.createdBy} · ${new Date(r.createdAt).toLocaleString()}` : '',
-      del: () => { if (confirm(`Delete this ${r.type} rule?`)) call('/api/v1/ebpf/rules/' + encodeURIComponent(r.id), 'DELETE'); },
+      del: () => { if (confirm(`Delete this ${r.type} rule (${r.cidr || (r.port ? `${r.protocol}/${r.port}` : r.destination || r.value)}${r.direction ? `, ${r.direction}` : ''})?`)) call('/api/v1/ebpf/rules/' + encodeURIComponent(r.id), 'DELETE'); },
     }));
     if (cfg?.shield?.mode && cfg.shield.mode !== 'off') out.push({ type: 'shield', value: cfg.shield.protectAll ? 'all traffic' : `${(cfg.shield.protectedIpv4 || []).length} protected IPs`, detail: cfg.shield.mode, extra: '' });
     if (cfg?.netPolEnabled) out.push({ type: 'netpol', value: `${(cfg.netPolDenies || []).length} deny entries`, detail: 'enabled', extra: '' });
@@ -531,7 +538,7 @@ export default function EBPF() {
       <p>DDoS shield and the two independent NetworkPolicy-style engines — each has its own enable toggle and state.</p>
     </Reveal>
 
-    <section className="card span3"><p className="eyebrow">SHIELD</p><h3>DDoS per-source-class PPS shield</h3><p>Independent XDP-layer token-bucket limiter for SYN/UDP/ICMP/other floods, decoupled from the enforcement lease above. {shieldDiag?.summary && <>Live: {shieldDiag.summary.allowed||0} allowed · {shieldDiag.summary.dropped||0} dropped · {shieldDiag.summary.audited||0} audited.</>}</p><div className="ruleform"><select aria-label="Shield mode" value={shieldMode} onChange={e => setShieldMode(e.target.value)}><option value="off">off</option><option value="audit">audit</option><option value="enforce">enforce</option></select><label><input type="checkbox" checked={shieldProtectAll} onChange={e => setShieldProtectAll(e.target.checked)}/> protect all</label><input aria-label="SYN packets per second" value={shieldSyn} onChange={e => setShieldSyn(e.target.value)} inputMode="numeric" placeholder="SYN pps"/><input aria-label="UDP packets per second" value={shieldUdp} onChange={e => setShieldUdp(e.target.value)} inputMode="numeric" placeholder="UDP pps"/><input aria-label="ICMP packets per second" value={shieldIcmp} onChange={e => setShieldIcmp(e.target.value)} inputMode="numeric" placeholder="ICMP pps"/><input aria-label="Other packets per second" value={shieldOther} onChange={e => setShieldOther(e.target.value)} inputMode="numeric" placeholder="other pps"/><input aria-label="Burst seconds" value={shieldBurst} onChange={e => setShieldBurst(e.target.value)} inputMode="numeric" placeholder="burst s"/><button className="primary" onClick={applyShield}>Apply shield config</button></div>{!shieldProtectAll && <div className="toolbar"><input aria-label="Protected IPv4 address" value={shieldIP} onChange={e => setShieldIP(e.target.value)} placeholder="protected IPv4"/><button className="primary" onClick={addShieldIP}>Add protected IP</button></div>}<div className="chips">{(cfg?.shield?.protectedIpv4 || []).map((x: string) => <button key={x} aria-label={`Remove ${x}`} onClick={() => delShieldIP(x)}>{x} ×</button>)}</div>{!shieldProtectAll && <div className="toolbar"><input aria-label="Protected IPv6 address" value={shieldIPv6} onChange={e => setShieldIPv6(e.target.value)} placeholder="protected IPv6"/><button className="primary" onClick={addShieldIPv6}>Add protected IPv6</button></div>}<div className="chips">{(cfg?.shield?.protectedIpv6 || []).map((x: string) => <button key={x} aria-label={`Remove ${x}`} onClick={() => delShieldIPv6(x)}>{x} ×</button>)}</div></section>
+    <section className="card span3"><p className="eyebrow">SHIELD</p><h3>DDoS per-source-class PPS shield</h3><p>Independent XDP-layer token-bucket limiter for SYN/UDP/ICMP/other floods, decoupled from the enforcement lease above. {shieldDiag?.summary && <>Live: {shieldDiag.summary.allowed||0} allowed · {shieldDiag.summary.dropped||0} dropped · {shieldDiag.summary.audited||0} audited.</>}</p><div className="ruleform"><select aria-label="Shield mode" value={shieldMode} onChange={e => setShieldMode(e.target.value)}><option value="off">off</option><option value="audit">audit</option><option value="enforce">enforce</option></select><label><input type="checkbox" checked={shieldProtectAll} onChange={e => setShieldProtectAll(e.target.checked)}/> protect all</label><input aria-label="SYN packets per second" value={shieldSyn} onChange={e => setShieldSyn(e.target.value)} inputMode="numeric" placeholder="SYN pps"/><input aria-label="UDP packets per second" value={shieldUdp} onChange={e => setShieldUdp(e.target.value)} inputMode="numeric" placeholder="UDP pps"/><input aria-label="ICMP packets per second" value={shieldIcmp} onChange={e => setShieldIcmp(e.target.value)} inputMode="numeric" placeholder="ICMP pps"/><input aria-label="Other packets per second" value={shieldOther} onChange={e => setShieldOther(e.target.value)} inputMode="numeric" placeholder="other pps"/><input aria-label="Burst seconds" value={shieldBurst} onChange={e => setShieldBurst(e.target.value)} inputMode="numeric" placeholder="burst s"/><button className="primary" disabled={!cfg?.shield} onClick={applyShield}>Apply shield config</button></div>{!shieldProtectAll && <div className="toolbar"><input aria-label="Protected IPv4 address" value={shieldIP} onChange={e => setShieldIP(e.target.value)} placeholder="protected IPv4"/><button className="primary" disabled={!cfg?.shield} onClick={addShieldIP}>Add protected IP</button></div>}<div className="chips">{(cfg?.shield?.protectedIpv4 || []).map((x: string) => <button key={x} aria-label={`Remove ${x}`} onClick={() => delShieldIP(x)}>{x} ×</button>)}</div>{!shieldProtectAll && <div className="toolbar"><input aria-label="Protected IPv6 address" value={shieldIPv6} onChange={e => setShieldIPv6(e.target.value)} placeholder="protected IPv6"/><button className="primary" disabled={!cfg?.shield} onClick={addShieldIPv6}>Add protected IPv6</button></div>}<div className="chips">{(cfg?.shield?.protectedIpv6 || []).map((x: string) => <button key={x} aria-label={`Remove ${x}`} onClick={() => delShieldIPv6(x)}>{x} ×</button>)}</div></section>
 
     <section className="card span3"><p className="eyebrow">NETPOL</p><h3>Per-workload NetworkPolicy-style deny</h3><p>Legacy per-cgroup peer-deny engine, independent from the rules above and from NetPol v2 below. Rule authoring has no UI — toggle enforcement and review existing entries here.</p><div className="toolbar"><button className={cfg?.netPolEnabled ? 'danger' : 'btn-success'} onClick={toggleNetPol}>{cfg?.netPolEnabled ? 'Disable NetPol' : 'Enable NetPol'}</button></div><div className="chips">{(cfg?.netPolDenies || []).length === 0 && <span>No NetPol deny entries.</span>}{(cfg?.netPolDenies || []).map((x: any, i: number) => <span key={i}>{x.direction || 'both'} · cgroup {x.cgroupId} → {x.peerIpv4}{x.port ? ':' + x.port : ''} {x.protocol || ''}</span>)}</div></section>
 
@@ -573,6 +580,7 @@ export default function EBPF() {
       </div>
       {ddPlan && (
         <div className={ddPlan.risk === 'critical' || ddPlan.risk === 'high' ? 'warning' : ''} style={{ marginTop: 10, padding: 12 }}>
+          <p>Default-deny for <code>{JSON.stringify(ddPlan.body.selector)}</code>, lease {ddPlan.body.lease}.</p>
           <p><b>Risk: {String(ddPlan.risk).toUpperCase()}</b> · {ddPlan.matchedWorkloads} matched workload(s) · {ddPlan.workloadsWithAllowRule} with a covering allow rule</p>
           <button className="danger" onClick={applyDefaultDeny}>Confirm and activate</button>
           <button className="btn-secondary" onClick={() => setDdPlan(null)}>Cancel</button>

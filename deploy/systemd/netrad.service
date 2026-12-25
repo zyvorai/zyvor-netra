@@ -14,8 +14,9 @@ Group=netra
 Environment=NETRA_STATE_FILE=/var/lib/netra/state.json
 Environment=NETRA_WEB_DIR=/usr/local/share/netra/web
 EnvironmentFile=/etc/netra/netrad.env
-# Refuse to start with the shipped placeholder keys.
-ExecStartPre=/bin/sh -c 'if grep -q "=REPLACE_ME" /etc/netra/netrad.env; then echo "netrad: set real keys in /etc/netra/netrad.env" >&2; exit 1; fi'
+# Refuse to start with the shipped placeholder keys. This runs as User=netra, which
+# cannot read the 0600 env file, so it checks the loaded environment, not the file.
+ExecStartPre=/bin/sh -c 'case "$$NETRA_API_KEY$$NETRA_AGENT_KEY" in *REPLACE_ME*) echo "netrad: set real keys in /etc/netra/netrad.env" >&2; exit 1;; esac'
 ExecStart=/usr/local/bin/netrad
 Restart=on-failure
 RestartSec=5s

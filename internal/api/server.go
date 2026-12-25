@@ -1119,13 +1119,17 @@ func (s *Server) flowSummary(w http.ResponseWriter, r *http.Request) {
 	collector := flowstats.New()
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
+	received := 0
 	err := s.hubble.Stream(ctx, n, false, filter, func(b []byte) error {
+		received++
 		if hubble.MatchFlowJSON(b, filter) {
 			collector.Add(b)
 		}
 		return nil
 	})
-	if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+	// A slow relay that delivered some flows gives a partial summary. One that
+	// delivered nothing is an error, not an empty cluster.
+	if err != nil && (received == 0 || !errors.Is(err, context.DeadlineExceeded)) {
 		errorJSON(w, 502, err.Error())
 		return
 	}
@@ -1475,11 +1479,14 @@ func (s *Server) ebpfDenyAdd(w http.ResponseWriter, r *http.Request) {
 	act := actor(r)
 	if dir == "egress" || dir == "both" {
 		if a.Is4() {
-			cfg, err = s.store.AddBlocked(a.String(), act)
+			cfg, err = s.store.AddBlocked(a.String(), act, r.Header.Get(breakGlassHeader))
 		} else {
-			cfg, err = s.store.AddBlockedIPv6(a.String(), act)
+			cfg, err = s.store.AddBlockedIPv6(a.String(), act, r.Header.Get(breakGlassHeader))
 		}
 		if err != nil {
+			if s.rejectDenyAdd(w, act, err) {
+				return
+			}
 			s.metricsData.statePersistErrors.Add(1)
 			errorJSON(w, http.StatusInsufficientStorage, "could not persist deny map: "+err.Error())
 			return
@@ -1487,12 +1494,15 @@ func (s *Server) ebpfDenyAdd(w http.ResponseWriter, r *http.Request) {
 	}
 	if dir == "ingress" || dir == "both" {
 		if a.Is4() {
-			cfg, err = s.store.AddBlockedIngress(a.String(), act)
+			cfg, err = s.store.AddBlockedIngress(a.String(), act, r.Header.Get(breakGlassHeader))
 		} else {
-			cfg, err = s.store.AddBlockedIngressIPv6(a.String(), act)
+			cfg, err = s.store.AddBlockedIngressIPv6(a.String(), act, r.Header.Get(breakGlassHeader))
 		}
 	}
 	if err != nil {
+		if s.rejectDenyAdd(w, act, err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist deny map: "+err.Error())
 		return
@@ -1623,9 +1633,12 @@ func (s *Server) ebpfCIDRMutate(w http.ResponseWriter, r *http.Request, del bool
 	if del {
 		cfg, err = s.store.DelCIDR(x, actor(r))
 	} else {
-		cfg, err = s.store.AddCIDR(x, actor(r))
+		cfg, err = s.store.AddCIDR(x, actor(r), r.Header.Get(breakGlassHeader))
 	}
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist CIDR rule: "+err.Error())
 		return
@@ -1780,9 +1793,12 @@ func (s *Server) ebpfPortMutate(w http.ResponseWriter, r *http.Request, del bool
 	if del {
 		cfg, err = s.store.DelPortRule(x, actor(r))
 	} else {
-		cfg, err = s.store.AddPortRule(x, actor(r))
+		cfg, err = s.store.AddPortRule(x, actor(r), r.Header.Get(breakGlassHeader))
 	}
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist port rule: "+err.Error())
 		return
@@ -2717,8 +2733,11 @@ func (s *Server) ebpfRulePatch(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, "rule type "+typ+" does not support edit")
 		return
 	}
-	cfg, err := s.store.PatchRule(id, edit, actor(r))
+	cfg, err := s.store.PatchRule(id, edit, actor(r), r.Header.Get(breakGlassHeader))
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		if errors.Is(err, store.ErrPersistence) {
 			s.metricsData.statePersistErrors.Add(1)
 			errorJSON(w, http.StatusInsufficientStorage, err.Error())
@@ -2758,8 +2777,11 @@ func (s *Server) ebpfRuleRollback(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, "valid revision id required")
 		return
 	}
-	cfg, err := s.store.RollbackFirewallRule(r.PathValue("id"), revID, actor(r))
+	cfg, err := s.store.RollbackFirewallRule(r.PathValue("id"), revID, actor(r), r.Header.Get(breakGlassHeader))
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		if errors.Is(err, store.ErrPersistence) {
 			s.metricsData.statePersistErrors.Add(1)
 			errorJSON(w, http.StatusInsufficientStorage, err.Error())

@@ -1,6 +1,6 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { navigate, useRoute } from '../hooks/useInvestigation';
 import { experienceLatencyParts } from '../lib/latency';
@@ -106,19 +106,26 @@ export default function Surfaces() {
     if (!boards.some((b) => b.id === boardId)) setBoardId(boards[0]?.id || BOARDS[0].id);
   }, [group]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The board on screen. An answer for a board since left is dropped.
+  const shownPath = useRef(active?.path);
+  shownPath.current = active?.path;
   const load = () => {
     if (!active) return;
+    const current = () => shownPath.current === active.path;
     setLoading(true);
     api<any>(active.path)
       .then((d) => {
+        if (!current()) return;
         setData(d);
         setErr('');
       })
-      .catch((e) => setErr(String(e)))
-      .finally(() => setLoading(false));
+      .catch((e) => { if (current()) setErr(String(e)); })
+      .finally(() => { if (current()) setLoading(false); });
   };
 
   useEffect(() => {
+    setData(undefined);
+    setErr('');
     load();
     const t = setInterval(load, 20000);
     return () => clearInterval(t);

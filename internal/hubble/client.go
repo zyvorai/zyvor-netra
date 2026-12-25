@@ -17,8 +17,10 @@ import (
 	flowpb "github.com/cilium/cilium/api/v1/flow"
 	observerpb "github.com/cilium/cilium/api/v1/observer"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -131,7 +133,7 @@ func (c *Client) Stream(ctx context.Context, number uint64, follow bool, filter 
 	req := &observerpb.GetFlowsRequest{Number: number, Follow: follow, Whitelist: buildFlowFilters(filter)}
 	stream, err := cli.GetFlows(ctx, req)
 	if err != nil {
-		return err
+		return contextError(ctx, err)
 	}
 	marshaler := protojson.MarshalOptions{UseProtoNames: false, EmitUnpopulated: false}
 	for {
@@ -140,7 +142,7 @@ func (c *Client) Stream(ctx context.Context, number uint64, follow bool, filter 
 			return nil
 		}
 		if err != nil {
-			return err
+			return contextError(ctx, err)
 		}
 		if resp.GetFlow() == nil {
 			continue
@@ -153,6 +155,21 @@ func (c *Client) Stream(ctx context.Context, number uint64, follow bool, filter 
 			return err
 		}
 	}
+}
+
+// contextError makes a stream that ended because its context did match
+// errors.Is(err, context.Canceled or context.DeadlineExceeded). gRPC reports
+// both as status errors, which do not.
+func contextError(ctx context.Context, err error) error {
+	switch status.Code(err) {
+	case codes.DeadlineExceeded:
+		return fmt.Errorf("%w: %v", context.DeadlineExceeded, err)
+	case codes.Canceled:
+		if ctx.Err() != nil {
+			return fmt.Errorf("%w: %v", ctx.Err(), err)
+		}
+	}
+	return err
 }
 
 func buildFlowFilters(filter Filter) []*flowpb.FlowFilter {
@@ -224,7 +241,13 @@ func podScope(namespace, pod string) string {
 	ns := strings.TrimSpace(namespace)
 	p := strings.TrimSpace(pod)
 	if ns == "" {
-		return p
+		if p == "" || strings.Contains(p, "/") {
+			return p
+		}
+		// Hubble reads a name without a slash as one in "default"; an empty
+		// namespace part matches the pod prefix in every namespace, which is
+		// what MatchFlowJSON does with the same filter.
+		return "/" + p
 	}
 	if p == "" {
 		return ns + "/"

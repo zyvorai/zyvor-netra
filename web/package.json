@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "test:browser": "node tests/investigation-smoke.cjs"
+    "test:browser": "node tests/investigation-smoke.cjs && node tests/safety-smoke.cjs"
   },
   "dependencies": {
     "@novnc/novnc": "^1.7.0",
