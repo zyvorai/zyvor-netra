@@ -192,6 +192,10 @@ type Agent struct {
 	lastSync          time.Time
 	failsafeAfter     time.Duration
 	enforceUntil      time.Time
+	// netpolCfg is the last config applyNetPolV2 saw and netpolExpires the
+	// earliest default-deny lease in it (zero: none).
+	netpolCfg     models.EBPFFastPathConfig
+	netpolExpires time.Time
 	// captureSpecArmed is true while capture_spec holds an enabled spec;
 	// captureSpecPut replaces the map write in tests.
 	captureSpecArmed bool
@@ -334,6 +338,7 @@ func (a *Agent) Run(ctx context.Context) error {
 			return nil
 		case <-t.C:
 			sweepProcessMetaCache()
+			a.expireDefaultDeny(time.Now())
 			if !a.enforceUntil.IsZero() && !time.Now().Before(a.enforceUntil) {
 				if err := a.forceObserve(); err != nil {
 					a.log.Error("enforcement lease local expiry", "error", err)
@@ -435,17 +440,17 @@ func (a *Agent) loadAndAttach() error {
 			}
 		}
 	}
-	if a.cgroupEnabled {
-		for _, h := range []struct {
-			name   string
-			attach ebpf.AttachType
-			prog   string
 	// Pinned maps still hold what a previous run wrote. Switch every
 	// enforcement off before any program is attached to them; the first sync
 	// re-applies whatever the controller currently wants.
 	if err := a.resetEnforcement(); err != nil {
 		return fmt.Errorf("reset enforcement from a previous run: %w", err)
 	}
+	if a.cgroupEnabled {
+		for _, h := range []struct {
+			name   string
+			attach ebpf.AttachType
+			prog   string
 		}{
 			{"cgroup-ingress", ebpf.AttachCGroupInetIngress, "netra_cgroup_ingress"},
 			{"cgroup-egress", ebpf.AttachCGroupInetEgress, "netra_cgroup_egress"},
@@ -669,11 +674,6 @@ func kfreeDropReasonAvailable() bool {
 	return false
 }
 
-// edgeIntelMapNames are edge_tcp_intel's own pinned maps — a separate
-// pin namespace from mapNames (the main object's maps), same pinPath
-// directory. Pinning follows the same upgrade-in-place convention as
-// every other map in this agent: counters/histograms survive an agent
-// restart instead of resetting to zero.
 // pinnedReplacements opens the pinned maps a previous run left behind, so the
 // new collection keeps their contents. A pin whose layout no longer matches the
 // object (an upgrade changed a key, value or size) is removed instead: passing
@@ -738,6 +738,11 @@ func (a *Agent) resetEnforcement() error {
 	return nil
 }
 
+// edgeIntelMapNames are edge_tcp_intel's own pinned maps — a separate
+// pin namespace from mapNames (the main object's maps), same pinPath
+// directory. Pinning follows the same upgrade-in-place convention as
+// every other map in this agent: counters/histograms survive an agent
+// restart instead of resetting to zero.
 var edgeIntelMapNames = []string{"edge_tcp_flows", "edge_tcp_hist", "edge_tcp_counts"}
 
 // attachEdgeIntel loads and attaches the standalone edge-TCP-intel BPF
@@ -1127,15 +1132,7 @@ func (a *Agent) syncAndReport(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if cfg.Revision != a.lastRevision {
-		if err := a.applyConfig(cfg); err != nil {
-			return err
-		}
-		a.lastRevision = cfg.Revision
-	} else {
-		a.refreshProcessGates(cfg)
-	}
-	if err := a.applyWorkloadScopes(cfg); err != nil {
+	if err := a.applyConfigAndScopes(cfg); err != nil {
 		return err
 	}
 	if err := a.applyNetPolV2(cfg); err != nil {
@@ -1471,6 +1468,38 @@ func (a *Agent) refreshProcessGates(cfg models.EBPFFastPathConfig) {
 			a.log.Warn("refresh exe hash gate", "error", err)
 		}
 	}
+}
+
+// applyConfigAndScopes applies the config (when its revision changed) and the
+// workload scopes (every tick). When the node is to enforce, the scopes go
+// first: enforcing before them uses whatever scope is in the kernel, which on a
+// fresh map is "all", so unselected workloads were denied until the cgroup scan
+// finished (and for as long as it kept failing). When it is to observe, the
+// config goes first, so a failing scan cannot keep enforcement on.
+func (a *Agent) applyConfigAndScopes(cfg models.EBPFFastPathConfig) error {
+	steps := []func() error{
+		func() error {
+			if cfg.Revision == a.lastRevision {
+				a.refreshProcessGates(cfg)
+				return nil
+			}
+			if err := a.applyConfig(cfg); err != nil {
+				return err
+			}
+			a.lastRevision = cfg.Revision
+			return nil
+		},
+		func() error { return a.applyWorkloadScopes(cfg) },
+	}
+	if cfg.Mode == "enforce" {
+		steps[0], steps[1] = steps[1], steps[0]
+	}
+	for _, step := range steps {
+		if err := step(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // applyConfigWith is applyConfig with the gate stage injectable. Ordering
@@ -1877,33 +1906,15 @@ func (a *Agent) replaceByteRates(values []models.EBPFRateLimit) error {
 	return syncMap(m6, w6)
 }
 
-// staleScopeKeys returns the keys present in the map but no longer wanted.
-func staleScopeKeys(have []uint64, want map[uint64]struct{}) []uint64 {
-	var stale []uint64
-	for _, k := range have {
-		if _, ok := want[k]; !ok {
-			stale = append(stale, k)
-		}
-	}
-	return stale
-}
-
 func (a *Agent) applyWorkloadScopes(cfg models.EBPFFastPathConfig) error {
 	mode := strings.ToLower(strings.TrimSpace(cfg.ScopeMode))
 	if mode == "" {
 		mode = "all"
 	}
-	scopeMap := a.collection.Maps["scope_config"]
-	enforced := a.collection.Maps["enforced_cgroups"]
+	scopeMap := a.setMap("scope_config")
+	enforced := a.setMap("enforced_cgroups")
 	if scopeMap == nil || enforced == nil {
 		return fmt.Errorf("workload scope maps unavailable")
-	}
-	selectedMode := uint32(0)
-	if mode == "selected" {
-		selectedMode = 1
-	}
-	if err := scopeMap.Put(uint32(0), selectedMode); err != nil {
-		return err
 	}
 
 	// Resolve first, then reconcile the map in place. Clearing it before the
@@ -1914,29 +1925,25 @@ func (a *Agent) applyWorkloadScopes(cfg models.EBPFFastPathConfig) error {
 		return fmt.Errorf("scan cgroup metadata: %w", err)
 	}
 	resolved, selected := workload.Resolve(cgroups, cfg.Workloads, cfg.WorkloadScopes)
-	want := map[uint64]struct{}{}
+	selectedMode := uint32(0)
+	var want []entry[uint64, uint8]
 	if mode == "selected" {
+		selectedMode = 1
 		for id := range selected {
-			want[id] = struct{}{}
+			want = append(want, entry[uint64, uint8]{id, 1})
+		}
+		// Populate the set before switching to it, or a change from "all"
+		// enforces nothing until the writes finish.
+		if err := addEntries(enforced, want); err != nil {
+			// Full: drop the stale cgroups and retry below.
+			a.log.Debug("enforced_cgroups needs reconciling", "error", err)
 		}
 	}
-	for id := range want {
-		if err := enforced.Put(id, uint8(1)); err != nil {
-			return err
-		}
-	}
-	var key uint64
-	var value uint8
-	var have []uint64
-	it := enforced.Iterate()
-	for it.Next(&key, &value) {
-		have = append(have, key)
-	}
-	if err := mapIterErr(it.Err()); err != nil {
+	if err := scopeMap.Put(uint32(0), selectedMode); err != nil {
 		return err
 	}
-	for _, k := range staleScopeKeys(have, want) {
-		_ = enforced.Delete(k)
+	if err := syncMap(enforced, want); err != nil {
+		return err
 	}
 	a.scopeMode, a.selectedCgroups = mode, len(selected)
 	a.workloadMu.Lock()
@@ -3175,11 +3182,17 @@ func (a *Agent) applyNetPol(cfg models.EBPFFastPathConfig) error {
 // never be marked default-deny while its allow-rules are incomplete (unlike
 // every other race window in this codebase, that direction fails closed).
 func (a *Agent) applyNetPolV2(cfg models.EBPFFastPathConfig) error {
-	enMap := a.collection.Maps["netpol_v2_enabled"]
-	rulesMap := a.collection.Maps["netpol_rules4"]
-	defaultMap := a.collection.Maps["netpol_default4"]
+	enMap := a.setMap("netpol_v2_enabled")
+	rulesMap := a.setMap("netpol_rules4")
+	defaultMap := a.setMap("netpol_default4")
 	if enMap == nil || rulesMap == nil || defaultMap == nil {
 		return nil
+	}
+	// Turning off: flip the flag first so a half-updated set is not consulted.
+	if !cfg.NetPolV2Enabled {
+		if err := enMap.Put(uint32(0), uint32(0)); err != nil {
+			return err
+		}
 	}
 	a.workloadMu.RLock()
 	resolved := a.workloadByCgroup
@@ -3210,60 +3223,66 @@ func (a *Agent) applyNetPolV2(cfg models.EBPFFastPathConfig) error {
 			}
 		}
 	}
-	if err := replaceMapFull(rulesMap, desired); err != nil {
-		return err
+	rules := make([]entry[netpolPeerKey, uint8], 0, len(desired))
+	for k, v := range desired {
+		rules = append(rules, entry[netpolPeerKey, uint8]{k, v})
 	}
 
 	now := time.Now()
-	postures := map[uint64]uint8{}
+	postures := map[uint64]struct{}{}
+	var expires time.Time
 	for _, d := range cfg.NetPolDefaultDenies {
-		if d.EnabledUntil != nil && now.After(*d.EnabledUntil) {
+		if d.EnabledUntil != nil && !now.Before(*d.EnabledUntil) {
 			continue
 		}
 		for cg, w := range resolved {
 			if workload.Match(d.Selector, w) {
-				postures[cg] = 1
+				postures[cg] = struct{}{}
+				if d.EnabledUntil != nil && (expires.IsZero() || d.EnabledUntil.Before(expires)) {
+					expires = *d.EnabledUntil
+				}
 			}
 		}
 	}
-	if err := replaceMapFull(defaultMap, postures); err != nil {
+	denies := make([]entry[uint64, uint8], 0, len(postures))
+	for cg := range postures {
+		denies = append(denies, entry[uint64, uint8]{cg, 1})
+	}
+	// Remembered so the lease can be expired without the controller
+	// (expireDefaultDeny). Set before the writes: a partial apply needs it too.
+	a.netpolCfg, a.netpolExpires = cfg, expires
+
+	// A workload must never be default-deny while its allow rules are
+	// incomplete (that direction fails closed): lift the postures that ended,
+	// then update the rules, then add postures.
+	if err := deleteUnwanted(defaultMap, postures); err != nil {
 		return err
 	}
-
-	on := uint32(0)
+	if err := syncMap(rulesMap, rules); err != nil {
+		return err
+	}
+	if err := syncMap(defaultMap, denies); err != nil {
+		return err
+	}
 	if cfg.NetPolV2Enabled {
-		on = 1
-	}
-	return enMap.Put(uint32(0), on)
-}
-
-// replaceMapFull rewrites a BPF hash map to contain exactly the given
-// entries: every desired key is written first, then anything present that
-// isn't in desired is deleted — matching this codebase's existing
-// full-rebuild-on-sync convention (applyNetPol, applyWorkloadScopes) rather
-// than diffing against the previous call's contents.
-func replaceMapFull[K comparable, V any](m *ebpf.Map, desired map[K]V) error {
-	var existing []K
-	var k K
-	var v V
-	it := m.Iterate()
-	for it.Next(&k, &v) {
-		existing = append(existing, k)
-	}
-	if err := mapIterErr(it.Err()); err != nil {
-		return err
-	}
-	for kk, vv := range desired {
-		if err := m.Put(kk, vv); err != nil {
-			return err
-		}
-	}
-	for _, kk := range existing {
-		if _, ok := desired[kk]; !ok {
-			_ = m.Delete(kk)
-		}
+		return enMap.Put(uint32(0), uint32(1))
 	}
 	return nil
+}
+
+// expireDefaultDeny lifts default-deny postures whose lease ran out. The
+// controller normally removes them, but the posture cuts traffic off and its
+// lease must hold on a node that cannot reach the controller.
+func (a *Agent) expireDefaultDeny(now time.Time) {
+	if a.netpolExpires.IsZero() || now.Before(a.netpolExpires) {
+		return
+	}
+	if err := a.applyNetPolV2(a.netpolCfg); err != nil {
+		a.log.Error("netpol default-deny local expiry", "error", err)
+		a.netpolExpires = now // retry on the next tick
+		return
+	}
+	a.log.Warn("netpol default-deny lease expired locally")
 }
 
 func parseHexField(s string) uint64 {

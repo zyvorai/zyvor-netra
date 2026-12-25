@@ -130,3 +130,23 @@ func addEntriesEvict[K comparable, V any](m mapOps, want []entry[K, V], isStale 
 	}
 	return nil
 }
+
+// deleteUnwanted removes the keys of m that are not in keep, adding nothing.
+func deleteUnwanted[K comparable](m mapOps, keep map[K]struct{}) error {
+	var k K
+	var v uint8
+	var stale []K
+	it := m.Iterate()
+	for it.Next(&k, &v) {
+		if _, ok := keep[k]; !ok {
+			stale = append(stale, k)
+		}
+	}
+	if err := mapIterErr(it.Err()); err != nil {
+		return err
+	}
+	for _, o := range stale {
+		_ = m.Delete(o)
+	}
+	return nil
+}
