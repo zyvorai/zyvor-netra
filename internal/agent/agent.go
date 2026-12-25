@@ -196,6 +196,9 @@ type Agent struct {
 	// earliest default-deny lease in it (zero: none).
 	netpolCfg     models.EBPFFastPathConfig
 	netpolExpires time.Time
+	// autoCfg is the last config applyConnRateLimits saw, for ending what
+	// auto-mitigate added when the lease expires without the controller.
+	autoCfg models.EBPFFastPathConfig
 	// captureSpecArmed is true while capture_spec holds an enabled spec;
 	// captureSpecPut replaces the map write in tests.
 	captureSpecArmed bool
@@ -345,6 +348,7 @@ func (a *Agent) Run(ctx context.Context) error {
 				} else {
 					a.lastRevision = 0
 					a.log.Warn("enforcement lease expired locally; forced observe")
+					a.expireAutoMitigation()
 				}
 			}
 			if err := a.syncAndReport(ctx); err != nil {
@@ -1452,7 +1456,7 @@ func (a *Agent) applyGates(cfg models.EBPFFastPathConfig) error {
 	if err := a.applyExeHashGate(cfg); err != nil {
 		return err
 	}
-	if err := a.applyShield(cfg.Shield); err != nil {
+	if err := a.applyShield(shieldFor(cfg, time.Now())); err != nil {
 		return err
 	}
 	return a.applyNetPol(cfg)
@@ -1973,12 +1977,13 @@ func (a *Agent) applyConnRateLimits(cfg models.EBPFFastPathConfig) error {
 	if m == nil {
 		return fmt.Errorf("conn_rate_limits unavailable")
 	}
+	a.autoCfg = cfg
 	var want []entry[uint64, uint32]
-	if len(cfg.ConnRateLimits) > 0 {
+	if rules := connRateRulesFor(cfg, time.Now()); len(rules) > 0 {
 		a.workloadMu.RLock()
 		byCgroup := a.workloadByCgroup
 		a.workloadMu.RUnlock()
-		for cgroupID, pps := range effectiveConnRateLimits(byCgroup, cfg.ConnRateLimits) {
+		for cgroupID, pps := range effectiveConnRateLimits(byCgroup, rules) {
 			want = append(want, entry[uint64, uint32]{cgroupID, pps})
 		}
 	}

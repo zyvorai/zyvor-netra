@@ -10,6 +10,7 @@
 - fix(api): an agent node name longer than 253 characters, or with spaces, control characters or `/`, is refused.
 - fix(api,netractl): a Hubble stream that fails or is closed by the relay sends an SSE `error` event, and `netractl` exits with that error instead of ending as if nothing was wrong.
 - fix(netrad): outside Kubernetes, agent config polls no longer log a workload-inventory warning each time.
+- fix(agent): connection-rate caps and shield changes added by auto-mitigate end with the enforce lease on the node itself. A node cut off from the controller kept them until the failsafe (for ever with `NETRA_FAILSAFE_AFTER=0`).
 - fix(agent): a node that loses its controller now fails open for NetPol (both engines), the XDP shield and connection-rate caps too, not only the global mode. They are applied again on the next successful sync.
 - fix(bpf): `cgroup_skb` egress takes the cgroup from the packet's socket, as ingress does. It used the current task, which for softirq sends (ACKs, retransmits, SYN-ACKs) is unrelated, so per-cgroup rules and counters could hit the wrong workload.
 - fix(agent): executables over 64 MiB are hashed (the limit is now 1 GiB), so exe-hash deny no longer misses them; a larger one is logged.
