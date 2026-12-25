@@ -21,10 +21,10 @@
 
 You need a Kubernetes cluster with Linux nodes (cgroup v2 and bpffs, kernel 5.8 or newer), `helm` and a kubeconfig.
 
-The agent needs bpffs mounted at `/sys/fs/bpf` on every node. A node booted with systemd normally has it already; a [kind](https://kind.sigs.k8s.io/) node does not, and there `netra-agent` crash-loops with `mkdir /sys/fs/bpf/netra: no such file or directory`. On kind, mount it first, and again after a node restarts:
+The agent needs bpffs mounted at `/sys/fs/bpf` on every node. A node booted with systemd normally has it already; a [kind](https://kind.sigs.k8s.io/) node may not, and there `netra-agent` crash-loops with `mkdir /sys/fs/bpf/netra: no such file or directory`. On kind, mount it if it is missing, before installing and again after a node restarts:
 
 ```sh
-for node in $(kind get nodes); do docker exec "$node" mount -t bpf bpf /sys/fs/bpf; done
+for node in $(kind get nodes); do docker exec "$node" sh -c 'mountpoint -q /sys/fs/bpf || mount -t bpf bpf /sys/fs/bpf'; done
 ```
 
 ```bash
