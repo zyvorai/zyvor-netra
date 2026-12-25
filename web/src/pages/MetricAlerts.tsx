@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useCallback, useEffect, useState } from 'react';
-import { api, errorMessage } from '../api';
+import { api } from '../api';
 import { navigate } from '../hooks/useInvestigation';
 import { formatValue } from '../lib/metrics';
 import ErrorNote from '../components/ui/ErrorNote';
@@ -102,9 +102,7 @@ export default function MetricAlerts() {
     );
   const unsilence = (s: Silence) =>
     act(
-      fetch(`/api/v1/metrics/alerts/silences/${encodeURIComponent(s.id)}`, { method: 'DELETE' }).then(async (r) => {
-        if (!r.ok) throw new Error(errorMessage(await r.text()) || r.statusText);
-      }),
+      api(`/api/v1/metrics/alerts/silences/${encodeURIComponent(s.id)}`, { method: 'DELETE' }),
       'Silence removed.'
     );
 

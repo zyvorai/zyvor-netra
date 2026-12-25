@@ -13,21 +13,25 @@ export default function BpfAttachments() {
   const [err, setErr] = useState('');
   const [tick, setTick] = useState(0);
 
-  const load = () => {
+  const load = (current: () => boolean = () => true) => {
     const q = node.trim() ? `?node=${encodeURIComponent(node.trim())}` : '';
     api<any>(`/api/v1/ebpf/attachments${q}`)
       .then((x) => {
+        if (!current()) return;
         setData(x);
         setErr('');
         setTick((t) => t + 1);
       })
-      .catch((e) => setErr(String(e)));
+      .catch((e) => { if (current()) setErr(String(e)); });
   };
 
   useEffect(() => {
-    load();
-    const t = setInterval(load, 15000);
-    return () => clearInterval(t);
+    // Answers for an earlier node filter are dropped.
+    let live = true;
+    const tick = () => load(() => live);
+    tick();
+    const t = setInterval(tick, 15000);
+    return () => { live = false; clearInterval(t); };
   }, [node]);
 
   const sum = useMemo(() => summarize(data), [data]);
@@ -74,7 +78,7 @@ export default function BpfAttachments() {
           <label>
             Node <input value={node} onChange={(e) => setNode(e.target.value)} placeholder="optional" />
           </label>
-          <button type="button" onClick={load}>
+          <button type="button" onClick={() => load()}>
             Refresh
           </button>
         </div>

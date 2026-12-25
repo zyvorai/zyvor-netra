@@ -56,6 +56,8 @@ export default function Workloads({ kind }: { kind: Kind }) {
   const [busy, setBusy] = useState(false);
   const once = (fn: () => Promise<unknown>) => void runOnceSafe(mutating, fn, failMsg, setBusy);
   const nextOpen = useRef(latestTicket()).current;
+  // Bumped on every selection: a policy, receipt or result that arrives for an earlier one is dropped.
+  const selection = useRef(0);
   const nextList = useRef(latestTicket()).current;
 
   const nsTrim = ns.trim();
@@ -91,6 +93,7 @@ export default function Workloads({ kind }: { kind: Kind }) {
   }, [ns, q, kind, pageSize]);
 
   async function open(x: any) {
+    selection.current++;
     setSelected(x);
     setDetail(null);
     setCandidate('');
@@ -137,6 +140,7 @@ export default function Workloads({ kind }: { kind: Kind }) {
 
   async function lockdown() {
     if (!detail) return;
+    const sel = selection.current;
     const x = await api<any>('/api/v1/policies/lockdown', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -147,6 +151,7 @@ export default function Workloads({ kind }: { kind: Kind }) {
         selector: detail.recommendedSelector,
       }),
     });
+    if (sel !== selection.current) return;
     setCandidate(JSON.stringify(x));
     setReceipt(null);
     setMsg('Lockdown policy generated. Preflight before apply.');
@@ -154,11 +159,13 @@ export default function Workloads({ kind }: { kind: Kind }) {
 
   async function preflight() {
     if (!candidate) return;
+    const sel = selection.current;
     const x = await api<any>('/api/v1/policies/plan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: candidate,
     });
+    if (sel !== selection.current) return;
     setReceipt(x);
     setMsg(x.dryRun?.passed ? 'Preflight passed.' : 'Preflight failed.');
   }
@@ -166,27 +173,31 @@ export default function Workloads({ kind }: { kind: Kind }) {
   async function apply() {
     if (!candidate || !receipt?.receipt?.token) return;
     const risk = (receipt.plan?.risk || 'low').toLowerCase();
-    if (['high', 'critical'].includes(risk) && !confirm(`Risk ${risk}. Apply?`)) return;
+    const target = detail ? `${detail.namespace}/${detail.name}` : '';
+    if (['high', 'critical'].includes(risk) && !confirm(`Risk ${risk}. Apply the lockdown policy for ${target}?`)) return;
+    const sel = selection.current;
     const headers: any = {
       'Content-Type': 'application/json',
       'X-Netra-Plan-Token': receipt.receipt.token,
     };
     if (['high', 'critical'].includes(risk)) headers['X-Netra-Confirm-Risk'] = risk;
     await api('/api/v1/policies/apply?dryRun=false', { method: 'POST', headers, body: candidate });
-    setMsg('Applied.');
-    if (selected) await open(selected);
+    // open() clears the message, so it is set after; and a selection made meanwhile is left alone.
+    if (selected && sel === selection.current) await open(selected);
     await refresh();
+    setMsg(`Applied to ${target}.`);
   }
 
   async function unlock() {
     if (!detail || !confirm(`Unlock ${detail.namespace}/${detail.name}?`)) return;
+    const sel = selection.current;
     await api(
       `/api/v1/policies/lockdown/${encodeURIComponent(detail.namespace)}/${encodeURIComponent(detail.name)}`,
       { method: 'DELETE' }
     );
-    setMsg('Unlocked.');
-    if (selected) await open(selected);
+    if (selected && sel === selection.current) await open(selected);
     await refresh();
+    setMsg(`Unlocked ${detail.namespace}/${detail.name}.`);
   }
 
   const isRunning = (x: any) => x.running || x.phase === 'Running';

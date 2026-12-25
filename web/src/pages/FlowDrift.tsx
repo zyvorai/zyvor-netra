@@ -27,6 +27,7 @@ export default function FlowDrift() {
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
+    let live = true;
     const load = () => {
       const q = driftQuery(recent, baseline, publicOnly);
       const qs = shiftQuery(recent, baseline, mode);
@@ -34,6 +35,7 @@ export default function FlowDrift() {
         api<DriftReport>(`/api/v1/insights/dependency-drift${q}`),
         api<ShiftReport>(`/api/v1/insights/volume-shift${qs}`),
       ]).then(([d, s]) => {
+        if (!live) return;
         if (d.status === 'fulfilled') setDrift(d.value);
         if (s.status === 'fulfilled') setShift(s.value);
         const failed = [d, s].filter((x) => x.status === 'rejected') as PromiseRejectedResult[];
@@ -43,7 +45,7 @@ export default function FlowDrift() {
     };
     load();
     const t = setInterval(load, 30000);
-    return () => clearInterval(t);
+    return () => { live = false; clearInterval(t); };
   }, [recent, baseline, publicOnly, mode]);
 
   const newEdges = drift?.newEdges || [];

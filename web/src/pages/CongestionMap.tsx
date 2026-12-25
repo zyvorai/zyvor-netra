@@ -1,5 +1,5 @@
 import { listenQueueRows, type ListenQueueRow, type ListenQueuesResp } from '../lib/listenQueues';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { api } from '../api';
 import ExplainFinding from '../components/ExplainFinding';
 import Sparkline from '../components/Sparkline';
@@ -402,17 +402,23 @@ export default function CongestionMap() {
   const [brief, setBrief] = useState<Brief>();
   const [glossaryOpen, setGlossaryOpen] = useState<StageKey | null>(null);
 
+  // The window selected now. An answer for an earlier one is dropped.
+  const shownWindow = useRef(kernelWindow);
+  shownWindow.current = kernelWindow;
+  const current = () => shownWindow.current === kernelWindow;
+
   const load = () =>
     api<KernelResponse>(`/api/v1/ebpf/kernel-network?window=${encodeURIComponent(kernelWindow)}`)
       .then((k) => {
+        if (!current()) return;
         setKernel(k);
         setErr('');
       })
-      .catch((e) => setErr(String(e)));
+      .catch((e) => { if (current()) setErr(String(e)); });
 
   const loadBrief = () =>
     api<Brief>(`/api/v1/ai/congestion-brief?window=${encodeURIComponent(kernelWindow)}`)
-      .then(setBrief)
+      .then((b) => { if (current()) setBrief(b); })
       .catch(() => {
         // The brief is a plain-English convenience on top of the grid below,
         // which already shows the same data — a failed fetch here should
