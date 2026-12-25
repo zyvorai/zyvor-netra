@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.35.0 — 2026-12-25
+
+Upgrade the controller before the agents.
+
+Known limitation: each agent reports only the 1000 flow rows with the most packets, so short, small connections can be missing. Do not treat flow history or export as a complete flow log. Smoke-tested on a single arm64 node; amd64 and multi-node were not run.
+
 - fix(flows): flow history and flow export no longer inflate packet and byte counts when a flow has several connections. Each connection is now diffed on its own (older releases are affected too, so stored history from them is unreliable).
 - fix(helm): `helm upgrade --reuse-values` from 0.34.0 no longer fails with a nil pointer on the new `leasedDeny` and `flowExport` values.
 - docs(tetragon): the export path to mount is `/var/log/tetragon/tetragon.log`; the documented `/var/run/cilium/tetragon` does not exist on a node with the Cilium chart and kept the agent pod from starting.

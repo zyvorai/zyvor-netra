@@ -37,7 +37,7 @@ aws ecr create-repository --repository-name netra
 aws ecr create-repository --repository-name netra-agent
 aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
 for i in netra netra-agent; do
-  docker buildx imagetools create -t <account>.dkr.ecr.<region>.amazonaws.com/$i:0.34.0 ghcr.io/zyvorai/$i:0.34.0
+  docker buildx imagetools create -t <account>.dkr.ecr.<region>.amazonaws.com/$i:0.35.0 ghcr.io/zyvorai/$i:0.35.0
 done
 ```
 
@@ -56,8 +56,8 @@ private keys; use `tls.existingSecret`.
 
 ```yaml
 # values-eks.yaml
-image:      {repository: <account>.dkr.ecr.<region>.amazonaws.com/netra,       tag: "0.34.0"}
-agentImage: {repository: <account>.dkr.ecr.<region>.amazonaws.com/netra-agent, tag: "0.34.0"}
+image:      {repository: <account>.dkr.ecr.<region>.amazonaws.com/netra,       tag: "0.35.0"}
+agentImage: {repository: <account>.dkr.ecr.<region>.amazonaws.com/netra-agent, tag: "0.35.0"}
 auth: {existingSecret: netra-auth}
 persistence: {storageClass: gp3}      # EBS CSI driver; needs a gp3 StorageClass in the cluster
 service: {type: ClusterIP}

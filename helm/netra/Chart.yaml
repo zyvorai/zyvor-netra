@@ -2,8 +2,8 @@ apiVersion: v2
 name: netra
 description: Standalone eBPF network observability and enforcement with optional Cilium/Hubble integration
 type: application
-version: 0.34.0
-appVersion: "0.34.0"
+version: 0.35.0
+appVersion: "0.35.0"
 home: https://github.com/zyvorai/zyvor-netra
 sources:
   - https://github.com/zyvorai/zyvor-netra

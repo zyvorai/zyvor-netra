@@ -16,7 +16,7 @@ import (
 	"github.com/zyvorai/netra/internal/mcpserver"
 )
 
-const version = "0.34.0"
+const version = "0.35.0"
 
 func main() {
 	c := newClient()
