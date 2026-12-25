@@ -1412,24 +1412,31 @@ func (a *Agent) applyGates(cfg models.EBPFFastPathConfig) error {
 //     set is updated add-before-remove (see syncMap) so a still-wanted entry is
 //     never missing.
 func (a *Agent) applyConfigWith(cfg models.EBPFFastPathConfig, gates func(models.EBPFFastPathConfig) error) error {
-	a.enforceUntil = time.Time{}
 	mode := uint32(0)
+	var until time.Time
 	// Enforcement is leased: enforce without a lease, or with one that has
 	// already lapsed (controller clock ahead of this node, or a stale
 	// config), stays observe. Writing it anyway enforced forever when there
 	// was no lease, and flapped enforce/observe on every tick otherwise.
 	if cfg.Mode == "enforce" && cfg.EnforceUntil != nil && time.Now().Before(*cfg.EnforceUntil) {
-		a.enforceUntil = cfg.EnforceUntil.UTC()
+		until = cfg.EnforceUntil.UTC()
 		mode = 1
 	}
 	cm := a.setMap("config_map")
 	if cm == nil {
 		return fmt.Errorf("config_map unavailable")
 	}
+	// The local lease deadline is what expires enforcement when the controller
+	// cannot: it is only forgotten once observe is really written. A failure
+	// below leaves an enforcing node enforcing, so it must keep a deadline
+	// (the shorter one, if the new lease cuts the old one short).
 	if mode == 0 {
 		if err := cm.Put(uint32(0), mode); err != nil {
 			return err
 		}
+		a.enforceUntil = time.Time{}
+	} else if !a.enforceUntil.IsZero() && until.Before(a.enforceUntil) {
+		a.enforceUntil = until
 	}
 	if err := a.applySets(cfg); err != nil {
 		return err
@@ -1441,6 +1448,7 @@ func (a *Agent) applyConfigWith(cfg models.EBPFFastPathConfig, gates func(models
 		if err := cm.Put(uint32(0), mode); err != nil {
 			return err
 		}
+		a.enforceUntil = until
 	}
 	return nil
 }
