@@ -174,8 +174,3 @@ func isValidIdentifier(s string) bool {
 	}
 	return true
 }
-
-// Enabled reports whether a sink would start from env-style fields.
-func (c Config) Enabled() bool {
-	return strings.TrimSpace(c.Account) != ""
-}

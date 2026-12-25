@@ -10,7 +10,6 @@ package report
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -271,9 +270,4 @@ func Markdown(s Snapshot) string {
 	fmt.Fprintf(&b, "- Enforcement, if any, remains lease-bounded and fails open to observe.\n")
 	fmt.Fprintf(&b, "- No application payloads, argv, or Secret contents are included.\n")
 	return b.String()
-}
-
-// JSON renders a Snapshot.
-func JSON(s Snapshot) ([]byte, error) {
-	return json.MarshalIndent(s, "", "  ")
 }

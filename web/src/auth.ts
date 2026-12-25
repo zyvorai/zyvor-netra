@@ -17,12 +17,6 @@ export function bearerCandidates(username: string, password: string): string[] {
   return [password];
 }
 
-/** @deprecated Prefer bearerCandidates + a live probe; kept for unit tests. */
-export function checkCredentials(username: string, password: string): string | null {
-  const c = bearerCandidates(username, password);
-  return c[0] ?? null;
-}
-
 export function logout(): void {
   clearSession();
 }

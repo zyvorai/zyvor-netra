@@ -4,7 +4,6 @@ package insights
 
 import (
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -117,15 +116,4 @@ func destinationNode(ip string, pods map[string]models.PodInfo, services map[str
 	}
 	id := "external:" + ip
 	return id, models.DependencyNode{ID: id, Kind: "external", Name: ip, IP: ip}, true
-}
-
-func edgeDestination(e models.DependencyEdge, nodes map[string]models.DependencyNode) string {
-	n := nodes[e.Target]
-	if n.Kind == "service" {
-		return n.Namespace + "/" + n.Name
-	}
-	if n.IP != "" {
-		return n.IP + ":" + strconv.Itoa(int(e.Port))
-	}
-	return n.Name
 }

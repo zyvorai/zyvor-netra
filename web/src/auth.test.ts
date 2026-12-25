@@ -12,7 +12,7 @@ vi.stubGlobal('localStorage', {
   },
 });
 
-import { bearerCandidates, checkCredentials, logout } from './auth';
+import { bearerCandidates, logout } from './auth';
 
 describe('auth', () => {
   beforeEach(() => {
@@ -24,7 +24,6 @@ describe('auth', () => {
   });
 
   it('uses the password as the NETRA_API_KEY bearer', () => {
-    expect(checkCredentials('admin', 'deadbeef')).toBe('deadbeef');
     expect(bearerCandidates('admin', 'deadbeef')).toEqual(['deadbeef']);
   });
 
@@ -35,7 +34,6 @@ describe('auth', () => {
   });
 
   it('rejects a wrong username', () => {
-    expect(checkCredentials('nobody', 'deadbeef')).toBeNull();
     expect(bearerCandidates('nobody', 'deadbeef')).toEqual([]);
   });
 
