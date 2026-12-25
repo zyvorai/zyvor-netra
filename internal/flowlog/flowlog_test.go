@@ -218,3 +218,47 @@ func TestExporterGetsEachDeltaOnce(t *testing.T) {
 		t.Fatalf("exported %+v, kept %d", c.recs, l.Len())
 	}
 }
+
+// A report has one row per connection. Connections of one flow must not diff
+// against each other's counters.
+func TestIngestConnectionsOfOneFlow(t *testing.T) {
+	l := New()
+	c := &captureExporter{}
+	l.SetExporter(c)
+	rep := func(rows ...[2]uint64) models.AgentReport {
+		r := models.AgentReport{Node: "n"}
+		for _, p := range rows {
+			r.Stats = append(r.Stats, models.DestinationStat{SourceIP: "10.0.0.2", SourcePort: uint16(p[0]), DestinationIP: "10.0.0.1", Port: 80, Protocol: "tcp", Packets: p[1], Bytes: p[1] * 100})
+		}
+		return r
+	}
+	now := time.Now()
+	l.Ingest(now, rep([2]uint64{1000, 500}, [2]uint64{1001, 20}))
+	// Nothing moved, and the rows changed order.
+	l.Ingest(now.Add(time.Second), rep([2]uint64{1001, 20}, [2]uint64{1000, 500}))
+	if len(c.recs) != 0 {
+		t.Fatalf("idle connections exported %+v", c.recs)
+	}
+	// +1 and +2 on the known ones, 7 on a connection opened since.
+	l.Ingest(now.Add(2*time.Second), rep([2]uint64{1000, 501}, [2]uint64{1001, 22}, [2]uint64{1002, 7}))
+	if len(c.recs) != 1 || c.recs[0].Packets != 10 || c.recs[0].Bytes != 1000 {
+		t.Fatalf("exported %+v", c.recs)
+	}
+}
+
+// After a report cut at the cap, an unknown connection may be an old one.
+func TestIngestNewConnectionAfterTruncatedReport(t *testing.T) {
+	l := New()
+	c := &captureExporter{}
+	l.SetExporter(c)
+	full := models.AgentReport{Node: "n"}
+	for i := 0; i < models.ReportCapFlows; i++ {
+		full.Stats = append(full.Stats, models.DestinationStat{SourcePort: uint16(i + 1), DestinationIP: "10.0.0.1", Port: 80, Protocol: "tcp", Packets: 5})
+	}
+	now := time.Now()
+	l.Ingest(now, full)
+	l.Ingest(now.Add(time.Second), models.AgentReport{Node: "n", Stats: []models.DestinationStat{{SourcePort: 9999, DestinationIP: "10.0.0.1", Port: 80, Protocol: "tcp", Packets: 900}}})
+	if len(c.recs) != 0 {
+		t.Fatalf("exported %+v", c.recs)
+	}
+}
