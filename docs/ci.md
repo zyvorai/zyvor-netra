@@ -72,7 +72,7 @@ only), and the shared lab host (never a CI target).
 ## What the kernel and cluster jobs assume
 
 - The runner kernel is not selectable. `nightly.yml` runs the privileged suites on
-  `ubuntu-24.04`, `ubuntu-24.04-arm` and (informational) `ubuntu-22.04`, and prints each kernel,
+  `ubuntu-26.04` and `ubuntu-24.04` (each also arm64), and prints each kernel,
   so a verifier or feature difference is tied to a version. `docs/l7-metadata.md` records one that
   the newest runner would never show.
 - A kind node is a container with no bpffs; the lifecycle and manifest scripts mount it, as an

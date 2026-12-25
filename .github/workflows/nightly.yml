@@ -45,31 +45,20 @@ jobs:
     name: kernels (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         include:
-        - {os: ubuntu-24.04, experimental: false}
-        - {os: ubuntu-24.04-arm, experimental: false}
-        # The 22.04 image runs a 6.8 azure kernel (the family docs/l7-metadata.md records a
-        # verifier limit on) but ships clang 14, which cannot build the objects (no
-        # -bpf-stack-size), so the leg installs a current clang from apt.llvm.org. Failures
-        # here are information about the support matrix, not a red nightly.
-        - {os: ubuntu-22.04, experimental: true, llvm: 18}
+        - {os: ubuntu-26.04}
+        - {os: ubuntu-26.04-arm}
+        - {os: ubuntu-24.04}
+        - {os: ubuntu-24.04-arm}
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-go@v7
       with: {go-version: '1.27.5', cache: true}
     - name: Install clang and tcpdump
       run: sudo apt-get update && sudo apt-get install -y clang llvm linux-libc-dev tcpdump iperf3
-    - name: A current clang (the image's own is too old to build the BPF objects)
-      if: matrix.llvm != ''
-      run: |
-        curl -fsSL https://apt.llvm.org/llvm.sh -o /tmp/llvm.sh
-        sudo bash /tmp/llvm.sh ${{ matrix.llvm }}
-        sudo ln -sf "/usr/bin/clang-${{ matrix.llvm }}" /usr/local/bin/clang
-        clang --version | head -1
     - name: Kernel facts
       run: |
         uname -a

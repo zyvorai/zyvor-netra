@@ -1,4 +1,4 @@
-FROM golang:1.27-bookworm AS go
+FROM golang:1.27-trixie AS go
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -6,9 +6,10 @@ COPY cmd ./cmd
 COPY internal ./internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/netra-agent ./cmd/netra-agent
 
-# Clang 14 (Debian bookworm) fails on large CT/policy helpers. Ubuntu 24.04 Clang 18
-# matches CI; raise compile-time stack estimate so always_inline helpers can optimize.
-FROM ubuntu:24.04 AS bpf
+# Ubuntu 26.04 matches the CI runners (ubuntu-latest), whose kernel-level jobs load
+# objects built by its Clang; raise compile-time stack estimate so always_inline helpers
+# can optimize.
+FROM ubuntu:26.04 AS bpf
 RUN apt-get update && apt-get install -y --no-install-recommends clang llvm linux-libc-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY bpf/ ./
