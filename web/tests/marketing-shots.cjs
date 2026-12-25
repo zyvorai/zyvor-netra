@@ -20,13 +20,13 @@ const workloads = [
   ['shop/search', 214000], ['payments/gateway', 176000], ['monitoring/prometheus', 121000], ['data/redis', 98000],
 ].map(([name, count]) => ({ name, count }));
 
-const f = (severity, layer, signal, explanation, recommendation) => ({ severity, layer, signal, explanation, recommendation });
+const f = (severity, layer, signal, explanation, recommendation, risk) => ({ severity, layer, signal, explanation, recommendation, risk });
 const kernelNodes = [
   { node: 'edge-01', window: { warming: false }, findings: [
-    f('warning', 'softnet-backlog', 'softnet_dropped', 'The NAPI backlog dropped packets: softirq processing is not keeping up on a busy queue.', 'Check RPS/RFS and net.core.netdev_max_backlog.') ] },
+    f('warning', 'softnet-backlog', 'softnet_dropped', 'The NAPI backlog dropped packets: softirq processing is not keeping up on a busy queue.', 'Check RPS/RFS and net.core.netdev_max_backlog.', 'A longer backlog uses more memory and can add latency.') ] },
   { node: 'edge-02', window: { warming: false }, findings: [
-    f('warning', 'tcp-connection-quality', 'retransmit_ratio', 'TCP retransmits are above the node baseline for payments/gateway.', 'Check the path to the upstream and the egress qdisc.'),
-    f('critical', 'tcp-listen', 'listen_overflows', 'The accept queue of payments/gateway overflowed: new connections were dropped before the app accepted them.', 'Raise the listen backlog or scale the workload.') ] },
+    f('warning', 'tcp-connection-quality', 'retransmit_ratio', 'TCP retransmits are above the node baseline for payments/gateway.', 'Check the path to the upstream and the egress qdisc.', 'None for the checks: they only read counters.'),
+    f('critical', 'tcp-listen', 'listen_overflows', 'The accept queue of payments/gateway overflowed: new connections were dropped before the app accepted them.', 'Raise the listen backlog or scale the workload.', 'A longer queue does not fix a slow accept loop.') ] },
   { node: 'edge-03', window: { warming: false }, findings: [] },
 ];
 
