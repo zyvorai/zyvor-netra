@@ -4,7 +4,7 @@ GA emergency controls when SYN-flood findings or UDP amplify packet
 deltas appear. On by default (`automitigate.enabled` /
 `NETRA_AUTOMITIGATE_ENABLED=true`); set `enabled: false` to disable.
 **Requires an active enforce lease**; does nothing in observe mode.
-Fails open when the lease ends (expiry, a switch to observe, or a controller restart): the deny rules, connection-rate caps and SYN-drop flags it added are removed (audit entry `ebpf.automitigate.revert`), and a shield change it made is restored to what you had before (`ebpf.shield.auto-revert`). A shield change you make yourself is never reverted. Extending a lease before it ends keeps them.
+Fails open when the lease ends (expiry, a switch to observe, or a controller restart): the deny rules, connection-rate caps and SYN-drop flags it added are removed (audit entry `ebpf.automitigate.revert`), and a shield change it made is restored to what you had before (`ebpf.shield.auto-revert`). A shield change you make yourself is never reverted. Extending a lease before it ends keeps them. A node that cannot reach the controller ends the connection-rate caps and the shield change itself when the lease expires.
 
 To keep a deny or SYN-drop flag it added, add it again yourself while the lease runs; it is then your rule. On the first start after upgrading, rules already recorded as added by `automitigate` are removed too, except SYN-drop flags, which recorded no author: check `GET /api/v1/ebpf/config`.
 

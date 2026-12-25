@@ -68,9 +68,10 @@ gets through even if it holds a denied capability.
   socket operation, unlike SYN-drop mode (TCP-only) or the connection-rate
   cap (TCP-only).
 - `capgate_pids` holds at most 8192 entries (`BPF_MAP_TYPE_HASH`), sized to
-  cover a busy node's process count; a scan that would exceed it silently
-  drops the excess (a `bpf_map_update_elem` failure on the agent side is
-  surfaced as a sync error, not silently swallowed).
+  cover a busy node's process count. When more processes match, the agent
+  denies the first 8192 it lists, logs a warning with both counts and applies
+  the rest of the config normally. The processes left out are not denied.
+  The same holds for `exehash_pids`.
 - `deniedCapabilities` itself is bounded by the known-name vocabulary
   (2 values today), not a BPF map size — validated server-side against
   `models.CapabilityBit`, not accepted as an arbitrary string.

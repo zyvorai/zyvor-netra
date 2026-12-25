@@ -18,15 +18,12 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// maxExeHashBytes caps how much of an executable Read will hash. A
-// process being observed here already has a live TCP socket (the
-// caller-provided PID set is scoped that way), so this is a bounded,
-// small set of processes per cycle — the cap exists only to bound a
-// single pathological case (an unusually large binary), not to sample
-// hash content, so drift on the untouched remainder of a huge binary
-// would go undetected. No known Netra-adjacent binary approaches this
-// size.
-const maxExeHashBytes = 64 << 20 // 64MiB
+// MaxExeHashBytes is the largest executable Read hashes. The exe-hash deny
+// matches on the digest, so the limit is well above real binaries (large Go,
+// JVM native-image and Electron programs pass 64MiB) and only bounds a
+// pathological file. Digests are cached per file version, so a large binary
+// is read once. A larger one gets no digest and Meta.ExeTooLarge.
+const MaxExeHashBytes = 1 << 30 // 1GiB
 
 // ErrNoProcess is returned when /proc/PID does not exist. This covers both
 // a PID that was never valid and a process that has exited since the
@@ -113,12 +110,15 @@ type Meta struct {
 	// unreadable (permission, kernel thread with no Exe, deleted
 	// executable — a common and benign case after a package upgrade
 	// replaces a running binary on disk, "(deleted)" appended to the
-	// Exe target) or larger than maxExeHashBytes. Comparing this across
+	// Exe target) or larger than MaxExeHashBytes. Comparing this across
 	// syncs for the same process identity detects the on-disk binary
 	// backing a *running* process changing underneath it — a stronger
 	// tamper signal than the target path alone, which a symlink swap
 	// could spoof without this.
 	ExeHash string `json:"exeHash,omitempty"`
+	// ExeTooLarge is true when ExeHash is empty because the executable is
+	// larger than MaxExeHashBytes.
+	ExeTooLarge bool `json:"-"`
 
 	// NetNS is the inode number of /proc/PID/ns/net — the kernel's own
 	// stable identifier for a network namespace, parsed from the symlink
@@ -251,7 +251,7 @@ func readFromStat(pid int, statB []byte) (*Meta, error) {
 		// kernel resolves /proc/PID/exe to the live backing inode even
 		// after the on-disk file was unlinked (readlink then appends
 		// " (deleted)" to the target string, which is not a real path).
-		m.ExeHash = hashExe(root + "/exe")
+		m.ExeHash, m.ExeTooLarge = hashExe(root + "/exe")
 	}
 
 	if ns, err := os.Readlink(root + "/ns/net"); err == nil {
@@ -385,21 +385,25 @@ var exeHashes = struct {
 }{m: map[exeFileID]string{}}
 
 // hashExe returns the hex SHA-256 of exePath's contents, or "" on any
-// read error (permission, race with process exit, over maxExeHashBytes).
+// read error (permission, race with process exit) or when it is over
+// MaxExeHashBytes, which the second result reports.
 // A read error here is exactly as tolerable as every other best-effort
 // field in Meta — the rest of the struct is still useful without it.
 //
 // Digests are cached per file version: the agent rescans every process on the
 // node, and most of them run the same few unchanged binaries.
-func hashExe(exePath string) string {
+func hashExe(exePath string) (string, bool) {
 	f, err := os.Open(exePath)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	defer f.Close()
 	var st unix.Stat_t
-	if err := unix.Fstat(int(f.Fd()), &st); err != nil || st.Size > maxExeHashBytes {
-		return ""
+	if err := unix.Fstat(int(f.Fd()), &st); err != nil {
+		return "", false
+	}
+	if st.Size > MaxExeHashBytes {
+		return "", true
 	}
 	id := exeFileID{
 		dev: uint64(st.Dev), ino: st.Ino, size: st.Size,
@@ -410,11 +414,11 @@ func hashExe(exePath string) string {
 	sum, ok := exeHashes.m[id]
 	exeHashes.Unlock()
 	if ok {
-		return sum
+		return sum, false
 	}
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
-		return ""
+		return "", false
 	}
 	sum = hex.EncodeToString(h.Sum(nil))
 	exeHashes.Lock()
@@ -423,7 +427,7 @@ func hashExe(exePath string) string {
 	}
 	exeHashes.m[id] = sum
 	exeHashes.Unlock()
-	return sum
+	return sum, false
 }
 
 // parseUint64Hex parses the hex masks printed in /proc/PID/status. The

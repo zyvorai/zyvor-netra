@@ -91,7 +91,8 @@ the kernel and can be enabled independently.
 
   **A real kernel-execution test of this fallback ordering was attempted
   (0.27.52) and hit a genuine `BPF_PROG_TEST_RUN` constraint, not a bug**:
-  `netpol_v2_lookup4` keys every lookup on `bpf_get_current_cgroup_id()`,
+  `netpol_v2_lookup4` keyed every lookup on `bpf_get_current_cgroup_id()`
+  at the time (it now uses `bpf_skb_cgroup_id()` in both directions),
   which reads the cgroup associated with the packet's owning *socket* —
   for a `cgroup_skb` program driven by `BPF_PROG_TEST_RUN`'s synthetic
   packets (no real socket behind them), that helper returns 0 throughout,

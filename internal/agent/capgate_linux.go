@@ -47,5 +47,5 @@ func (a *Agent) applyCapabilityGate(cfg models.EBPFFastPathConfig) error {
 			}
 		}
 	}
-	return syncMap(m, want)
+	return syncMap(m, a.fitPIDGate("capgate_pids", want))
 }

@@ -1945,16 +1945,18 @@ static __always_inline void *netra_l2_payload(void *data, void *data_end, __u16 
     return cursor;
 }
 
-/* cgroup_skb/ingress runs in softirq: the "current" task is whatever the CPU
- * interrupted, not the receiver, so bpf_get_current_cgroup_id() would charge
- * (and enforce against) an unrelated cgroup. The socket the packet is bound
- * for is attached to the skb at this hook, so use its cgroup. The helper
- * returns 0 when there is no full socket (request/time-wait sockets); that
- * leaves the packet unattributed (cgroup 0 matches no per-cgroup rule)
- * rather than attributed to a stranger. Egress runs in the sending task. */
-static __always_inline __u64 cgskb_cgroup_id(struct __sk_buff *skb, __u8 direction)
+/* A cgroup_skb program must not use bpf_get_current_cgroup_id(): the
+ * "current" task is often not the owner of the packet. Ingress runs in
+ * softirq, and so does much of egress (ACK-clocked sends, retransmits,
+ * SYN-ACKs, pacing and qdisc timers), where it is whatever the CPU
+ * interrupted, so the packet would be charged to (and enforced against) an
+ * unrelated cgroup. The socket is attached to the skb at both hooks, so use
+ * its cgroup. The helper returns 0 when there is no full socket; that leaves
+ * the packet unattributed (cgroup 0 matches no per-cgroup rule) rather than
+ * attributed to a stranger. */
+static __always_inline __u64 cgskb_cgroup_id(struct __sk_buff *skb)
 {
-    return direction == DIR_INGRESS ? bpf_skb_cgroup_id(skb) : bpf_get_current_cgroup_id();
+    return bpf_skb_cgroup_id(skb);
 }
 
 static __always_inline int handle_v4(struct __sk_buff *skb, __u8 direction, __u8 hook, int l2, int allow_value)
@@ -2039,7 +2041,7 @@ static __always_inline int handle_v4(struct __sk_buff *skb, __u8 direction, __u8
      * a separate program with its own verifier budget — do not fold it back
      * in here; that's what silently disconnected it before (see CHANGELOG.md
      * and docs/l7-metadata.md). This function stays CT + policy only. */
-    __u64 cgroup_id = hook==HOOK_CGROUP ? cgskb_cgroup_id(skb,direction) : 0;
+    __u64 cgroup_id = hook==HOOK_CGROUP ? cgskb_cgroup_id(skb) : 0;
     if (proto==IPPROTO_TCP) track_tcp_signal(cgroup_id, flags);
     int syn_new = (proto==IPPROTO_TCP && (flags & 0x02) && !(flags & 0x10));
     ct_fill(FAMILY_V4, proto, sport, dport, sc->src, sc->dst, &sc->ct);
@@ -2158,7 +2160,7 @@ static __always_inline int handle_v6(struct __sk_buff *skb, __u8 direction, __u8
     (void)payload; (void)data; (void)data_end; (void)walk;
     const __u8 *peer = direction==DIR_EGRESS ? sc->dst : sc->src;
     __u16 policy_port=dport;
-    __u64 cgroup_id=hook==HOOK_CGROUP?cgskb_cgroup_id(skb,direction):0;
+    __u64 cgroup_id=hook==HOOK_CGROUP?cgskb_cgroup_id(skb):0;
     if(proto==IPPROTO_TCP && l4_ok) track_tcp_signal(cgroup_id,flags);
     int syn_new = (proto==IPPROTO_TCP && l4_ok && (flags & 0x02) && !(flags & 0x10));
     ct_fill(FAMILY_V6, proto, sport, dport, sc->src, sc->dst, &sc->ct);
@@ -2253,14 +2255,6 @@ static __always_inline int l7_load_payload(struct __sk_buff *skb, void *data, vo
     return (int)n;
 }
 
-/* Ingress runs in softirq, where the current task is whatever was
- * interrupted; the receiving socket's cgroup is the one that sent the
- * matching query. Egress runs in the sending task. */
-static __always_inline __u64 l7_cgroup_id(struct __sk_buff *skb, __u8 direction)
-{
-    return direction == DIR_INGRESS ? bpf_skb_cgroup_id(skb) : bpf_get_current_cgroup_id();
-}
-
 static __always_inline int l7_handle_v4(struct __sk_buff *skb, __u8 direction)
 {
     struct netra_pkt_scratch *sc = netra_scratch();
@@ -2289,7 +2283,7 @@ static __always_inline int l7_handle_v4(struct __sk_buff *skb, __u8 direction)
         return 1;
     }
     copy4(sc->src, ip->saddr); copy4(sc->dst, ip->daddr);
-    __u64 cgroup_id = l7_cgroup_id(skb, direction);
+    __u64 cgroup_id = cgskb_cgroup_id(skb);
     if (!cgroup_id) return 1;
 
     if (direction == DIR_INGRESS) {
@@ -2371,7 +2365,7 @@ static __always_inline int l7_handle_v6(struct __sk_buff *skb, __u8 direction)
     }
     if (!l4_ok) return 1;
     copy16(sc->src, &ip6->saddr); copy16(sc->dst, &ip6->daddr);
-    __u64 cgroup_id = l7_cgroup_id(skb, direction);
+    __u64 cgroup_id = cgskb_cgroup_id(skb);
     if (!cgroup_id) return 1;
 
     if (direction == DIR_INGRESS) {
@@ -2457,9 +2451,9 @@ static __always_inline int http_status_note(void *line, void *end, __u64 cgroup_
  * skb->data. Non-linear packets use bpf_skb_load_bytes at the two offsets
  * real TCP uses: 40 (no options) and 52 (timestamps). IPv4 options are
  * skipped. Returns 1 always: never drops. */
-static __always_inline int http_status_skb(struct __sk_buff *skb, __u8 direction)
+static __always_inline int http_status_skb(struct __sk_buff *skb)
 {
-    __u64 cgroup_id = cgskb_cgroup_id(skb, direction);
+    __u64 cgroup_id = cgskb_cgroup_id(skb);
     void *data = (void *)(long)skb->data;
     void *end = (void *)(long)skb->data_end;
     unsigned char *p = data;
@@ -2490,8 +2484,8 @@ static __always_inline int http_status_skb(struct __sk_buff *skb, __u8 direction
     return 1;
 }
 
-SEC("cgroup_skb/egress") int netra_http_status_egress(struct __sk_buff *skb) { return http_status_skb(skb, DIR_EGRESS); }
-SEC("cgroup_skb/ingress") int netra_http_status_ingress(struct __sk_buff *skb) { return http_status_skb(skb, DIR_INGRESS); }
+SEC("cgroup_skb/egress") int netra_http_status_egress(struct __sk_buff *skb) { return http_status_skb(skb); }
+SEC("cgroup_skb/ingress") int netra_http_status_ingress(struct __sk_buff *skb) { return http_status_skb(skb); }
 
 static __always_inline int socket4(struct bpf_sock_addr *ctx,__u8 proto)
 {

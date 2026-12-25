@@ -230,13 +230,13 @@ func TestHashExeMatchesSHA256(t *testing.T) {
 	}
 	sum := sha256.Sum256(content)
 	want := hex.EncodeToString(sum[:])
-	if got := hashExe(path); got != want {
+	if got, _ := hashExe(path); got != want {
 		t.Fatalf("hashExe = %q, want %q", got, want)
 	}
 }
 
 func TestHashExeMissingFile(t *testing.T) {
-	if got := hashExe("/nonexistent/path/for/test"); got != "" {
+	if got, _ := hashExe("/nonexistent/path/for/test"); got != "" {
 		t.Fatalf("expected empty hash for missing file, got %q", got)
 	}
 }
@@ -248,11 +248,11 @@ func TestHashExeOverSizeCapIsEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.Truncate(maxExeHashBytes + 1); err != nil {
+	if err := f.Truncate(MaxExeHashBytes + 1); err != nil {
 		t.Fatal(err)
 	}
 	f.Close()
-	if got := hashExe(path); got != "" {
+	if got, _ := hashExe(path); got != "" {
 		t.Fatalf("expected empty hash for oversized file, got %q", got)
 	}
 }

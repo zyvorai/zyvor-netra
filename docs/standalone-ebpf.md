@@ -69,10 +69,16 @@ Netra's custom enforcement is designed to fail open:
 - agent startup writes observe mode before fetching controller state;
 - a lease has an explicit expiry;
 - each node independently stops enforcing when its lease expires;
-- inability to refresh desired state for `NETRA_FAILSAFE_AFTER` forces observe;
+- inability to refresh desired state for `NETRA_FAILSAFE_AFTER` forces observe and also switches off the
+  controls that do not follow the mode: both NetPol engines, the XDP shield and the connection-rate caps
+  (node isolation drops to shadow). The next successful sync applies them again;
 - controller restart and HA leadership transition reopen durable state in observe mode.
 
 The configured deny/rate rule set can remain persisted while enforcement is disabled, allowing deliberate reactivation after review.
+
+NetPol, the XDP shield and connection-rate caps are not leased, and the controller keeps them across its own
+restart (only the mode and NetPol v2 default-deny are cleared). So they return on every node once it syncs
+with the restarted controller.
 
 ## Kernel/runtime notes
 

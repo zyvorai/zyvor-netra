@@ -111,6 +111,9 @@ the import from applying.
 
 ## Shield and NetPol
 
+Neither Shield, NetPol (both versions) nor the connection-rate limit follows the enforce lease, but a node
+that cannot reach the controller for `NETRA_FAILSAFE_AFTER` switches all of them off until it syncs again.
+
 The SHIELD and NETPOL cards configure two engines that were already fully
 enforced in the kernel datapath before this page existed, but had no way to
 be turned on:
