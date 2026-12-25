@@ -28,6 +28,7 @@ You need a Kubernetes cluster with Linux nodes (cgroup v2 and bpffs, kernel 5.8 
 git clone https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
 helm upgrade --install netra ./helm/netra --namespace netra-system --create-namespace \
   --set auth.apiKey="$(openssl rand -hex 32)" --set auth.agentKey="$(openssl rand -hex 32)"
+kubectl -n netra-system rollout status deploy/netra --timeout=5m
 kubectl -n netra-system port-forward svc/netra 30870:30870
 ```
 

@@ -8,6 +8,9 @@ permissions:
   contents: read
   pull-requests: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   review:
     # forks never receive secrets; drafts and bot PRs are skipped to keep spend low

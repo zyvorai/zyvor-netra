@@ -1160,3 +1160,35 @@ jobs:
         echo "LOKI_BIN=$PWD/loki-linux-amd64" >> "$GITHUB_ENV"
     - name: netrad -> Loki, verified through Loki's API
       run: ./scripts/ci-loki-live.sh
+  # The README's Quickstart, run as written on a kind cluster.
+  readme-quickstart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v7
+    - uses: azure/setup-helm@v5
+    - uses: helm/kind-action@v1
+      with: {cluster_name: netra-ci}
+    - name: Run the commands in the README's Quickstart section
+      run: KIND_CLUSTER=netra-ci ./scripts/ci-readme-quickstart.sh
+    - name: Dump cluster state on failure
+      if: failure()
+      run: |
+        kubectl -n netra-system get all,pvc,events -o wide || true
+        kubectl -n netra-system logs deploy/netra --all-containers --tail=200 || true
+        kubectl -n netra-system logs daemonset/netra-agent --all-containers --tail=200 || true
+
+  # The check that covers every job above: it always runs and fails unless all of
+  # them succeeded. Branch protection requires it. Add new jobs to `needs`.
+  gate:
+    if: always()
+    needs: [go, web, website, helm, ebpf, auto-capture-veth, flow-observe-veth, metrics-veth-smoke, netlink-veth-smoke, http-status-smoke, tlsfp-smoke, ebpf-arm64, tlssample-smoke, lint, security, python, mcp-live, persistence-live, sinks-live, doctor-live, enforce-veth, capture-live, kind-lifecycle, manifests-kind, web-e2e, mtls-smoke, l7sample-smoke, agent-image, kind-e2e, oidc-live, workload-obs-live, prometheus-rules, loki-live, readme-quickstart]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Every needed job succeeded
+      env:
+        NEEDS: ${{ toJSON(needs) }}
+      run: |
+        echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+        echo "$NEEDS" | jq -e 'all(.[]; .result == "success")' >/dev/null
