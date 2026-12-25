@@ -6,7 +6,9 @@
 # match exactly once: the clone takes the commit under test instead of the
 # published main branch, and the foreground port-forward goes to the background.
 #
-# Needs: a kind cluster as the current context, helm, kubectl, docker, curl.
+# The README's prerequisite for kind, bpffs on every node, is met here first.
+#
+# Needs: a kind cluster as the current context, kind, helm, kubectl, docker, curl.
 # If the images for the chart's version are not published yet (between a version
 # bump and the end of its release run), they are built here and loaded into kind,
 # and a warning says that users cannot install that version yet.
@@ -48,6 +50,11 @@ for spec in netra:Dockerfile netra-agent:Dockerfile.agent; do
     docker build -f "$ROOT/${spec#*:}" -t "$image" "$ROOT"
     kind load docker-image "$image" --name "$CLUSTER"
   fi
+done
+
+# A kind node has no bpffs (the README says to mount it); the agent pins its maps there.
+for node in $(kind get nodes --name "$CLUSTER"); do
+  docker exec "$node" sh -c 'mountpoint -q /sys/fs/bpf || mount -t bpf bpf /sys/fs/bpf'
 done
 
 # The checks after the README's own commands: what the text promises.
