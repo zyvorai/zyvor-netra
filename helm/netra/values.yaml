@@ -97,6 +97,29 @@ loki:
   classes: ""         # subset of audit,block; empty = both
   labels: {}          # extra static stream labels, e.g. {cluster: prod}
   existingSecret: ""
+# Optional streaming of every flow-history delta to an external store. Off by
+# default. Leader-only in HA. Each destination has its own bounded queue; when
+# it is full new records are dropped and counted, agent reports never wait.
+# Credentials come only from an existing Secret. See docs/flow-stream-export.md.
+flowExport:
+  queueSize: 10000    # records per destination
+  batchSize: 500
+  interval: 5s        # longest a record waits for a batch to fill
+  timeout: 10s
+  otlp:
+    enabled: false
+    endpoint: ""      # collector base URL; /v1/logs is appended
+    existingSecret: "" # key: headers ("k=v,k2=v2")
+    caSecret: ""      # Secret with ca.crt for a private CA
+    insecureSkipVerify: false
+  clickhouse:
+    enabled: false
+    url: ""           # HTTP interface, e.g. https://clickhouse:8443
+    database: default
+    table: netra_flows # must already exist
+    existingSecret: "" # keys: username, password
+    caSecret: ""
+    insecureSkipVerify: false
 # Optional policy-as-code / GitOps reconciliation. Off by default. Reads
 # CiliumNetworkPolicy manifests from `dir` inside the netrad container —
 # populate it with your own git-sync-style sidecar (not included in this

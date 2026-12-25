@@ -209,6 +209,11 @@ func main() {
 		defer stop()
 		defer wobsWG.Wait()
 	}
+	var flowExportWG sync.WaitGroup
+	if stop := startFlowExport(ctx, log, st, &flowExportWG); stop != nil {
+		defer flowExportWG.Wait()
+		defer stop()
+	}
 	var lokiWG sync.WaitGroup
 	if stop := startLoki(ctx, log, st, &lokiWG); stop != nil {
 		defer stop()
@@ -926,6 +931,8 @@ func electionLoop(
 	var otlpWG sync.WaitGroup
 	var wobsCancel func()
 	var wobsWG sync.WaitGroup
+	var flowExportCancel func()
+	var flowExportWG sync.WaitGroup
 	var lokiCancel func()
 	var lokiWG sync.WaitGroup
 	var dnsDetectCancel func()
@@ -989,6 +996,11 @@ func electionLoop(
 			wobsCancel()
 			wobsWG.Wait()
 			wobsCancel = nil
+		}
+		if flowExportCancel != nil {
+			flowExportCancel()
+			flowExportWG.Wait()
+			flowExportCancel = nil
 		}
 		if lokiCancel != nil {
 			lokiCancel()
@@ -1122,6 +1134,9 @@ func electionLoop(
 		}
 		if stop := startLoki(ctx, log, st, &lokiWG); stop != nil {
 			lokiCancel = stop
+		}
+		if stop := startFlowExport(ctx, log, st, &flowExportWG); stop != nil {
+			flowExportCancel = stop
 		}
 		staleAfter := envDuration("NETRA_AGENT_STALE_AFTER", 45*time.Second)
 		// leaderSt pins this stint's specific *store.Store: st is an outer

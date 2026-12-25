@@ -125,6 +125,7 @@ type Log struct {
 	lastSave time.Time
 	saveMu   sync.Mutex
 	backend  Backend
+	exporter Exporter
 }
 
 func New() *Log { return NewLimited(DefaultRetain, DefaultMax) }
@@ -196,6 +197,7 @@ func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 	}
 	var batch []Record
 	useBackend := l.backend != nil
+	exporter := l.exporter
 	for _, st := range r.Stats {
 		if st.DestinationIP == "" {
 			continue
@@ -252,8 +254,10 @@ func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 		if rec.Packets == 0 && rec.Bytes == 0 && rec.Blocked == 0 && rec.Retrans == 0 && rec.RTOs == 0 {
 			continue
 		}
-		if useBackend {
+		if useBackend || exporter != nil {
 			batch = append(batch, rec)
+		}
+		if useBackend {
 			continue
 		}
 		l.recs = append(l.recs, rec)
@@ -268,6 +272,9 @@ func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 	}
 	backend := l.backend
 	l.mu.Unlock()
+	if exporter != nil && len(batch) > 0 {
+		exporter.Enqueue(batch)
+	}
 	if useBackend && len(batch) > 0 && backend != nil {
 		_ = backend.Append(batch)
 	}

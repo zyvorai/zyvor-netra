@@ -198,6 +198,49 @@ spec:
           value: "true"
         {{- end }}
         {{- end }}
+        {{- if or .Values.flowExport.otlp.enabled .Values.flowExport.clickhouse.enabled }}
+        - {name: NETRA_FLOW_EXPORT_QUEUE, value: {{ .Values.flowExport.queueSize | int | quote }}}
+        - {name: NETRA_FLOW_EXPORT_BATCH, value: {{ .Values.flowExport.batchSize | int | quote }}}
+        - {name: NETRA_FLOW_EXPORT_INTERVAL, value: {{ .Values.flowExport.interval | quote }}}
+        - {name: NETRA_FLOW_EXPORT_TIMEOUT, value: {{ .Values.flowExport.timeout | quote }}}
+        {{- end }}
+        {{- with .Values.flowExport.otlp }}
+        {{- if .enabled }}
+        - {name: NETRA_FLOW_EXPORT_OTLP_ENDPOINT, value: {{ required "flowExport.otlp.endpoint is required when flowExport.otlp.enabled=true" .endpoint | quote }}}
+        {{- if .existingSecret }}
+        - name: NETRA_FLOW_EXPORT_OTLP_HEADERS
+          valueFrom:
+            secretKeyRef: {name: {{ .existingSecret | quote }}, key: headers}
+        {{- end }}
+        {{- if .caSecret }}
+        - {name: NETRA_FLOW_EXPORT_OTLP_CA_FILE, value: /flow-export-ca/otlp/ca.crt}
+        {{- end }}
+        {{- if .insecureSkipVerify }}
+        - {name: NETRA_FLOW_EXPORT_OTLP_INSECURE_SKIP_VERIFY, value: "true"}
+        {{- end }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.flowExport.clickhouse }}
+        {{- if .enabled }}
+        - {name: NETRA_FLOW_EXPORT_CLICKHOUSE_URL, value: {{ required "flowExport.clickhouse.url is required when flowExport.clickhouse.enabled=true" .url | quote }}}
+        - {name: NETRA_FLOW_EXPORT_CLICKHOUSE_DATABASE, value: {{ .database | quote }}}
+        - {name: NETRA_FLOW_EXPORT_CLICKHOUSE_TABLE, value: {{ .table | quote }}}
+        {{- if .existingSecret }}
+        - name: NETRA_FLOW_EXPORT_CLICKHOUSE_USER
+          valueFrom:
+            secretKeyRef: {name: {{ .existingSecret | quote }}, key: username}
+        - name: NETRA_FLOW_EXPORT_CLICKHOUSE_PASSWORD
+          valueFrom:
+            secretKeyRef: {name: {{ .existingSecret | quote }}, key: password}
+        {{- end }}
+        {{- if .caSecret }}
+        - {name: NETRA_FLOW_EXPORT_CLICKHOUSE_CA_FILE, value: /flow-export-ca/clickhouse/ca.crt}
+        {{- end }}
+        {{- if .insecureSkipVerify }}
+        - {name: NETRA_FLOW_EXPORT_CLICKHOUSE_INSECURE_SKIP_VERIFY, value: "true"}
+        {{- end }}
+        {{- end }}
+        {{- end }}
         {{- if .Values.loki.enabled }}
         - name: NETRA_LOKI_URL
           value: {{ required "loki.url is required when loki.enabled=true" .Values.loki.url | quote }}
@@ -489,6 +532,13 @@ spec:
         resources: {{- toYaml .Values.resources | nindent 10 }}
         {{- if or .Values.tls.enabled .Values.persistence.enabled .Values.gitops.enabled .Values.alerting.autoCapture.enabled .Values.metricsPlatform.alerts.rules }}
         volumeMounts:
+        {{- range $sink := list "otlp" "clickhouse" }}
+        {{- with index $.Values.flowExport $sink }}
+        {{- if and .enabled .caSecret }}
+        - {name: flow-export-ca-{{ $sink }}, mountPath: /flow-export-ca/{{ $sink }}, readOnly: true}
+        {{- end }}
+        {{- end }}
+        {{- end }}
         {{- if .Values.tls.enabled }}
         - {name: tls-certs, mountPath: /certs, readOnly: true}
         {{- end }}
@@ -551,8 +601,18 @@ spec:
           initialDelaySeconds: 5
           periodSeconds: 10
           timeoutSeconds: 5
-      {{- if or .Values.tls.enabled .Values.persistence.enabled .Values.gitops.enabled .Values.alerting.autoCapture.enabled .Values.metricsPlatform.alerts.rules }}
+      {{- if or .Values.tls.enabled .Values.persistence.enabled .Values.gitops.enabled .Values.alerting.autoCapture.enabled .Values.metricsPlatform.alerts.rules (and .Values.flowExport.otlp.enabled .Values.flowExport.otlp.caSecret) (and .Values.flowExport.clickhouse.enabled .Values.flowExport.clickhouse.caSecret) }}
       volumes:
+      {{- range $sink := list "otlp" "clickhouse" }}
+      {{- with index $.Values.flowExport $sink }}
+      {{- if and .enabled .caSecret }}
+      - name: flow-export-ca-{{ $sink }}
+        secret:
+          secretName: {{ .caSecret | quote }}
+          items: [{key: ca.crt, path: ca.crt}]
+      {{- end }}
+      {{- end }}
+      {{- end }}
       {{- if .Values.tls.enabled }}
       - {name: tls-certs, emptyDir: {}}
       {{- if include "netra.tlsSecret" . }}

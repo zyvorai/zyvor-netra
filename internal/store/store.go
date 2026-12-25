@@ -1892,6 +1892,21 @@ func (s *Store) FlowQuery(q flowlog.Query) flowlog.Result {
 	return s.flowLog.Query(q)
 }
 
+// SetFlowExporter streams every new flow delta to e as well as keeping it.
+func (s *Store) SetFlowExporter(e flowlog.Exporter) {
+	if s != nil {
+		s.flowLog.SetExporter(e)
+	}
+}
+
+// FlowExportStats is nil when flow export is off.
+func (s *Store) FlowExportStats() []flowlog.ExportStats {
+	if s == nil {
+		return nil
+	}
+	return s.flowLog.ExportStats()
+}
+
 // FlowCount is the number of retained flow deltas. Safe for a Prometheus gauge.
 func (s *Store) FlowCount() int {
 	if s == nil || s.flowLog == nil {

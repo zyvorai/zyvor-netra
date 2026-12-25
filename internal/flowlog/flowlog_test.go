@@ -199,3 +199,22 @@ func TestIngestRetransJoinDropoutNoSpike(t *testing.T) {
 		}
 	}
 }
+
+type captureExporter struct{ recs []Record }
+
+func (c *captureExporter) Enqueue(r []Record)   { c.recs = append(c.recs, r...) }
+func (c *captureExporter) Stats() []ExportStats { return nil }
+
+func TestExporterGetsEachDeltaOnce(t *testing.T) {
+	l := New()
+	c := &captureExporter{}
+	l.SetExporter(c)
+	for i, p := range []uint64{1, 3, 3, 7} {
+		l.Ingest(time.Now().Add(time.Duration(i)*time.Second), models.AgentReport{Node: "n", Stats: []models.DestinationStat{
+			{DestinationIP: "10.0.0.1", Port: 80, Protocol: "tcp", Packets: p},
+		}})
+	}
+	if len(c.recs) != 2 || c.recs[0].Packets != 2 || c.recs[1].Packets != 4 || l.Len() != 2 {
+		t.Fatalf("exported %+v, kept %d", c.recs, l.Len())
+	}
+}
