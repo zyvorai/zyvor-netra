@@ -38,6 +38,17 @@ Tagged releases publish both images (`linux/amd64` and `linux/arm64`) to `ghcr.i
 
 Without Kubernetes, run Netra as systemd services, Docker Compose or Podman Quadlet: see [`run-modes.md`](run-modes.md), and [`operations.md`](operations.md) for logs, backup, upgrade and uninstall. On AWS EKS, see [`aws-eks.md`](aws-eks.md).
 
+## Dependencies
+
+**Install the dependencies in one step** (Debian or Ubuntu; uses `sudo`):
+
+```bash
+git clone https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
+./scripts/install-deps.sh
+```
+
+It installs git, openssl, `make`, clang/LLVM with the kernel headers, Go, Helm and kubectl; tools that are already new enough are left alone, and downloads are checked against their published SHA-256. It does not create a Kubernetes cluster. Installing more than one Zyvor product? See [Install the whole stack](https://github.com/zyvorai/zyvor-kairon/blob/main/docs/guides/install-the-stack.md).
+
 ## Standalone Helm install
 
 Generate independent API and agent credentials. The privileged **node agent
