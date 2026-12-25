@@ -13,6 +13,8 @@ import { captureFilterFromScope } from '../lib/investigation';
 import { decodeDetailed, decodeL3L4, hexDump, layerClass } from '../lib/packetDecode';
 import { buildIPIndex, labelForIP } from '../lib/workloadAttribution';
 import { bucketRates, toCSV, type ExportRow } from '../lib/captureExport';
+import { captureLimits } from '../lib/captureSpec';
+import { runOnce } from '../lib/runOnce';
 import { loadPresets, savePresets, upsertPreset, removePreset, type CapturePreset } from '../lib/capturePresets';
 import ErrorNote from '../components/ui/ErrorNote';
 
@@ -35,7 +37,7 @@ type CaptureSpec = {
 type CaptureStatus = { active?: CaptureSpec[] };
 type BulkResult = { node: string; ok: boolean; error?: string };
 
-type Frame = { observedAtUnixNano: bigint; origLen: number; direction: number; family: number; protocol: number; data: Uint8Array<ArrayBuffer> };
+type Frame = { seq?: number; observedAtUnixNano: bigint; origLen: number; direction: number; family: number; protocol: number; data: Uint8Array<ArrayBuffer> };
 
 const FRAME_HEADER_LEN = 20;
 const PROTOCOL_NAMES: Record<number, string> = { 1: 'ICMP', 6: 'TCP', 17: 'UDP', 58: 'ICMPv6' };
@@ -109,6 +111,9 @@ export default function Capture() {
   const [dismissedAlerts, setDismissedAlerts] = useState<Set<string>>(new Set());
   const wsRef = useRef<WebSocket | null>(null);
   const framesRef = useRef<Frame[]>([]);
+  const seqRef = useRef(0);
+  const starting = useRef(false);
+  const [busy, setBusy] = useState(false);
   const route = useRoute();
 
   const loadStatus = () => api<CaptureStatus>('/api/v1/capture/status').then(setStatus).catch((e) => setErr(String(e)));
@@ -186,27 +191,30 @@ export default function Capture() {
     setWatching(target);
     const ws = new WebSocket(wsURL(`/api/v1/vms/${encodeURIComponent(target)}/capture/ws`));
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => setLive(true);
+    // Events from a socket that has since been replaced must not touch this view.
+    const current = () => wsRef.current === ws;
+    setLive(false);
+    ws.onopen = () => { if (current()) setLive(true); };
     ws.onmessage = (ev) => {
-      const f = decodeFrame(ev.data as ArrayBuffer);
+      if (!current()) return;
+      const f = { ...decodeFrame(ev.data as ArrayBuffer), seq: ++seqRef.current };
       framesRef.current.push(f);
       setRows((prev) => [...prev.slice(-(MAX_LIVE_ROWS - 1)), f]);
     };
-    ws.onerror = () => setErr('WebSocket error');
-    ws.onclose = () => setLive(false);
+    ws.onerror = () => { if (current()) setErr('The live capture stream failed. Check that the session is still active, then press Watch again.'); };
+    ws.onclose = () => { if (current()) setLive(false); };
     wsRef.current = ws;
   }
 
   async function start() {
     if (selectedNodes.length === 0) { setErr('at least one node is required'); return; }
     if (!protocol && !host && !port) { setErr('at least one of protocol, host, or port is required'); return; }
-    const body: Record<string, unknown> = {};
+    let limits: ReturnType<typeof captureLimits>;
+    try { limits = captureLimits(port, duration); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); return; }
+    const body: Record<string, unknown> = { ...limits };
     if (backend) body.backend = backend;
     if (protocol) body.protocol = protocol;
     if (host) body.host = host;
-    if (port) body.port = Number(port);
-    const m = /^(\d+)([smh])$/.exec(duration.trim());
-    if (m) body.durationSeconds = Number(m[1]) * { s: 1, m: 60, h: 3600 }[m[2] as 's' | 'm' | 'h'];
     try {
       if (selectedNodes.length === 1) {
         await api(`/api/v1/vms/${encodeURIComponent(selectedNodes[0])}/capture`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -224,6 +232,9 @@ export default function Capture() {
       }
     } catch (e) { setErr(String(e)); }
   }
+
+  // One start at a time: a double click must not send the capture twice.
+  const startOnce = () => void runOnce(starting, start, setBusy);
 
   async function stop(target: string) {
     try {
@@ -432,7 +443,7 @@ export default function Capture() {
           <label>Host <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="10.0.0.5" /></label>
           <label>Port <input value={port} onChange={(e) => setPort(e.target.value)} placeholder="443" /></label>
           <label>Duration <input value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="60s" /></label>
-          <button className="primary" onClick={start}>Start capture{selectedNodes.length > 1 ? ` (${selectedNodes.length} nodes)` : ''}</button>
+          <button className="primary" onClick={startOnce} disabled={busy}>Start capture{selectedNodes.length > 1 ? ` (${selectedNodes.length} nodes)` : ''}</button>
         </div>
         <div className="chips">
           {selectedNodes.length === 0 && <span>No nodes selected yet.</span>}
@@ -530,15 +541,26 @@ export default function Capture() {
               const captured = f.origLen !== f.data.byteLength ? ` (${f.data.byteLength}B captured)` : '';
               const workloadTags = [w?.src, w?.dst].filter(Boolean).join(' / ');
               return (
-                <Fragment key={i}>
-                  <div className="flowrow capture" onClick={() => setExpanded(expanded === i ? null : i)} role="button" tabIndex={0}>
+                <Fragment key={f.seq}>
+                  <div
+                    className="flowrow capture"
+                    onClick={() => setExpanded(expanded === f.seq ? null : f.seq!)}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return;
+                      e.preventDefault();
+                      setExpanded(expanded === f.seq ? null : f.seq!);
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={expanded === f.seq}
+                  >
                     <span>{new Date(Number(f.observedAtUnixNano / 1_000_000n)).toLocaleTimeString()}</span>
                     <span className={PROTO_CLASS[f.protocol] || 'proto-other'}>{PROTOCOL_NAMES[f.protocol] || f.protocol}</span>
                     <span className={f.direction === 1 ? 'dir-ingress' : 'dir-egress'}>{f.direction === 1 ? '← in' : 'out →'}</span>
                     <span>{f.origLen}B{captured}</span>
                     <span>{d ? d.summary : '—'}{workloadTags ? ` · ${workloadTags}` : ''}</span>
                   </div>
-                  {expanded === i && (
+                  {expanded === f.seq && (
                     <div className="packetdetail">
                       {(w?.src || w?.dst) && (
                         <div className="layer layer-workload">
