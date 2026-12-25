@@ -1,6 +1,6 @@
 # Rootful Podman Quadlet for the Netra controller.
 # Copy to /etc/containers/systemd/, then: systemctl daemon-reload && systemctl start netra-controller
-# UNVERIFIED on Linux: see docs/run-modes.md. Needs Podman 4.4+ (5.x preferred).
+# Tested with Podman 4.9.3 on Ubuntu 24.04 arm64 only (docs/run-modes.md). Needs Podman 4.4+.
 [Unit]
 Description=Netra controller (container)
 After=network-online.target
@@ -22,6 +22,8 @@ NoNewPrivileges=true
 DropCapability=ALL
 
 [Service]
+# Refuse to start with the shipped placeholder key(s). Runs on the host, as root.
+ExecStartPre=/bin/sh -c 'if grep -q "=REPLACE_ME" /etc/netra/controller.env; then echo "netra: replace every REPLACE_ME in /etc/netra/controller.env" >&2; exit 1; fi'
 # Hand the bind-mounted state directory to the container's user.
 ExecStartPre=/usr/bin/install -d -m 0750 -o 65532 -g 65532 /var/lib/netra
 Restart=on-failure
