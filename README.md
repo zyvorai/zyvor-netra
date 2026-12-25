@@ -5,20 +5,82 @@
   <img src="docs/social/netra-hero.gif" width="100%" alt="Netra: eBPF network observability and leased emergency network control for Linux and Kubernetes, on any CNI. Dedicated to Kerala, Thiruvananthapuram.">
 </picture>
 
+### See why the network is failing, down to the kernel reason. Block traffic on a lease that lets go by itself.
+
 [![CI](https://github.com/zyvorai/zyvor-netra/actions/workflows/ci.yml/badge.svg)](https://github.com/zyvorai/zyvor-netra/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zyvorai/zyvor-netra?label=release&color=0071e3)](https://github.com/zyvorai/zyvor-netra/releases)
 [![License: Zyvor Production Licence v2.0](https://img.shields.io/badge/license-Zyvor_Production_Licence_v2.0-0071e3)](LICENSE)
 
-[Quickstart](#quickstart) &nbsp;·&nbsp; [Documentation](https://zyvorai.github.io/zyvor-netra/) &nbsp;·&nbsp; [Console tour](docs/console-tour.md) &nbsp;·&nbsp; [Mac app](docs/mac-app.md)
+[Quickstart](#quickstart) &nbsp;·&nbsp; <a href="#see-it">Screenshots</a> &nbsp;·&nbsp; <a href="#how-it-works">Architecture</a> &nbsp;·&nbsp; [Documentation](https://zyvorai.github.io/zyvor-netra/) &nbsp;·&nbsp; [Console tour](docs/console-tour.md) &nbsp;·&nbsp; [Mac app](docs/mac-app.md)
 
 </div>
 
+Netra is eBPF network observability and leased emergency network control for Linux and Kubernetes. It loads its own programs, so it works on any CNI; [Cilium and Hubble are optional](docs/install.md#optional-cilium--hubble).
+
+## From clone to console
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/overview-dark.webp">
-  <img alt="The Netra Overview page: a live datapath diagram from workloads through kernel hooks and the node agent to the controller, with packet, throughput, DNS and blocked rates underneath." src="docs/ux/console/overview-light.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/social/netra-quickstart-still.png">
+  <img src="docs/social/netra-quickstart.gif" width="100%" alt="Terminal recording: clone the repository, install the Helm chart into netra-system, wait for the netra deployment to roll out, and port-forward the console to 127.0.0.1:30870.">
 </picture>
 
-<div align="center"><sub>The Overview page, from a lab deployment with synthetic data.</sub></div>
+<sub>Output copied from the CI job that runs the <a href="#quickstart">Quickstart</a> on a kind cluster.</sub>
+
+## What you get
+
+<table>
+<tr>
+<td width="33%" valign="top">🎯 <b>Drop attribution</b><br>Which connection was dropped, the kernel's reason and the function that dropped it. <a href="docs/drop-diagnostics.md">Drops</a></td>
+<td width="33%" valign="top">🛣️ <b>Path diagnostics</b><br>TCP connect latency and transport pressure per workload. <a href="docs/path-diagnostics.md">Path</a></td>
+<td width="33%" valign="top">🧩 <b>Kernel map</b><br>The Linux network stack, coloured by its worst finding. <a href="docs/kernel-network-diagnostics.md">Kernel</a></td>
+</tr>
+<tr>
+<td width="33%" valign="top">🔬 <b>Live capture</b><br>Filtered, time-bounded capture from a node, with a layered decode. <a href="docs/capture.md">Capture</a></td>
+<td width="33%" valign="top">📈 <b>Per-second metrics</b><br>Host, network, cgroup, eBPF and workload series, anomalies and alerts. <a href="docs/metrics.md">Metrics</a></td>
+<td width="33%" valign="top">🔐 <b>Leased deny</b><br>Preview against observed traffic, then enforce under a lease that returns to observe. <a href="docs/firewall.md">Firewall</a> · <a href="docs/safety.md">Safety</a></td>
+</tr>
+<tr>
+<td width="33%" valign="top">⌨️ <b><code>netractl</code></b><br>The same data and controls from a terminal. <a href="docs/netractl.md">netractl</a></td>
+<td width="33%" valign="top">🤖 <b>MCP server</b><br>Changes are off unless you set <code>NETRA_MCP_ALLOW_MUTATIONS</code>. <a href="docs/mcp-integration.md">MCP</a></td>
+<td width="33%" valign="top">🧱 <b>Any CNI</b><br>cgroup and socket hooks by default; TCX and XDP on chosen interfaces. <a href="docs/architecture.md">Hooks</a></td>
+</tr>
+</table>
+
+<a id="see-it"></a>
+
+## See it
+
+The web console, from a lab deployment with synthetic data.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/overview-dark.webp"><img src="docs/ux/console/overview-light.webp" alt="The Netra Overview page: a live datapath diagram from workloads through kernel hooks and the node agent to the controller, with packet, throughput, DNS and blocked rates underneath."></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/congestion-to-capture-dark.gif"><img src="docs/ux/console/congestion-to-capture-light.gif" width="100%" alt="Recording of the console going from the congestion view to a packet capture."></picture>
+
+| Drops | Firewall |
+|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/drops-dark.webp"><img src="docs/ux/console/drops-light.webp" alt="The drops page of the console."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/firewall-dark.webp"><img src="docs/ux/console/firewall-light.webp" alt="The firewall page of the console."></picture> |
+| **Packet decode** | **Policy preflight** |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/decode-dark.webp"><img src="docs/ux/console/decode-light.webp" alt="A captured packet decoded layer by layer."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/ux/console/preview-dark.webp"><img src="docs/ux/console/preview-light.webp" alt="Preflight result for a policy, with a simulation against observed traffic."></picture> |
+
+## How it works
+
+```mermaid
+flowchart LR
+    U["Browser · netractl · netra-mcp"] -->|HTTPS :30870| C["netrad<br/>API · console · desired state"]
+    C -.->|optional| O["Cilium NetworkPolicy<br/>Hubble Relay"]
+    subgraph N["every Linux node"]
+        A["netra-agent"]
+        H["eBPF hooks<br/>cgroup skb · connect/sendmsg · sockops<br/>optional: TCX · XDP"]
+        M[("maps and ring buffer<br/>/sys/fs/bpf/netra")]
+        A -->|loads| H
+        H --> M
+        M <--> A
+    end
+    C -->|desired config| A
+    A -->|node reports| C
+```
+
+A node agent loads Netra's own eBPF programs and maps; the `netrad` controller serves the API and web console. [Architecture and visibility boundaries](docs/architecture.md)
 
 ## Quickstart
 
@@ -48,27 +110,15 @@ Netra starts in **observe** mode. Note that [auto-capture](docs/capture.md) is o
 
 More: [Install guide](docs/install.md) (dependencies, `netractl`, NodePort, Cilium) · [Run without Kubernetes](docs/run-modes.md) · [Host readiness](docs/host-readiness.md) · [Signing in](docs/dashboard-login.md)
 
-## What you get
+## Status and limits
 
-| Feature | What it does |
-|---|---|
-| **Drop attribution** | Which connection was dropped, the kernel's reason and the function that dropped it. [Drop diagnostics](docs/drop-diagnostics.md) |
-| **Path and congestion diagnostics** | TCP connect latency and transport pressure per workload, and a map of the Linux network stack coloured by its worst finding. [Path](docs/path-diagnostics.md) · [Kernel](docs/kernel-network-diagnostics.md) |
-| **Live packet capture** | Filtered, time-bounded capture from a node, with a layered decode. [Capture](docs/capture.md) |
-| **Per-second metrics** | Host, network, cgroup, eBPF and workload series, with anomaly detection and alerts. [Metrics](docs/metrics.md) |
-| **Leased deny** | Preview a deny against observed traffic, then enforce it under a lease that returns to observe. [Firewall](docs/firewall.md) · [Safety](docs/safety.md) |
-| **For automation** | `netractl`, and an MCP server whose changes are off unless you set `NETRA_MCP_ALLOW_MUTATIONS`. [netractl](docs/netractl.md) · [MCP](docs/mcp-integration.md) |
-
-Cilium is not required. If you run Cilium and Hubble, their integration is [opt-in](docs/install.md#optional-cilium--hubble).
-
-## How it works
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/ux/readme-how-it-works.jpg">
-  <img alt="How Netra works: kernel hooks, pinned maps, node agent, controller, and you" src="docs/ux/readme-how-it-works-light.jpg">
-</picture>
-
-A node agent loads Netra's own eBPF programs and maps under `/sys/fs/bpf/netra`; the `netrad` controller serves the API and web console. [Architecture and visibility boundaries](docs/architecture.md)
+- Observation and leased control are **GA**; [maturity](docs/maturity.md) lists what is on by default and what is opt-in.
+- Enforcement is off until you take a lease; it returns to **observe** when the lease ends.
+- **Auto-capture is on by default** and can save packets, including cleartext.
+- Netra does not copy payloads to userspace by default. L7 and TLS plaintext sampling are opt-in.
+- DNS parsing covers ordinary UDP/53 only; no DoH, DoT, QUIC parsing, ECH decryption or TCP stream reassembly.
+- TLS SNI, HTTP Host and DNS names need Linux 5.17 or newer.
+- Process-name rules apply to new connections; they do not end established sockets.
 
 ## Documentation
 
