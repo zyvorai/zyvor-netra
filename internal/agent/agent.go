@@ -307,9 +307,6 @@ func (a *Agent) Run(ctx context.Context) error {
 		return err
 	}
 	defer a.Close()
-	if err := a.forceObserve(); err != nil {
-		return fmt.Errorf("set startup observe mode: %w", err)
-	}
 	a.lastSync = time.Now()
 	go a.readEvents(ctx)
 	go a.readTLSHelloEvents(ctx)
@@ -382,13 +379,8 @@ func (a *Agent) loadAndAttach() error {
 	if err != nil {
 		return fmt.Errorf("load BPF ELF %s: %w", a.object, err)
 	}
-	repl := map[string]*ebpf.Map{}
-	for _, name := range mapNames {
-		if m, err := ebpf.LoadPinnedMap(filepath.Join(a.pinPath, name), nil); err == nil {
-			repl[name] = m
-			defer m.Close()
-		}
-	}
+	repl := a.pinnedReplacements(spec, mapNames)
+	defer closeMaps(repl)
 	l7Mode := strings.ToLower(env("NETRA_L7", "auto")) // auto|off|required
 	l7Progs := []string{"netra_l7_cgroup_ingress", "netra_l7_cgroup_egress"}
 	statusProgs := []string{"netra_http_status_ingress", "netra_http_status_egress"}
@@ -448,6 +440,12 @@ func (a *Agent) loadAndAttach() error {
 			name   string
 			attach ebpf.AttachType
 			prog   string
+	// Pinned maps still hold what a previous run wrote. Switch every
+	// enforcement off before any program is attached to them; the first sync
+	// re-applies whatever the controller currently wants.
+	if err := a.resetEnforcement(); err != nil {
+		return fmt.Errorf("reset enforcement from a previous run: %w", err)
+	}
 		}{
 			{"cgroup-ingress", ebpf.AttachCGroupInetIngress, "netra_cgroup_ingress"},
 			{"cgroup-egress", ebpf.AttachCGroupInetEgress, "netra_cgroup_egress"},
@@ -676,6 +674,70 @@ func kfreeDropReasonAvailable() bool {
 // directory. Pinning follows the same upgrade-in-place convention as
 // every other map in this agent: counters/histograms survive an agent
 // restart instead of resetting to zero.
+// pinnedReplacements opens the pinned maps a previous run left behind, so the
+// new collection keeps their contents. A pin whose layout no longer matches the
+// object (an upgrade changed a key, value or size) is removed instead: passing
+// it on fails the whole collection load, on every restart, until someone
+// deletes the pin by hand. The caller closes the returned maps.
+func (a *Agent) pinnedReplacements(spec *ebpf.CollectionSpec, names []string) map[string]*ebpf.Map {
+	repl := map[string]*ebpf.Map{}
+	for _, name := range names {
+		path := filepath.Join(a.pinPath, name)
+		m, err := ebpf.LoadPinnedMap(path, nil)
+		if err != nil {
+			continue
+		}
+		ms := spec.Maps[name]
+		if ms == nil {
+			_ = m.Close()
+			continue
+		}
+		if err := ms.Compatible(m); err != nil {
+			a.log.Warn("pinned map does not match this BPF object; starting it empty", "map", name, "error", err)
+			_ = m.Close()
+			if err := os.Remove(path); err != nil {
+				a.log.Warn("remove stale pin", "map", name, "error", err)
+			}
+			continue
+		}
+		repl[name] = m
+	}
+	return repl
+}
+
+func closeMaps(m map[string]*ebpf.Map) {
+	for _, v := range m {
+		_ = v.Close()
+	}
+}
+
+// resetEnforcement turns off everything that can drop traffic: the global
+// mode, both netpol engines, the XDP shield and the connection-rate caps. The
+// last four do not depend on the mode, and the netpol and shield switches would
+// otherwise stay on from the pinned maps for as long as the controller could
+// not be reached.
+func (a *Agent) resetEnforcement() error {
+	if err := a.forceObserve(); err != nil {
+		return err
+	}
+	for _, name := range []string{"netpol_enabled", "netpol_v2_enabled"} {
+		if m := a.setMap(name); m != nil {
+			if err := m.Put(uint32(0), uint32(0)); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+		}
+	}
+	if err := a.applyShield(nil); err != nil {
+		return fmt.Errorf("shield_cfg: %w", err)
+	}
+	if m := a.setMap("conn_rate_limits"); m != nil {
+		if err := syncMap[uint64, uint32](m, nil); err != nil {
+			return fmt.Errorf("conn_rate_limits: %w", err)
+		}
+	}
+	return nil
+}
+
 var edgeIntelMapNames = []string{"edge_tcp_flows", "edge_tcp_hist", "edge_tcp_counts"}
 
 // attachEdgeIntel loads and attaches the standalone edge-TCP-intel BPF
@@ -704,13 +766,8 @@ func (a *Agent) attachEdgeIntel(ifs []string) error {
 		a.log.Warn("edge TCP intel object unavailable; continuing without it", "object", a.edgeObject, "error", err)
 		return nil
 	}
-	repl := map[string]*ebpf.Map{}
-	for _, name := range edgeIntelMapNames {
-		if m, err := ebpf.LoadPinnedMap(filepath.Join(a.pinPath, name), nil); err == nil {
-			repl[name] = m
-			defer m.Close()
-		}
-	}
+	repl := a.pinnedReplacements(spec, edgeIntelMapNames)
+	defer closeMaps(repl)
 	coll, err := ebpf.NewCollectionWithOptions(spec, ebpf.CollectionOptions{MapReplacements: repl})
 	if err != nil {
 		if mode == "required" {
@@ -810,13 +867,8 @@ func (a *Agent) attachCapture(ifs []string) error {
 		a.log.Warn("packet capture object unavailable; continuing without it", "object", a.captureObject, "error", err)
 		return nil
 	}
-	repl := map[string]*ebpf.Map{}
-	for _, name := range captureMapNames {
-		if m, err := ebpf.LoadPinnedMap(filepath.Join(a.pinPath, name), nil); err == nil {
-			repl[name] = m
-			defer m.Close()
-		}
-	}
+	repl := a.pinnedReplacements(spec, captureMapNames)
+	defer closeMaps(repl)
 	coll, err := ebpf.NewCollectionWithOptions(spec, ebpf.CollectionOptions{MapReplacements: repl})
 	if err != nil {
 		if mode == "required" {
@@ -894,13 +946,8 @@ func (a *Agent) attachTLSFP() error {
 		a.log.Warn("TLS fingerprint object unavailable; continuing without datapath JA3", "object", a.tlsfpObject, "error", err)
 		return nil
 	}
-	repl := map[string]*ebpf.Map{}
-	for _, name := range tlsfpMapNames {
-		if m, err := ebpf.LoadPinnedMap(filepath.Join(a.pinPath, name), nil); err == nil {
-			repl[name] = m
-			defer m.Close()
-		}
-	}
+	repl := a.pinnedReplacements(spec, tlsfpMapNames)
+	defer closeMaps(repl)
 	coll, err := ebpf.NewCollectionWithOptions(spec, ebpf.CollectionOptions{MapReplacements: repl})
 	if err != nil {
 		if mode == "required" {
