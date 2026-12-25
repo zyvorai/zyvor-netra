@@ -1307,6 +1307,18 @@ func ebpf() error {
 		return request("GET", "/api/v1/ebpf/diagnose", nil)
 	case "l7":
 		return request("GET", "/api/v1/ebpf/l7", nil)
+	case "l7-red":
+		p := "/api/v1/l7/red"
+		if len(os.Args) > 3 {
+			p += "?role=" + url.QueryEscape(os.Args[3])
+		}
+		return request("GET", p, nil)
+	case "tetragon":
+		p := "/api/v1/tetragon/events"
+		if len(os.Args) > 3 {
+			p += "?namespace=" + url.QueryEscape(os.Args[3])
+		}
+		return request("GET", p, nil)
 	case "l7-sampled", "l7-sample":
 		return request("GET", "/api/v1/l7/sampled", nil)
 	case "topology":

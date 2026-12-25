@@ -164,7 +164,7 @@ func ebpfReadCommands() []cliCommand {
 		"kernel-network", "attachments", "sysctl-audit", "dns-findings", "scan-findings",
 		"ai-destinations", "app-categories", "auto-mitigate",
 		"tls-fingerprints", "tls-fingerprint-risk", "encrypted-dns", "ipv6",
-		"shield", "interfaces", "diagnose", "l7", "l7-sampled", "topology", "stack-histograms",
+		"shield", "interfaces", "diagnose", "l7", "l7-sampled", "l7-red", "tetragon", "topology", "stack-histograms",
 		"node-isolation", "capabilities", "workloads",
 	}
 	out := make([]cliCommand, 0, len(names)+5)

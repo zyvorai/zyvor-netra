@@ -117,6 +117,8 @@ at most ten per second per flow and direction at the default. Caveats: loopback,
 load; the accounting adds a little; `TestL7SampleCostPerPacket` re-measures this in CI and fails
 on an order-of-magnitude regression (over 30 µs per packet).
 
+Per-service rate, errors and latency built from these samples: [`l7-red.md`](l7-red.md).
+
 ## Limits
 
 - **Plaintext only.** TLS traffic is not readable at this layer; a Redis or Postgres session

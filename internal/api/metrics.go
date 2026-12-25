@@ -232,6 +232,10 @@ func (s *Server) metrics(w http.ResponseWriter, _ *http.Request) {
 	writeL7SampleMetrics(w, agents)
 	writeTLSSampleMetrics(w, agents)
 	s.writeWorkloadMetrics(w)
+	writeTetragonMetrics(w, agents)
+	if s.wobs.PromSeriesEnabled() {
+		writeL7REDMetrics(w, agents, s.wobs.Snapshot().MaxNamed)
+	}
 }
 
 func writeNetworkHistograms(w http.ResponseWriter, agents []models.AgentStatus) {

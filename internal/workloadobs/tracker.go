@@ -426,6 +426,10 @@ var (
 	cronJobRunRE = regexp.MustCompile(`^(.+)-[0-9]{8,10}$`)
 )
 
+// CanonicalOwner is canonicalOwner for views built outside the tracker, so they
+// name a workload the same way the per-workload series do.
+func CanonicalOwner(kind, name string) (string, string) { return canonicalOwner(kind, name) }
+
 // canonicalOwner maps the immediate owner the agent resolves to the workload
 // an operator thinks in. Agents report the pod's direct controller, so a
 // Deployment's pods appear as ReplicaSet "checkout-6c4b4dfd7c": a different
