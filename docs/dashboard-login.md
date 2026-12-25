@@ -50,16 +50,16 @@ Netra's controller has one shared bearer secret (`NETRA_API_KEY`, see
 per-user account system in `netrad` today. The login screen is a **frontend
 convenience gate**: the password you type is sent as that one bearer
 token. The browser sends the bearer once to `POST /api/v1/session`,
-and the controller answers with an HttpOnly session cookie (an expiry and an
-HMAC, not the token itself). Later dashboard calls authenticate with that
+and the controller answers with an HttpOnly session cookie (an expiry, a random
+nonce and an HMAC, not the token itself). Later dashboard calls authenticate with that
 cookie. The bearer is not stored in `localStorage` or `sessionStorage`. It
 does not add a new server-side access-control layer — anyone who
 can reach the controller's port can already load the unauthenticated static
 UI shell (only the `/api/v1/*` calls require the bearer token) — it only
 removes the friction of copy-pasting the token into the UI by hand.
 
-Logging out (the exit-arrow icon button next to the theme toggle in the top nav) clears the session cookie
-and returns you to the login screen. If the controller ever rejects a request
+Logging out (the exit-arrow icon button next to the theme toggle in the top nav) clears the session cookie,
+revokes it on the controller and returns you to the login screen. If the controller ever rejects a request
 with `401` (e.g. the API key was rotated on the controller since you signed
 in), the dashboard automatically clears the cookie and returns you to
 the login screen instead of showing a dead page.
@@ -67,8 +67,11 @@ the login screen instead of showing a dead page.
 ## Session details
 
 - The cookie is `netra_session`: `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure` whenever the
-  request arrived over TLS or with `X-Forwarded-Proto: https`. Its value is an expiry time plus an HMAC
-  keyed by the controller's API key, never the key itself.
+  request arrived over TLS or with `X-Forwarded-Proto: https`. Its value is an expiry time, a random
+  nonce and an HMAC keyed by the controller's API key, never the key itself.
+- Logging out revokes that one cookie until it would have expired, so a copy of it stops working too.
+  Only a digest is kept, in the state file, so the revocation survives a restart and an HA failover.
+  Without `NETRA_STATE_FILE` it lasts as long as the process. Streams already open are not cut.
 - A session lasts 12 hours. **Rotating `NETRA_API_KEY` invalidates every open session**, because the HMAC
   no longer verifies; the dashboard then returns to the login screen.
 - The dashboard's WebSocket connections are same-origin and rely on the cookie sent with the handshake;

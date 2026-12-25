@@ -602,10 +602,24 @@ func (s *Server) agentAuth(next http.Handler) http.Handler {
 	})
 }
 
+// validNodeName bounds an agent's node name. It is looser than a Kubernetes
+// object name, because a standalone host's name need not be one. Empty is left
+// to the caller.
+func validNodeName(n string) bool {
+	return len(n) <= 253 && !strings.ContainsFunc(n, func(c rune) bool {
+		return c == '/' || c == unicode.ReplacementChar || unicode.IsSpace(c) || !unicode.IsPrint(c)
+	})
+}
+
 // requireAgentNode enforces per-node certificate binding when enabled.
 // When bind is off, or the request has no verified client cert (optional mode),
 // it returns true. When bind is on and a cert is present, claimed must match.
 func (s *Server) requireAgentNode(w http.ResponseWriter, r *http.Request, claimed string) bool {
+	// The name becomes a map key, a metric label and state on disk.
+	if !validNodeName(claimed) {
+		errorJSON(w, 400, "node must be at most 253 characters, without spaces, control characters or '/'")
+		return false
+	}
 	if !s.agentMTLSBind || !mtls.Verified(r) {
 		return true
 	}
@@ -1190,9 +1204,18 @@ func (s *Server) streamFlows(w http.ResponseWriter, r *http.Request) {
 		f.Flush()
 		return nil
 	})
-	if err != nil && !errors.Is(err, context.Canceled) {
+	if errors.Is(err, context.Canceled) || ctx.Err() != nil {
+		return // the client left or its sign-in expired
+	}
+	// The 200 and "ready" are long sent: only an event can say the stream failed.
+	msg := "the Hubble relay closed the stream"
+	if err != nil {
+		msg = err.Error()
 		s.log.Warn("Hubble stream ended", "error", err)
 	}
+	b, _ := json.Marshal(map[string]string{"error": msg})
+	fmt.Fprintf(w, "event: error\ndata: %s\n\n", b)
+	f.Flush()
 }
 
 // ebpfDropExplain is the unified "explain a drop" endpoint: standalone
@@ -1274,7 +1297,7 @@ func (s *Server) ebpfConfig(w http.ResponseWriter, r *http.Request) {
 		cfg.DesiredCapture = s.store.Capture(node)
 		cfg.NodeIsolation = s.store.NodeIsolation(node)
 	}
-	if node != "" && s.kube != nil {
+	if node != "" && s.kube != nil && s.kube.InCluster() {
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
 		items, err := s.kube.ListWorkloads(ctx, node)
@@ -1868,8 +1891,11 @@ func (s *Server) ebpfUIDAdd(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	cfg, err := s.store.AddUID(uid, actor(r))
+	cfg, err := s.store.AddUID(uid, actor(r), r.Header.Get(breakGlassHeader))
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist UID rule: "+err.Error())
 		return
@@ -1953,9 +1979,12 @@ func (s *Server) ebpfDNSMutate(w http.ResponseWriter, r *http.Request, del bool)
 	if del {
 		cfg, err = s.store.DelDNS(name, actor(r))
 	} else {
-		cfg, err = s.store.AddDNS(name, actor(r))
+		cfg, err = s.store.AddDNS(name, actor(r), r.Header.Get(breakGlassHeader))
 	}
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist DNS rule: "+err.Error())
 		return
@@ -1995,9 +2024,12 @@ func (s *Server) ebpfProcessMutate(w http.ResponseWriter, r *http.Request, del b
 	if del {
 		cfg, err = s.store.DelProcess(name, actor(r))
 	} else {
-		cfg, err = s.store.AddProcess(name, actor(r))
+		cfg, err = s.store.AddProcess(name, actor(r), r.Header.Get(breakGlassHeader))
 	}
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist process rule: "+err.Error())
 		return
@@ -2090,9 +2122,12 @@ func (s *Server) ebpfCapabilityMutate(w http.ResponseWriter, r *http.Request, de
 	if del {
 		cfg, err = s.store.DelDeniedCapability(name, actor(r))
 	} else {
-		cfg, err = s.store.AddDeniedCapability(name, actor(r))
+		cfg, err = s.store.AddDeniedCapability(name, actor(r), r.Header.Get(breakGlassHeader))
 	}
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist capability rule: "+err.Error())
 		return
@@ -2152,9 +2187,12 @@ func (s *Server) ebpfSNIMutate(w http.ResponseWriter, r *http.Request, del bool)
 	if del {
 		cfg, err = s.store.DelSNI(name, actor(r))
 	} else {
-		cfg, err = s.store.AddSNI(name, actor(r))
+		cfg, err = s.store.AddSNI(name, actor(r), r.Header.Get(breakGlassHeader))
 	}
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist SNI rule: "+err.Error())
 		return
@@ -2192,8 +2230,11 @@ func (s *Server) ebpfRateSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	x.Destination = a.String()
-	cfg, err := s.store.SetRateLimit(x, actor(r))
+	cfg, err := s.store.SetRateLimit(x, actor(r), r.Header.Get(breakGlassHeader))
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist rate limit: "+err.Error())
 		return
@@ -2306,8 +2347,11 @@ func (s *Server) ebpfNetPolV2ConfigSet(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, err.Error())
 		return
 	}
-	cfg, err := s.store.SetNetPolV2Enabled(x.Enabled, actor(r))
+	cfg, err := s.store.SetNetPolV2Enabled(x.Enabled, actor(r), r.Header.Get(breakGlassHeader))
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist NetPol v2 config: "+err.Error())
 		return
@@ -2359,8 +2403,11 @@ func (s *Server) ebpfNetPolRuleAdd(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 400, "action must be allow or deny")
 		return
 	}
-	cfg, err := s.store.AddNetPolRule(x, actor(r))
+	cfg, err := s.store.AddNetPolRule(x, actor(r), r.Header.Get(breakGlassHeader))
 	if err != nil {
+		if s.rejectDenyAdd(w, actor(r), err) {
+			return
+		}
 		s.metricsData.statePersistErrors.Add(1)
 		errorJSON(w, http.StatusInsufficientStorage, "could not persist netpol rule: "+err.Error())
 		return
@@ -2557,6 +2604,9 @@ func (s *Server) ebpfNetPolDefaultDenySet(w http.ResponseWriter, r *http.Request
 			return
 		}
 		lease = d
+	}
+	if x.Enabled && !s.railsForModeLease(w, lease) {
+		return
 	}
 	cfg, err := s.store.SetNetPolDefaultDeny(x.Selector, x.Enabled, lease, actor(r))
 	if err != nil {

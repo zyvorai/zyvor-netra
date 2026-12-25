@@ -2137,10 +2137,17 @@ func stream(p string) error {
 	}
 	s := bufio.NewScanner(r.Body)
 	s.Buffer(make([]byte, 0, 64<<10), maxStreamLine)
+	event := ""
 	for s.Scan() {
 		line := s.Text()
-		if strings.HasPrefix(line, "data: ") {
-			fmt.Println(strings.TrimPrefix(line, "data: "))
+		if name, ok := strings.CutPrefix(line, "event: "); ok {
+			event = name
+		}
+		if data, ok := strings.CutPrefix(line, "data: "); ok {
+			if event == "error" {
+				return fmt.Errorf("stream failed: %s", data)
+			}
+			fmt.Println(data)
 		}
 	}
 	return s.Err()

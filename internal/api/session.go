@@ -5,6 +5,7 @@ package api
 
 import (
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -50,16 +51,41 @@ func (s *Server) sessionCreate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+// sessionDelete ends the session on the controller too: clearing the browser's
+// cookie alone left any copy of it valid until it expired.
 func (s *Server) sessionDelete(w http.ResponseWriter, r *http.Request) {
 	setSessionCookie(w, r, "", -1)
+	if s.sessionValid(r) {
+		c, _ := r.Cookie(sessionCookie)
+		expStr, _, _ := strings.Cut(c.Value, ".")
+		exp, _ := strconv.ParseInt(expStr, 10, 64)
+		if err := s.store.RevokeSession(sessionID(c.Value), time.Unix(exp+1, 0)); err != nil {
+			s.metricsData.statePersistErrors.Add(1)
+			errorJSON(w, http.StatusInsufficientStorage, "signed out in this browser, but the revocation was not saved: "+err.Error())
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+// A session cookie is "expiry.nonce.hmac". The nonce keeps two sign-ins in the
+// same second apart, so signing one out does not end the other.
 func (s *Server) mintSession(exp time.Time) string {
-	expUnix := exp.Unix()
+	nonce := make([]byte, 16)
+	_, _ = rand.Read(nonce) // never fails since Go 1.24
+	payload := strconv.FormatInt(exp.Unix(), 10) + "." + hex.EncodeToString(nonce)
+	return payload + "." + s.sessionMAC(payload)
+}
+
+func (s *Server) sessionMAC(payload string) string {
 	mac := hmac.New(sha256.New, []byte(s.apiKey))
-	_, _ = mac.Write([]byte(strconv.FormatInt(expUnix, 10)))
-	return strconv.FormatInt(expUnix, 10) + "." + hex.EncodeToString(mac.Sum(nil))
+	_, _ = mac.Write([]byte(payload))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func sessionID(cookie string) string {
+	sum := sha256.Sum256([]byte(cookie))
+	return hex.EncodeToString(sum[:])
 }
 
 func (s *Server) sessionValid(r *http.Request) bool {
@@ -70,18 +96,20 @@ func (s *Server) sessionValid(r *http.Request) bool {
 	if err != nil {
 		return false
 	}
-	expStr, sig, ok := strings.Cut(c.Value, ".")
-	if !ok || len(sig) != sha256.Size*2 {
+	i := strings.LastIndexByte(c.Value, '.')
+	if i < 0 || len(c.Value)-i-1 != sha256.Size*2 {
+		return false
+	}
+	payload, sig := c.Value[:i], c.Value[i+1:]
+	expStr, nonce, ok := strings.Cut(payload, ".")
+	if !ok || nonce == "" {
 		return false
 	}
 	exp, err := strconv.ParseInt(expStr, 10, 64)
 	if err != nil || time.Now().Unix() > exp {
 		return false
 	}
-	mac := hmac.New(sha256.New, []byte(s.apiKey))
-	_, _ = mac.Write([]byte(expStr))
-	want := hex.EncodeToString(mac.Sum(nil))
-	return subtleConstantEq(sig, want)
+	return subtleConstantEq(sig, s.sessionMAC(payload)) && !s.store.SessionRevoked(sessionID(c.Value))
 }
 
 func subtleConstantEq(got, want string) bool {

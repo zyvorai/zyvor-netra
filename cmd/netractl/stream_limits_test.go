@@ -65,3 +65,17 @@ func TestDoRequestRefusesAnOversizedResponse(t *testing.T) {
 		t.Fatalf("at the cap: len=%d code=%d err=%v", len(out), code, err)
 	}
 }
+
+// An error event is the only way a started stream can report a failure.
+func TestStreamReturnsAnErrorEvent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "event: flow\ndata: one\n\nevent: error\ndata: {\"error\":\"relay down\"}\n\n")
+	}))
+	defer srv.Close()
+	useTestServer(t, srv.URL)
+	var err error
+	out := captureStdout(t, func() { err = stream("/api/v1/flows/stream") })
+	if err == nil || !strings.Contains(err.Error(), "relay down") || out != "one\n" {
+		t.Fatalf("err=%v output=%q", err, out)
+	}
+}

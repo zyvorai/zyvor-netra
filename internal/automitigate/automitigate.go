@@ -366,7 +366,7 @@ func (e *Engine) mitigateSYNFlood(f scandetect.Finding) bool {
 			continue
 		}
 		entry := models.EBPFSynDropEntry{Address: addr.String(), Direction: "egress"}
-		if _, err := e.store.AddSynDrop(entry, "automitigate"); err == nil {
+		if _, err := e.store.AddSynDropAuto(entry); err == nil {
 			acted = true
 			e.mark(f.ID+"|syn|"+addr.String(), Action{
 				At: time.Now().UTC(), Kind: "syn_drop", Target: addr.String(), FindingID: f.ID,
@@ -397,7 +397,7 @@ func (e *Engine) mitigateConnRate(f scandetect.Finding) bool {
 		Selector:  sel,
 		PerSecond: e.cfg.ConnRatePerSecond,
 	}
-	_, err := e.store.AddConnRateLimit(rule, "automitigate")
+	_, err := e.store.AddConnRateLimitAuto(rule)
 	if err != nil {
 		e.log.Warn("automitigate conn-rate failed", "err", err, "finding", f.ID)
 		return false
@@ -418,9 +418,9 @@ func (e *Engine) mitigateHighUDP(dst string, delta uint64) bool {
 	}
 	var addErr error
 	if addr.Is4() {
-		_, addErr = e.store.AddBlocked(addr.String(), "automitigate")
+		_, addErr = e.store.AddBlockedAuto(addr.String())
 	} else {
-		_, addErr = e.store.AddBlockedIPv6(addr.String(), "automitigate")
+		_, addErr = e.store.AddBlockedIPv6Auto(addr.String())
 	}
 	if addErr != nil {
 		e.log.Warn("automitigate block high-udp failed", "err", addErr, "dst", dst)

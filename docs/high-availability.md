@@ -25,6 +25,8 @@ If auto-capture is enabled (`alerting.autoCapture` / `NETRA_AUTO_CAPTURE`), PCAP
 
 The invariant is `leaseDuration > renewDeadline > retryPeriod`. A leader that cannot renew for the renew deadline demotes itself before another replica is expected to be able to take over an expired Lease.
 
+A replica treats a held Lease as expired only after it has seen the record unchanged for the lease duration on its own clock, so clock skew between nodes does not make it take a live Lease. A replica that has just started therefore waits one lease duration before taking over from a holder that died without releasing it.
+
 ## Promotion sequence
 
 1. Replica acquires or renews the Kubernetes Lease.

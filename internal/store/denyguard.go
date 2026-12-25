@@ -15,9 +15,13 @@ import (
 // It runs with the store locked, so it must not call back into the store.
 type DenyGuard func(rails leaserails.Config, before, after models.EBPFFastPathConfig, breakGlass string) leaserails.Decision
 
-// RailError is a deny rule refused because enforcement is running and the
-// rule trips a configured safety rail. Nothing was changed.
-type RailError struct{ Decision leaserails.Decision }
+// RailError is a deny rule refused because it would take effect at once and it
+// trips a configured safety rail. Nothing was changed.
+type RailError struct {
+	Decision leaserails.Decision
+	// NetPol marks a NetPol v2 change, which takes effect in observe mode too.
+	NetPol bool
+}
 
 func (e *RailError) Error() string { return "deny rule refused: " + e.Decision.Trips[0].Message }
 
@@ -33,7 +37,20 @@ func (s *Store) SetDenyGuard(g DenyGuard) {
 // is checked later, when enforcement starts.
 func (s *Store) guardDenyLocked(before models.EBPFFastPathConfig, actor string, breakGlass []string) error {
 	now := time.Now().UTC()
-	if s.denyGuard == nil || s.config.Mode != "enforce" || (s.config.EnforceUntil != nil && !now.Before(*s.config.EnforceUntil)) {
+	if s.config.Mode != "enforce" || (s.config.EnforceUntil != nil && !now.Before(*s.config.EnforceUntil)) {
+		return nil
+	}
+	return s.judgeDenyLocked(now, before, actor, breakGlass, false)
+}
+
+// guardNetPolLocked is guardDenyLocked for the NetPol v2 engine, whose deny
+// rules drop traffic whatever the fast-path mode is.
+func (s *Store) guardNetPolLocked(before models.EBPFFastPathConfig, actor string, breakGlass []string) error {
+	return s.judgeDenyLocked(time.Now().UTC(), before, actor, breakGlass, true)
+}
+
+func (s *Store) judgeDenyLocked(now time.Time, before models.EBPFFastPathConfig, actor string, breakGlass []string, netpol bool) error {
+	if s.denyGuard == nil {
 		return nil
 	}
 	reason := ""
@@ -43,7 +60,7 @@ func (s *Store) guardDenyLocked(before models.EBPFFastPathConfig, actor string, 
 	d := s.denyGuard(s.rails, before, s.config, reason)
 	if !d.Allowed() {
 		s.config = before
-		return &RailError{Decision: d}
+		return &RailError{Decision: d, NetPol: netpol}
 	}
 	if d.BreakGlass {
 		codes := make([]string, 0, len(d.Waived))

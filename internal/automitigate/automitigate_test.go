@@ -518,8 +518,38 @@ func TestShieldTightenedByTheEngineIsUndoneWhenTheLeaseEnds(t *testing.T) {
 	if cfg.Shield == nil || cfg.Shield.Mode != "off" || cfg.Shield.UDPPPS != 0 {
 		t.Fatalf("shield still enforcing after the lease ended: %+v", cfg.Shield)
 	}
-	if got := cfg.BlockedIPv4; len(got) != 1 {
-		t.Fatalf("blocked = %v: the deny rule is left for the datapath to ignore in observe mode", got)
+	if got := cfg.BlockedIPv4; len(got) != 0 {
+		t.Fatalf("blocked = %v: the engine's deny outlived its lease", got)
+	}
+}
+
+// What the engine added must be gone before the next enforce, the operator's
+// own rules must not, and a rule the operator re-adds becomes theirs.
+func TestEngineRulesEndWithTheLease(t *testing.T) {
+	eng, st := newEngine(t, testConfig(), nil, true)
+	if _, err := st.AddBlocked("198.51.100.1", "op"); err != nil {
+		t.Fatal(err)
+	}
+	eng.tick(agents("n1", udpRow("203.0.113.7", 1, 1_000), udpRow("203.0.113.8", 1, 1_000)))
+	eng.tick(agents("n1", udpRow("203.0.113.7", 1, 501_000), udpRow("203.0.113.8", 1, 501_000)))
+	if !eng.mitigateConnRate(scandetect.Finding{ID: "c", Type: scandetect.FindingFanOut, Namespace: "a", Pod: "p"}) {
+		t.Fatal("no conn-rate")
+	}
+	if got := st.Config(); len(got.BlockedIPv4) != 3 || len(got.ConnRateLimits) != 1 {
+		t.Fatalf("setup: %v %v", got.BlockedIPv4, got.ConnRateLimits)
+	}
+	if _, err := st.AddBlocked("203.0.113.8", "op"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetMode("observe", 0, "op"); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := st.SetMode("enforce", time.Minute, "op")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(cfg.BlockedIPv4, []string{"198.51.100.1", "203.0.113.8"}) || len(cfg.ConnRateLimits) != 0 {
+		t.Fatalf("after the lease: %v %v", cfg.BlockedIPv4, cfg.ConnRateLimits)
 	}
 }
 
