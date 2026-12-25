@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -94,15 +93,7 @@ func AggregateMetrics(ctx context.Context, localName, localTenant string, local 
 		Note:        "Read-only roll-up of each cluster's metrics summary. Peers are polled best-effort in parallel; their own peers are not followed.",
 	}
 	out.Clusters[0] = ClusterMetrics{Name: localName, Tenant: strings.TrimSpace(localTenant), Local: true, OK: true, FetchedAt: now, Summary: &local}
-	var wg sync.WaitGroup
-	for i, p := range peers {
-		wg.Add(1)
-		go func(i int, p Peer) {
-			defer wg.Done()
-			out.Clusters[i+1] = fetchPeerMetrics(ctx, client, p)
-		}(i, p)
-	}
-	wg.Wait()
+	eachPeer(peers, func(i int, p Peer) { out.Clusters[i+1] = fetchPeerMetrics(ctx, client, p) })
 	var weighted float64
 	for _, c := range out.Clusters {
 		out.Totals.Clusters++

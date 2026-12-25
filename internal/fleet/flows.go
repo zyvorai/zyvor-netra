@@ -71,9 +71,12 @@ func AggregateFlows(ctx context.Context, localName string, local flowlog.Result,
 			"Fleet flow history fans out GET /api/v1/flows/history to NETRA_FLEET_PEERS and merges locally. Not a shared warehouse.",
 		}, local.Limitations...),
 	}
-	for _, p := range peers {
+	results := make([]flowlog.Result, len(peers))
+	errs := make([]error, len(peers))
+	eachPeer(peers, func(i int, p Peer) { results[i], errs[i] = fetchPeerFlows(ctx, client, p, q) })
+	for i, p := range peers {
 		cl := FlowCluster{Name: p.Name}
-		res, err := fetchPeerFlows(ctx, client, p, q)
+		res, err := results[i], errs[i]
 		if err != nil {
 			cl.Error = err.Error()
 			out.Limitations = append(out.Limitations, fmt.Sprintf("peer %s: %v", p.Name, err))
