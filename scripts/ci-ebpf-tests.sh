@@ -190,6 +190,25 @@ if grep -q -- '--- SKIP' "$mr_log" || (( mr_pass < 15 )); then
 fi
 echo "    ${mr_pass} passed"
 
+# The whole agent on this kernel: real objects attached to a scratch cgroup and
+# veth, a controller served by the test, and connections from a child inside the
+# cgroup. Checks that enforce blocks, that an exe-hash deny covers processes
+# started after it, and that both leases expire on the node when the controller
+# is gone. Also the start-up path over an incompatible pinned map, and the
+# process gates. It must pass AND not skip.
+echo "==> live agent: enforcement and lease expiry end to end"
+la_log="${OUT}/live-agent.log"
+NETRA_LIVE_BPF_DIR="$OUT" \
+  go test -count=1 -v -run '^(TestLiveAgent|TestIncompatiblePinIsDroppedNotReused|TestExeHashGate.*|TestRefreshProcessGates.*)$' \
+  ./internal/agent >"$la_log" 2>&1 || { cat "$la_log"; exit 1; }
+la_pass="$(grep -c -- '^--- PASS' "$la_log" || true)"
+if grep -q -- '^--- SKIP' "$la_log" || (( la_pass < 4 )); then
+  cat "$la_log"
+  echo "live agent tests: ${la_pass} passed (want 4) or some skipped" >&2
+  exit 1
+fi
+echo "    ${la_pass} passed"
+
 # Listen queues (no BPF): half-open connections need the handshake's last ACK to
 # go missing, which needs root and nft. Everything else in internal/listenq runs
 # unprivileged in the `go` job (scripts/ci-listenq-unit.sh).
