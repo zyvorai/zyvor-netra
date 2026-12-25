@@ -125,7 +125,7 @@ type Log struct {
 	recs     []Record
 	prev     map[string]prevStat // per connection (connKey)
 	prevTCP  map[string]prevTCP  // per flow (flowKey)
-	complete map[string]bool     // node -> its last report was not cut at the cap
+	cutoff   map[string]uint64   // node -> most packets a row left out of its last report can have had
 	dirty    bool
 	gen      uint64
 	lastSave time.Time
@@ -185,15 +185,17 @@ func (l *Log) Retain() time.Duration {
 }
 
 func (l *Log) resetBaselinesLocked() {
-	l.prev, l.prevTCP, l.complete = map[string]prevStat{}, map[string]prevTCP{}, map[string]bool{}
+	l.prev, l.prevTCP, l.cutoff = map[string]prevStat{}, map[string]prevTCP{}, map[string]uint64{}
 }
 
 // Ingest turns one agent report into deltas, one record per flow. A report
 // has one row per connection, each with its own counters, so each connection
 // is diffed on its own and the deltas are summed. The first report from a node
-// is only a baseline. A connection that appears later counts in full if the
-// node's previous report listed every connection; if that report was cut at
-// the cap the connection may be an old one, so it is a baseline too.
+// is only a baseline. A connection that appears later counts in full. If the
+// previous report was cut at the cap the connection may be an old one that was
+// left out, which had at most as many packets as the smallest row listed, so
+// it counts only when it has more than that: the excess over the real delta is
+// then at most that many packets, once.
 func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 	if l == nil {
 		return
@@ -214,8 +216,8 @@ func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 	var batch []Record
 	useBackend := l.backend != nil
 	exporter := l.exporter
-	newInFull := l.complete[r.Node]
-	l.complete[r.Node] = len(r.Stats) < models.ReportCapFlows
+	cutoff, reported := l.cutoff[r.Node]
+	l.cutoff[r.Node] = reportCutoff(r.Stats)
 	var flows []Record
 	index := map[string]int{}
 	for _, st := range r.Stats {
@@ -260,7 +262,7 @@ func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 				}
 			}
 		}
-		if seen || newInFull {
+		if seen || (reported && st.Packets > cutoff) {
 			flows[i].Packets += delta(st.Packets, old.packets)
 			flows[i].Bytes += delta(st.Bytes, old.bytes)
 			flows[i].Blocked += delta(st.Blocked, old.blocked)
@@ -321,6 +323,19 @@ func flowKey(node string, st models.DestinationStat) string {
 		strings.ToLower(st.Protocol),
 		st.Direction,
 	}, "|")
+}
+
+// reportCutoff is 0 when the report listed every connection, otherwise the
+// packet count of its smallest row (rows are the largest by packets).
+func reportCutoff(stats []models.DestinationStat) uint64 {
+	if len(stats) < models.ReportCapFlows {
+		return 0
+	}
+	least := stats[0].Packets
+	for _, st := range stats[1:] {
+		least = min(least, st.Packets)
+	}
+	return least
 }
 
 // connKey tells apart the report rows that make up one flow.

@@ -246,19 +246,23 @@ func TestIngestConnectionsOfOneFlow(t *testing.T) {
 	}
 }
 
-// After a report cut at the cap, an unknown connection may be an old one.
+// After a report cut at the cap an unknown connection may have been left out,
+// with at most as many packets as the smallest listed row.
 func TestIngestNewConnectionAfterTruncatedReport(t *testing.T) {
 	l := New()
 	c := &captureExporter{}
 	l.SetExporter(c)
+	row := func(port int, packets uint64) models.DestinationStat {
+		return models.DestinationStat{SourcePort: uint16(port), DestinationIP: "10.0.0.1", Port: 80, Protocol: "tcp", Packets: packets}
+	}
 	full := models.AgentReport{Node: "n"}
 	for i := 0; i < models.ReportCapFlows; i++ {
-		full.Stats = append(full.Stats, models.DestinationStat{SourcePort: uint16(i + 1), DestinationIP: "10.0.0.1", Port: 80, Protocol: "tcp", Packets: 5})
+		full.Stats = append(full.Stats, row(i+1, 5))
 	}
 	now := time.Now()
 	l.Ingest(now, full)
-	l.Ingest(now.Add(time.Second), models.AgentReport{Node: "n", Stats: []models.DestinationStat{{SourcePort: 9999, DestinationIP: "10.0.0.1", Port: 80, Protocol: "tcp", Packets: 900}}})
-	if len(c.recs) != 0 {
+	l.Ingest(now.Add(time.Second), models.AgentReport{Node: "n", Stats: []models.DestinationStat{row(9998, 5), row(9999, 900)}})
+	if len(c.recs) != 1 || c.recs[0].Packets != 900 {
 		t.Fatalf("exported %+v", c.recs)
 	}
 }
