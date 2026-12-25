@@ -104,7 +104,7 @@ spec:
         {{- end }}
         - name: NETRA_CILIUM_ENABLED
           value: {{ .Values.cilium.enabled | quote }}
-        {{- if .Values.leasedDeny.enabled }}
+        {{- if (.Values.leasedDeny).enabled }}
         - {name: NETRA_LEASEDDENY_ENABLED, value: "true"}
         - {name: NETRA_LEASEDDENY_ALLOW_BREAK_GLASS, value: {{ .Values.leasedDeny.allowBreakGlass | quote }}}
         {{- end }}
@@ -202,13 +202,13 @@ spec:
           value: "true"
         {{- end }}
         {{- end }}
-        {{- if or .Values.flowExport.otlp.enabled .Values.flowExport.clickhouse.enabled }}
+        {{- if or ((.Values.flowExport).otlp).enabled ((.Values.flowExport).clickhouse).enabled }}
         - {name: NETRA_FLOW_EXPORT_QUEUE, value: {{ .Values.flowExport.queueSize | int | quote }}}
         - {name: NETRA_FLOW_EXPORT_BATCH, value: {{ .Values.flowExport.batchSize | int | quote }}}
         - {name: NETRA_FLOW_EXPORT_INTERVAL, value: {{ .Values.flowExport.interval | quote }}}
         - {name: NETRA_FLOW_EXPORT_TIMEOUT, value: {{ .Values.flowExport.timeout | quote }}}
         {{- end }}
-        {{- with .Values.flowExport.otlp }}
+        {{- with (.Values.flowExport).otlp }}
         {{- if .enabled }}
         - {name: NETRA_FLOW_EXPORT_OTLP_ENDPOINT, value: {{ required "flowExport.otlp.endpoint is required when flowExport.otlp.enabled=true" .endpoint | quote }}}
         {{- if .existingSecret }}
@@ -224,7 +224,7 @@ spec:
         {{- end }}
         {{- end }}
         {{- end }}
-        {{- with .Values.flowExport.clickhouse }}
+        {{- with (.Values.flowExport).clickhouse }}
         {{- if .enabled }}
         - {name: NETRA_FLOW_EXPORT_CLICKHOUSE_URL, value: {{ required "flowExport.clickhouse.url is required when flowExport.clickhouse.enabled=true" .url | quote }}}
         - {name: NETRA_FLOW_EXPORT_CLICKHOUSE_DATABASE, value: {{ .database | quote }}}
@@ -537,7 +537,7 @@ spec:
         {{- if or .Values.tls.enabled .Values.persistence.enabled .Values.gitops.enabled .Values.alerting.autoCapture.enabled .Values.metricsPlatform.alerts.rules }}
         volumeMounts:
         {{- range $sink := list "otlp" "clickhouse" }}
-        {{- with index $.Values.flowExport $sink }}
+        {{- with index ($.Values.flowExport | default dict) $sink }}
         {{- if and .enabled .caSecret }}
         - {name: flow-export-ca-{{ $sink }}, mountPath: /flow-export-ca/{{ $sink }}, readOnly: true}
         {{- end }}
@@ -605,10 +605,10 @@ spec:
           initialDelaySeconds: 5
           periodSeconds: 10
           timeoutSeconds: 5
-      {{- if or .Values.tls.enabled .Values.persistence.enabled .Values.gitops.enabled .Values.alerting.autoCapture.enabled .Values.metricsPlatform.alerts.rules (and .Values.flowExport.otlp.enabled .Values.flowExport.otlp.caSecret) (and .Values.flowExport.clickhouse.enabled .Values.flowExport.clickhouse.caSecret) }}
+      {{- if or .Values.tls.enabled .Values.persistence.enabled .Values.gitops.enabled .Values.alerting.autoCapture.enabled .Values.metricsPlatform.alerts.rules (and ((.Values.flowExport).otlp).enabled ((.Values.flowExport).otlp).caSecret) (and ((.Values.flowExport).clickhouse).enabled ((.Values.flowExport).clickhouse).caSecret) }}
       volumes:
       {{- range $sink := list "otlp" "clickhouse" }}
-      {{- with index $.Values.flowExport $sink }}
+      {{- with index ($.Values.flowExport | default dict) $sink }}
       {{- if and .enabled .caSecret }}
       - name: flow-export-ca-{{ $sink }}
         secret:

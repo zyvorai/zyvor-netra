@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- fix(flows): flow history and flow export no longer inflate packet and byte counts when a flow has several connections. Each connection is now diffed on its own (older releases are affected too, so stored history from them is unreliable).
+- fix(helm): `helm upgrade --reuse-values` from 0.34.0 no longer fails with a nil pointer on the new `leasedDeny` and `flowExport` values.
+- docs(tetragon): the export path to mount is `/var/log/tetragon/tetragon.log`; the documented `/var/run/cilium/tetragon` does not exist on a node with the Cilium chart and kept the agent pod from starting.
 - feat(netrad): optional streaming of flow history to an OTLP collector (logs over HTTP) and to ClickHouse (HTTP interface), set with `NETRA_FLOW_EXPORT_*` or the chart's `flowExport`. Off by default; bounded per-destination queue with `netra_flow_export_*` drop counters, batching, retry with backoff, and never waits on agent reports. See `docs/flow-stream-export.md`. Tested with fake servers only, not a real ClickHouse or collector.
 - feat(netrad,helm): `LeasedDeny` custom resource for leased deny rules through kubectl and GitOps (`leasedDeny.enabled`, off by default). It uses the denyset plan, lockout check, lease rails and store path; the TTL is mandatory and counted from creation; a resource is never granted twice; deleting it removes its rules; break-glass needs `leasedDeny.allowBreakGlass`. See `docs/leased-deny.md`.
 - feat(l7): per-service rate, errors and latency from the sampled L7 data: `GET /api/v1/l7/red`, `netractl ebpf l7-red`, MCP `netra_l7_red`, a **Service RED** table on the L7 page and, with `NETRA_METRICS_WORKLOAD_LABELS=on`, capped `netra_service_red_*` gauges. Sampled and plaintext only; latency only for unambiguous request/response pairs. No `traceparent` handling (`docs/l7-red.md`).
