@@ -350,17 +350,28 @@ func (a *Agent) Run(ctx context.Context) error {
 			if err := a.syncAndReport(ctx); err != nil {
 				a.log.Warn("agent sync", "error", err)
 				if a.failsafeAfter > 0 && time.Since(a.lastSync) >= a.failsafeAfter {
-					if ferr := a.forceObserve(); ferr != nil {
-						a.log.Error("eBPF failsafe observe", "error", ferr)
-					} else {
-						a.lastRevision = 0
-						a.log.Warn("controller stale; forced Netra datapath to observe", "after", a.failsafeAfter.String())
-					}
-					a.applyNodeIsolation(a.nodeIsoSpec, "controller stale")
+					a.failOpen()
 				}
 			}
 		}
 	}
+}
+
+// failOpen is the controller-stale failsafe: everything that can drop traffic
+// is switched off, including what does not follow the global mode (both
+// netpol engines, the XDP shield and the connection-rate caps). The next
+// successful sync re-applies whatever the controller wants.
+func (a *Agent) failOpen() {
+	// First, so a failure below is retried by a full apply, and so
+	// expireDefaultDeny cannot switch netpol back on from the old config.
+	a.lastRevision = 0
+	a.netpolExpires = time.Time{}
+	if err := a.resetEnforcement(); err != nil {
+		a.log.Error("eBPF failsafe", "error", err)
+	} else {
+		a.log.Warn("controller stale; forced Netra datapath to observe and switched NetPol, shield and connection caps off", "after", a.failsafeAfter.String())
+	}
+	a.applyNodeIsolation(a.nodeIsoSpec, "controller stale")
 }
 
 var mapNames = []string{
@@ -715,27 +726,25 @@ func closeMaps(m map[string]*ebpf.Map) {
 // mode, both netpol engines, the XDP shield and the connection-rate caps. The
 // last four do not depend on the mode, and the netpol and shield switches would
 // otherwise stay on from the pinned maps for as long as the controller could
-// not be reached.
+// not be reached. A failure in one does not keep the others on.
 func (a *Agent) resetEnforcement() error {
-	if err := a.forceObserve(); err != nil {
-		return err
-	}
+	errs := []error{a.forceObserve()}
 	for _, name := range []string{"netpol_enabled", "netpol_v2_enabled"} {
 		if m := a.setMap(name); m != nil {
 			if err := m.Put(uint32(0), uint32(0)); err != nil {
-				return fmt.Errorf("%s: %w", name, err)
+				errs = append(errs, fmt.Errorf("%s: %w", name, err))
 			}
 		}
 	}
 	if err := a.applyShield(nil); err != nil {
-		return fmt.Errorf("shield_cfg: %w", err)
+		errs = append(errs, fmt.Errorf("shield_cfg: %w", err))
 	}
 	if m := a.setMap("conn_rate_limits"); m != nil {
 		if err := syncMap[uint64, uint32](m, nil); err != nil {
-			return fmt.Errorf("conn_rate_limits: %w", err)
+			errs = append(errs, fmt.Errorf("conn_rate_limits: %w", err))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // edgeIntelMapNames are edge_tcp_intel's own pinned maps — a separate

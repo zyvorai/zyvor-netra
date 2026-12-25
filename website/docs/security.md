@@ -27,7 +27,7 @@ The custom datapath starts in observe mode. Enforce mode is time-limited and fai
 - agent startup writes observe before controller synchronization;
 - enforcement requires a controller-issued lease with an expiry;
 - nodes locally expire the lease even if the controller is unreachable;
-- failure to refresh desired state for `NETRA_FAILSAFE_AFTER` forces observe;
+- failure to refresh desired state for `NETRA_FAILSAFE_AFTER` forces observe, and switches off NetPol, the XDP shield and connection-rate caps (which do not follow the mode) until the next successful sync;
 - controller restart and HA leadership change force observe before serving as leader.
 
 Rules may remain staged/persisted while enforcement is off. This is intentional: operators can inspect the configuration before deliberately re-enabling a lease.
