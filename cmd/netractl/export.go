@@ -135,7 +135,7 @@ func playbooksCmd(args []string) error {
 
 func intelCmd(args []string) error {
 	if len(args) < 1 {
-		return fmt.Errorf("intel preview|feed|hits|dns-hits|history|rollback|apply|clear [FILE] [--matched-only]")
+		return fmt.Errorf("intel preview|feed|hits|dns-hits|history|rollback|apply|clear [FILE] [--matched-only] [--break-glass WHY]")
 	}
 	switch args[0] {
 	case "preview":
@@ -175,14 +175,22 @@ func intelCmd(args []string) error {
 		return request("DELETE", "/api/v1/intel/feed", nil)
 	case "apply":
 		path := "/api/v1/intel/apply"
-		for _, a := range args[1:] {
-			if a == "--matched-only" {
+		headers := map[string]string{"X-Netra-Confirm-Risk": "high"}
+		for i := 1; i < len(args); i++ {
+			switch args[i] {
+			case "--matched-only":
 				path += "?matchedOnly=true"
+			case breakGlassFlag:
+				if i+1 >= len(args) {
+					return fmt.Errorf("--break-glass requires a justification of 8 to 200 characters")
+				}
+				i++
+				headers["X-Netra-Break-Glass"] = args[i]
 			}
 		}
-		return requestHeaders("POST", path, nil, map[string]string{"X-Netra-Confirm-Risk": "high"})
+		return requestHeaders("POST", path, nil, headers)
 	default:
-		return fmt.Errorf("intel preview|feed|hits|dns-hits|history|rollback|apply|clear [FILE] [--matched-only]")
+		return fmt.Errorf("intel preview|feed|hits|dns-hits|history|rollback|apply|clear [FILE] [--matched-only] [--break-glass WHY]")
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
 	"strconv"
 	"strings"
@@ -30,6 +31,7 @@ type endpointTool struct {
 	queryParams []string          // argument names to forward as query-string parameters
 	bodyFields  bool              // if true, remaining arguments (after path/query extraction) are marshaled as the JSON request body
 	headers     map[string]string // fixed headers always sent, e.g. a static risk/replace confirmation
+	breakGlass  bool              // adds or changes a rule the lease rails judge: offers the breakGlass argument
 }
 
 // pathParamString turns a tool argument into one URL path segment. A missing,
@@ -49,7 +51,22 @@ func pathParamString(v any) (string, bool) {
 	return "", false
 }
 
+const breakGlassDesc = "Justification, 8 to 200 characters. Only needed when the controller's lease rails refuse the rule as a catch-all or reaching a protected destination (error response with breakGlassRequired). It is audited. It cannot waive the breadth rail."
+
+// breakGlassHeaders adds the justification header to base, which it does not change.
+func breakGlassHeaders(base map[string]string, why string) map[string]string {
+	if why == "" {
+		return base
+	}
+	out := map[string]string{"X-Netra-Break-Glass": why}
+	maps.Copy(out, base)
+	return out
+}
+
 func registerEndpointTool(srv *mcpserver.Server, c *client, t endpointTool) error {
+	if t.breakGlass {
+		t.schema["properties"].(map[string]any)["breakGlass"] = strProp(breakGlassDesc)
+	}
 	return srv.Register(mcpserver.Tool{
 		Name:        t.name,
 		Description: t.description,
@@ -60,6 +77,16 @@ func registerEndpointTool(srv *mcpserver.Server, c *client, t endpointTool) erro
 				if err := json.Unmarshal(raw, &args); err != nil {
 					return fmt.Sprintf("invalid arguments: %v", err), true, nil
 				}
+			}
+
+			headers := t.headers
+			if t.breakGlass {
+				why, ok := args["breakGlass"].(string)
+				if !ok && args["breakGlass"] != nil {
+					return "invalid arguments: breakGlass must be a string", true, nil
+				}
+				headers = breakGlassHeaders(headers, why)
+				delete(args, "breakGlass")
 			}
 
 			path := t.path
@@ -92,7 +119,7 @@ func registerEndpointTool(srv *mcpserver.Server, c *client, t endpointTool) erro
 				body = b
 			}
 
-			out, status, err := c.do(ctx, t.method, path, body, t.headers)
+			out, status, err := c.do(ctx, t.method, path, body, headers)
 			if err != nil {
 				return nil, true, err
 			}

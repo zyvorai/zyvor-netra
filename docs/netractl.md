@@ -160,6 +160,12 @@ netractl denyset rails
 
 File format, plan hash, ownership and rails: `docs/denyset.md`, `docs/lease-rails.md`.
 
+While enforcing, the rails can refuse a catch-all or protected-destination rule added directly. Repeat the command with `--break-glass "reason"` (8 to 200 characters, audited):
+
+```bash
+netractl ebpf deny add 203.0.113.10 egress --break-glass "INC-4411 isolating the host"
+```
+
 ## Dashboard login
 
 Same bearer as the CLI: sign in as `admin` with the API key as the password. See [`dashboard-login.md`](dashboard-login.md).

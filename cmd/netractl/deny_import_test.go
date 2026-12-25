@@ -30,7 +30,7 @@ func TestDenyImportParsesFileAndPosts(t *testing.T) {
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := denyImport(path); err != nil {
+	if err := denyImport(path, ""); err != nil {
 		t.Fatal(err)
 	}
 	entries, ok := body["entries"].([]any)
@@ -48,7 +48,7 @@ func TestDenyImportRejectsEmptyFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("# only comments\n\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := denyImport(path); err == nil {
+	if err := denyImport(path, ""); err == nil {
 		t.Fatal("expected an error for a file with no entries")
 	}
 }
@@ -58,7 +58,7 @@ func TestDenyImportRejectsMalformedLine(t *testing.T) {
 	if err := os.WriteFile(path, []byte("ip\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := denyImport(path); err == nil {
+	if err := denyImport(path, ""); err == nil {
 		t.Fatal("expected an error for a line missing a value")
 	}
 }

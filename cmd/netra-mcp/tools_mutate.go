@@ -63,6 +63,7 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_deny_add", method: "POST", path: "/api/v1/ebpf/deny",
+			breakGlass:  true,
 			description: "Add an exact IPv4 or IPv6 address to the eBPF deny list (blocks all traffic to/from it). Returns the full updated fast-path config.",
 			schema: objSchema(map[string]any{
 				"ip":        strProp("IPv4 or IPv6 address to block."),
@@ -108,6 +109,7 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_cidr_add", method: "POST", path: "/api/v1/ebpf/cidr",
+			breakGlass:  true,
 			description: "Add a CIDR to the eBPF fast-path CIDR deny rule set. Returns the full updated fast-path config.",
 			schema: objSchema(map[string]any{
 				"cidr":      strProp("CIDR to block, e.g. \"10.0.0.0/8\"."),
@@ -144,6 +146,7 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_port_add", method: "POST", path: "/api/v1/ebpf/port",
+			breakGlass:  true,
 			description: "Add a port to the eBPF fast-path port deny rule set. Returns the full updated fast-path config.",
 			schema: objSchema(map[string]any{
 				"port":      intProp("Port to block, 1-65535."),
@@ -184,6 +187,7 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_uid_add", method: "POST", path: "/api/v1/ebpf/uid",
+			breakGlass:  true,
 			description: "Add a Linux UID to the eBPF fast-path deny rule set (blocks all sockets opened by that UID). Returns the full updated fast-path config.",
 			schema:      objSchema(map[string]any{"uid": intProp("Linux UID to block.")}, "uid"),
 			bodyFields:  true,
@@ -208,6 +212,7 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_dns_add", method: "POST", path: "/api/v1/ebpf/dns",
+			breakGlass:  true,
 			description: "Add an exact plain-DNS query name (over UDP/53) to the eBPF deny rule set. Returns the full updated fast-path config.",
 			schema:      objSchema(map[string]any{"name": strProp("DNS name to block, e.g. \"evil.example.com\". No wildcards.")}, "name"),
 			bodyFields:  true,
@@ -220,6 +225,7 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_process_add", method: "POST", path: "/api/v1/ebpf/process",
+			breakGlass:  true,
 			description: "Add a process name (Linux \"comm\", up to 15 bytes) to the eBPF deny rule set. Returns the full updated fast-path config.",
 			schema:      objSchema(map[string]any{"name": strProp("Process comm name to block, e.g. \"curl\".")}, "name"),
 			bodyFields:  true,
@@ -232,6 +238,7 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_capability_add", method: "POST", path: "/api/v1/ebpf/capability",
+			breakGlass:  true,
 			description: "Deny new socket() attempts for any process with a given Linux capability currently effective (CAP_NET_RAW/CAP_NET_ADMIN only — a small, fixed vocabulary, not arbitrary capability names). Agent-sourced: the agent periodically scans /proc and only catches a capability a process already had at the last scan — TOCTOU-caveated, not a live kernel credential read. Returns the full updated fast-path config.",
 			schema:      objSchema(map[string]any{"name": enumProp("Capability to deny.", "CAP_NET_RAW", "CAP_NET_ADMIN")}, "name"),
 			bodyFields:  true,
@@ -256,6 +263,7 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_sni_add", method: "POST", path: "/api/v1/ebpf/sni",
+			breakGlass:  true,
 			description: "Add an exact TLS SNI name to the eBPF deny rule set (best-effort, requires ClientHello SNI parsing). Returns the full updated fast-path config.",
 			schema:      objSchema(map[string]any{"name": strProp("TLS SNI name to block. No wildcards.")}, "name"),
 			bodyFields:  true,
@@ -268,6 +276,7 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_rate_set", method: "PUT", path: "/api/v1/ebpf/rate",
+			breakGlass:  true,
 			description: "Set a packets-per-second and/or bytes-per-second rate limit for an exact IPv4 or IPv6 destination — at least one of pps/bps is required (the server refuses an all-zero rule as a no-op). Returns the full updated fast-path config.",
 			schema: objSchema(map[string]any{
 				"destination": strProp("Exact IPv4 or IPv6 destination address."),
@@ -306,12 +315,14 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_netpol_v2_config_set", method: "PUT", path: "/api/v1/ebpf/netpol/v2/config",
+			breakGlass:  true,
 			description: "Enable or disable the v2 per-workload allow-list/default-deny engine (independent of the legacy NetPol-emulation deny engine above). An explicit allow rule (netra_ebpf_netpol_rule_add) can override even the flat eBPF fast-path deny-list for that specific workload+peer — this is deliberate, not a bug.",
 			schema:      objSchema(map[string]any{"enabled": map[string]any{"type": "boolean", "description": "Whether the v2 engine evaluates rules/default-deny posture at all."}}, "enabled"),
 			bodyFields:  true,
 		},
 		{
 			name: "netra_ebpf_netpol_rule_add", method: "POST", path: "/api/v1/ebpf/netpol/rules",
+			breakGlass:  true,
 			description: "Add a v2 allow/deny rule for workloads matching a selector (namespace/pod/owner/labels — same shape as netra_ebpf_scope_set), exact IPv4 peer only. An \"allow\" rule can override the flat fast-path deny-list for matching traffic. Returns the full updated fast-path config with the new rule's assigned id.",
 			schema: objSchema(map[string]any{
 				"selector":  map[string]any{"type": "object", "description": "Workload selector: namespace/pod/workloadKind/workloadName/labels/cgroupId. At least one field required."},
@@ -358,6 +369,7 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_rules_patch", method: "PATCH", path: "/api/v1/ebpf/rules/{id}",
+			breakGlass:  true,
 			description: "Edit one eBPF fast-path rule in place by its stable ID (from netra_ebpf_rules_list), preserving the ID and recording a before/after revision (see netra_ebpf_rules_history). The body fields must match the rule's type: {ip} for ip4/ip6, {cidr,direction} for cidr, {protocol,port,direction} for port, {uid} for uid, {name} for dns/sni/process, {destination,pps} for rate. Validated identically to the corresponding add tool.",
 			schema: objSchema(map[string]any{
 				"id":          strProp("Rule ID from netra_ebpf_rules_list."),
@@ -382,6 +394,7 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 		},
 		{
 			name: "netra_ebpf_rules_rollback", method: "POST", path: "/api/v1/ebpf/rules/{id}/rollback/{revision}",
+			breakGlass:  true,
 			description: "Undo one specific edit to a rule: restores the value it had before that revision (from netra_ebpf_rules_history), recorded as a new revision rather than rewriting history.",
 			schema: objSchema(map[string]any{
 				"id":       strProp("Rule ID from netra_ebpf_rules_list."),
@@ -501,11 +514,13 @@ func registerIntelApply(srv *mcpserver.Server, c *client) error {
 		Description: "Import the active threat-intel feed into deny maps. Requires mode=enforce with an active lease and confirm_risk=high. Optional matched_only imports only currently observed hits.",
 		InputSchema: objSchema(map[string]any{
 			"confirm_risk": enumProp("Must be high.", "high"),
+			"break_glass":  strProp(breakGlassDesc),
 			"matched_only": map[string]any{"type": "boolean", "description": "When true, only apply entries that currently match live traffic."},
 		}, "confirm_risk"),
 		Handler: func(ctx context.Context, raw json.RawMessage) (any, bool, error) {
 			var x struct {
 				ConfirmRisk string `json:"confirm_risk"`
+				BreakGlass  string `json:"break_glass"`
 				MatchedOnly bool   `json:"matched_only"`
 			}
 			if err := json.Unmarshal(raw, &x); err != nil {
@@ -515,7 +530,7 @@ func registerIntelApply(srv *mcpserver.Server, c *client) error {
 			if x.MatchedOnly {
 				path += "?matchedOnly=true"
 			}
-			extra := map[string]string{"X-Netra-Confirm-Risk": x.ConfirmRisk}
+			extra := breakGlassHeaders(map[string]string{"X-Netra-Confirm-Risk": x.ConfirmRisk}, x.BreakGlass)
 			out, status, err := c.do(ctx, "POST", path, nil, extra)
 			if err != nil {
 				return nil, true, err
@@ -531,15 +546,17 @@ func registerAIDestinationsDeny(srv *mcpserver.Server, c *client) error {
 		Description: "Lease-deny currently observed GenAI/MCP SaaS SNI hosts. Requires mode=enforce with an active lease and confirm_risk=high. Metadata only.",
 		InputSchema: objSchema(map[string]any{
 			"confirm_risk": enumProp("Must be high.", "high"),
+			"break_glass":  strProp(breakGlassDesc),
 		}, "confirm_risk"),
 		Handler: func(ctx context.Context, raw json.RawMessage) (any, bool, error) {
 			var x struct {
 				ConfirmRisk string `json:"confirm_risk"`
+				BreakGlass  string `json:"break_glass"`
 			}
 			if err := json.Unmarshal(raw, &x); err != nil {
 				return fmt.Sprintf("invalid arguments: %v", err), true, nil
 			}
-			extra := map[string]string{"X-Netra-Confirm-Risk": x.ConfirmRisk}
+			extra := breakGlassHeaders(map[string]string{"X-Netra-Confirm-Risk": x.ConfirmRisk}, x.BreakGlass)
 			out, status, err := c.do(ctx, "POST", "/api/v1/ebpf/ai-destinations/deny", nil, extra)
 			if err != nil {
 				return nil, true, err

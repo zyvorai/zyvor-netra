@@ -410,6 +410,8 @@ None of these mutate the cluster or Netra's store, and none record an audit even
 
 ### eBPF fast path — mutating (`NETRA_MCP_ALLOW_MUTATIONS=true`)
 
+Tools that add or change a deny rule (`netra_ebpf_deny_add`, `_cidr_add`, `_port_add`, `_uid_add`, `_dns_add`, `_sni_add`, `_process_add`, `_capability_add`, `_rate_set`, `_netpol_rule_add`, `_netpol_v2_config_set`, `_rules_patch`, `_rules_rollback`) also take an optional `breakGlass` justification (8 to 200 characters, audited), needed only when the lease safety rails refuse the rule; `netra_intel_apply` and `netra_ebpf_ai_destinations_deny` take `break_glass`. See `docs/lease-rails.md`.
+
 | Tool | Endpoint | Parameters | Notes |
 |---|---|---|---|
 | `netra_ebpf_mode` | `PUT /api/v1/ebpf/mode` | `mode` **(required, `observe`\|`enforce`)**, `lease` (duration, 1m-24h, default 15m) | Self-limiting: enforce auto-reverts to observe when the lease expires |

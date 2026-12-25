@@ -30,13 +30,13 @@ const EDIT_FIELDS: Record<string, string[]> = {
 };
 
 /**
- * When the controller's lease rails refuse to start enforcement because a staged rule is a catch-all or
- * reaches a protected destination, a written justification can waive it. Returns the message to show,
+ * When the controller's lease rails refuse to start enforcement, or to add a deny rule that would take
+ * effect at once, because of a catch-all or protected destination, a written justification can waive it. Returns the message to show,
  * or null for any other failure (including the breadth rail, which cannot be waived).
  */
 export function breakGlassPrompt(e: unknown): string | null {
   if (!(e instanceof ApiError) || e.status !== 422 || e.body?.breakGlassRequired !== true) return null;
-  return String(e.body.error || e.message).replace(/; to proceed anyway.*$/, '').replace(/^enforcement not started:\s*/i, '');
+  return String(e.body.error || e.message).replace(/; to (proceed|add it) anyway.*$/, '').replace(/^enforcement not started:\s*/i, '');
 }
 
 /** The controller accepts a break-glass justification of 8 to 200 characters. */
@@ -44,6 +44,14 @@ export function breakGlassReasonOk(reason: string): boolean {
   const n = reason.trim().length;
   return n >= 8 && n <= 200;
 }
+
+/** A rule's justification travels in the X-Netra-Break-Glass header, which a browser can only send as ASCII. */
+export function breakGlassHeaderOk(reason: string): boolean {
+  return breakGlassReasonOk(reason) && /^[\x20-\x7e]*$/.test(reason.trim());
+}
+
+/** A rule change that can be refused by the lease rails, and what to do once it is accepted. */
+type RuleRequest = { path: string; method: string; body?: any; done: () => unknown };
 
 export default function EBPF() {
   const [cfg, setCfg] = useState<any>();
@@ -55,6 +63,9 @@ export default function EBPF() {
   // Set when the controller's lease rails refuse enforcement and a break-glass justification could waive them.
   const [gate, setGate] = useState<{ message: string } | null>(null);
   const [gateReason, setGateReason] = useState('');
+  // Set when the rails refuse a rule change that a break-glass justification could waive.
+  const [ruleGate, setRuleGate] = useState<{ message: string; request: RuleRequest } | null>(null);
+  const [ruleReason, setRuleReason] = useState('');
   const [ip, setIP] = useState('');
   const [ipDir, setIPDir] = useState('egress');
   const [synDropIP, setSynDropIP] = useState('');
@@ -190,13 +201,31 @@ export default function EBPF() {
   async function call(path: string, method: string, body?: any): Promise<boolean> {
     const prompt = liveDenyPrompt(enforcingRef.current, method, path, body);
     if (prompt && !confirm(prompt)) return false;
+    return sendRule({ path, method, body, done: () => void load() }); // not awaited: the flag covers the request, not the refresh behind it
+  }
+
+  /** Sends a rule change. A refusal that can be waived is kept, so it can be resent with a justification. */
+  async function sendRule(request: RuleRequest, breakGlass?: string): Promise<boolean> {
     let ok = false;
     await runOnce(mutating, async () => {
+      const headers: Record<string, string> = {};
+      if (request.body) headers['Content-Type'] = 'application/json';
+      if (breakGlass) headers['X-Netra-Break-Glass'] = breakGlass;
+      setRuleGate(null);
       try {
-        await api(path, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+        await api(request.path, { method: request.method, headers: Object.keys(headers).length ? headers : undefined, body: request.body ? JSON.stringify(request.body) : undefined });
         ok = true;
-        void load(); // not awaited: the flag covers the request, not the refresh behind it
-      } catch (e) { setErr(String(e)); }
+        setRuleReason('');
+        await request.done();
+      } catch (e) {
+        const message = breakGlassPrompt(e);
+        if (message) {
+          setErr('');
+          setRuleGate({ message, request });
+          return;
+        }
+        setErr(String(e));
+      }
     });
     return ok;
   }
@@ -299,14 +328,11 @@ export default function EBPF() {
       return;
     }
     if (npAction === 'deny' && enforcingRef.current && !confirm(`Enforcement is live: this deny rule for ${npPeer || 'any peer'}${npPort ? ':' + npPort : ''} can drop matching traffic immediately. Add it?`)) return;
+    let body: any;
     try {
-      await api('/api/v1/ebpf/netpol/rules', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ selector: selectorFrom(npSelNS, npSelPod, npSelLabel), peerIpv4: npPeer, port: npPort ? Number(npPort) : undefined, protocol: npProto, direction: npDir, action: npAction }),
-      });
-      setNpPeer('');
-      await load();
-    } catch (e) { setErr(String(e)); }
+      body = { selector: selectorFrom(npSelNS, npSelPod, npSelLabel), peerIpv4: npPeer, port: npPort ? Number(npPort) : undefined, protocol: npProto, direction: npDir, action: npAction };
+    } catch (e) { setErr(String(e)); return; }
+    await sendRule({ path: '/api/v1/ebpf/netpol/rules', method: 'POST', body, done: () => { setNpPeer(''); void load(); } });
   }
   function delNetPolRule(id: string) {
     call('/api/v1/ebpf/netpol/rules/' + encodeURIComponent(id), 'DELETE');
@@ -395,11 +421,7 @@ export default function EBPF() {
       }
       body[f] = (f === 'port' || f === 'pps' || f === 'bps') ? Number(editForm[f] || 0) : editForm[f];
     }
-    try {
-      await api(`/api/v1/ebpf/rules/${encodeURIComponent(editingId)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      setEditingId('');
-      await load();
-    } catch (e) { setErr(String(e)); }
+    await sendRule({ path: `/api/v1/ebpf/rules/${encodeURIComponent(editingId)}`, method: 'PATCH', body, done: () => { setEditingId(''); void load(); } });
   }
   async function toggleHistory(id: string) {
     if (historyId === id) { setHistoryId(''); return; }
@@ -409,11 +431,13 @@ export default function EBPF() {
   }
   async function rollback(id: string, revision: number) {
     if (!confirm('Undo this edit? This restores the value it had before this revision.')) return;
-    try {
-      await api(`/api/v1/ebpf/rules/${encodeURIComponent(id)}/rollback/${revision}`, { method: 'POST' });
-      setHistory((await api<any>(`/api/v1/ebpf/rules/${encodeURIComponent(id)}/history`)).items || []);
-      await load();
-    } catch (e) { setErr(String(e)); }
+    await sendRule({
+      path: `/api/v1/ebpf/rules/${encodeURIComponent(id)}/rollback/${revision}`, method: 'POST',
+      done: async () => {
+        try { setHistory((await api<any>(`/api/v1/ebpf/rules/${encodeURIComponent(id)}/history`)).items || []); } catch (e) { setErr(String(e)); }
+        void load();
+      },
+    });
   }
 
   const events = useMemo(() => agents
@@ -461,6 +485,16 @@ export default function EBPF() {
       ]}
     />
     {err && <p className="warning" style={{ gridColumn: '1 / -1' }}>{err}</p>}
+    {ruleGate && <div role="alert" className="warning" style={{ gridColumn: '1 / -1' }}>
+      <p><b>Rule not added.</b> {ruleGate.message}.</p>
+      <p>Refused request: <code>{ruleGate.request.method} {ruleGate.request.path}{ruleGate.request.body ? ` ${JSON.stringify(ruleGate.request.body)}` : ''}</code></p>
+      <p>A catch-all or protected-destination rule needs a written justification (8 to 200 plain ASCII characters), which is recorded in the audit log.</p>
+      <div className="toolbar">
+        <input autoFocus aria-label="Break-glass justification for the rule, 8 to 200 characters" value={ruleReason} maxLength={200} onChange={e => setRuleReason(e.target.value)} placeholder="Why this is safe, e.g. INC-4411 isolating the subnet" />
+        <button className="danger" disabled={!breakGlassHeaderOk(ruleReason)} onClick={() => void sendRule(ruleGate.request, ruleReason.trim())}>Add anyway</button>
+        <button className="btn-secondary" onClick={() => { setRuleGate(null); setRuleReason(''); }}>Cancel</button>
+      </div>
+    </div>}
     <section className="card span3">
       <p className="eyebrow">FIREWALL RULES</p>
       <h2 className="card-title">All configured rules</h2>

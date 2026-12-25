@@ -638,23 +638,14 @@ func (s *Store) DelBlockedIPv6(ip, actor string) (models.EBPFFastPathConfig, err
 func (s *Store) AddSynDrop(entry models.EBPFSynDropEntry, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.addSynDropLocked(entry, actor, false)
+	return s.addSynDropLocked(entry, actor)
 }
 
-// AddSynDropAuto is AddSynDrop for auto-mitigate: the flag ends with the lease.
-func (s *Store) AddSynDropAuto(entry models.EBPFSynDropEntry) (models.EBPFFastPathConfig, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.autoLeaseLocked(); err != nil {
-		return cloneConfig(s.config), err
-	}
-	return s.addSynDropLocked(entry, autoActor, true)
-}
-
-func (s *Store) addSynDropLocked(entry models.EBPFSynDropEntry, actor string, auto bool) (models.EBPFFastPathConfig, error) {
+// addSynDropLocked also takes over a flag an earlier auto-mitigate added.
+func (s *Store) addSynDropLocked(entry models.EBPFSynDropEntry, actor string) (models.EBPFFastPathConfig, error) {
 	for _, x := range s.config.SynDrop {
 		if x == entry {
-			if !auto && s.claimRuleLocked(autoSynDropKey(entry)) {
+			if s.claimRuleLocked(autoSynDropKey(entry)) {
 				if err := s.persistLocked(); err != nil {
 					s.markAutoLocked(autoSynDropKey(entry))
 					return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
@@ -671,18 +662,11 @@ func (s *Store) addSynDropLocked(entry models.EBPFSynDropEntry, actor string, au
 		}
 		return s.config.SynDrop[i].Direction < s.config.SynDrop[j].Direction
 	})
-	if auto {
-		s.markAutoLocked(autoSynDropKey(entry))
-	} else {
-		s.claimRuleLocked(autoSynDropKey(entry))
-	}
+	s.claimRuleLocked(autoSynDropKey(entry))
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.syndrop.add", Target: entry.Address, Details: map[string]any{"direction": entry.Direction}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
-		if auto {
-			delete(s.autoRules, autoSynDropKey(entry))
-		}
 		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}

@@ -81,6 +81,7 @@ func helpSections() []helpSection {
 			cmds: []helpCmd{
 				{"ebpf mode observe|enforce [lease] [--break-glass WHY]", "Fail-open enforce lease; --break-glass waives the catch-all and protected-destination rails"},
 				{"ebpf deny|allow|cidr|port|dns|sni|…", "Datapath deny/allow lists"},
+				{"… add|set --break-glass WHY", "Add a catch-all or protected-destination rule the rails refuse (audited)"},
 				{"ebpf shield … | netpol … | quarantine …", "Shield, NetPol, quarantine"},
 				{"ebpf rules list|get|patch|delete|…", "Durable rule history"},
 				{"ebpf scope show|all|selected|set", "Workload enforce scope"},

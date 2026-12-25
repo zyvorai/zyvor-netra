@@ -8,3 +8,22 @@ export function verdictClass(verdict?:string):string{const v=(verdict||'').toUpp
 // whose API already returns a protocol name string rather than Capture's
 // numeric IP protocol field.
 export function protoNameClass(name?:string):string{const p=(name||'').toUpperCase();if(p==='TCP')return 'proto-tcp';if(p==='UDP')return 'proto-udp';if(p==='ICMPV6')return 'proto-icmpv6';if(p==='ICMP')return 'proto-icmp';return 'proto-other'}
+
+/**
+ * One server-sent event of a flow stream: a flow record, or the controller saying the stream failed
+ * (`event: error`, the only way it can after the 200 is sent). Null for anything else.
+ */
+export function flowStreamEvent(part: string): { flow?: any; error?: string } | null {
+  const lines = part.split('\n');
+  const event = lines.find((l) => l.startsWith('event: '))?.slice(7).trim();
+  const data = lines.find((l) => l.startsWith('data: '))?.slice(6);
+  if (data === undefined || (event !== 'flow' && event !== 'error')) return null;
+  let body: any;
+  try {
+    body = JSON.parse(data);
+  } catch {
+    return event === 'error' ? { error: data } : null;
+  }
+  if (event === 'flow') return { flow: body };
+  return { error: typeof body === 'string' ? body : String(body?.error || data) };
+}

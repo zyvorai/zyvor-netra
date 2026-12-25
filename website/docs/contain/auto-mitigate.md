@@ -10,9 +10,9 @@ GA emergency controls when SYN-flood findings or UDP amplify packet
 deltas appear. On by default (`automitigate.enabled` /
 `NETRA_AUTOMITIGATE_ENABLED=true`); set `enabled: false` to disable.
 **Requires an active enforce lease**; does nothing in observe mode.
-Fails open when the lease ends (expiry, a switch to observe, or a controller restart): the deny rules, connection-rate caps and SYN-drop flags it added are removed (audit entry `ebpf.automitigate.revert`), and a shield change it made is restored to what you had before (`ebpf.shield.auto-revert`). A shield change you make yourself is never reverted. Extending a lease before it ends keeps them. A node that cannot reach the controller ends the connection-rate caps and the shield change itself when the lease expires.
+Fails open when the lease ends (expiry, a switch to observe, or a controller restart): the deny rules and connection-rate caps it added (and SYN-drop flags added by earlier versions) are removed (audit entry `ebpf.automitigate.revert`), and a shield change it made is restored to what you had before (`ebpf.shield.auto-revert`). A shield change you make yourself is never reverted. Extending a lease before it ends keeps them. A node that cannot reach the controller ends the connection-rate caps and the shield change itself when the lease expires.
 
-To keep a deny or SYN-drop flag it added, add it again yourself while the lease runs; it is then your rule. On the first start after upgrading, rules already recorded as added by `automitigate` are removed too, except SYN-drop flags, which recorded no author: check `GET /api/v1/ebpf/config`.
+To keep a deny it added, add it again yourself while the lease runs; it is then your rule. On the first start after upgrading, rules already recorded as added by `automitigate` are removed too, except SYN-drop flags, which recorded no author: check `GET /api/v1/ebpf/config`.
 
 ```bash
 # Chart default is enabled; override if needed:
@@ -41,10 +41,14 @@ already applied. Metric anomalies never feed this path. MCP:
 
 | Signal | Action |
 |---|---|
-| `scandetect` `syn_flood` finding | Conn-rate limit on the workload; optional XDP Shield SYN PPS tighten; best-effort SYN-drop flags on example dests already denied |
+| `scandetect` `syn_flood` finding | Conn-rate limit on the workload; optional XDP Shield SYN PPS tighten |
 | UDP dest packet delta ≥ threshold across a poll interval | Exact-IP deny + optional Shield UDP PPS tighten |
 
 Needs scan detect (GA default, `NETRA_SCANDETECT_ENABLED`) for the SYN-flood path.
+
+Auto-mitigate never adds [SYN-drop flags](https://github.com/zyvorai/zyvor-netra/blob/main/docs/syn-drop.md). A flag drops nothing by
+itself: it narrows an existing exact-IP deny to new TCP connections, so adding one
+for a flooded destination would weaken your own deny on that address.
 
 ### How the UDP delta is measured
 
