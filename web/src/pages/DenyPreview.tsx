@@ -1,6 +1,7 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { latestTicket } from '../lib/latest';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import { countTone } from '../components/kit/tone';
@@ -66,8 +67,19 @@ export default function DenyPreview() {
   const [live, setLive] = useState<LiveResult | null>(null);
   const [history, setHistory] = useState<HistoryResult | null>(null);
 
+  // A result describes one proposal: editing it clears the result, including one still on its way.
+  const nextRun = useRef(latestTicket()).current;
+  useEffect(() => {
+    nextRun();
+    setLive(null);
+    setHistory(null);
+    setErr('');
+    setBusy(false);
+  }, [kind, value, direction, protocol, port, namespace, since, mode]);
+
   const run = async (e?: FormEvent) => {
     e?.preventDefault();
+    const current = nextRun();
     setBusy(true);
     setErr('');
     const body: Record<string, unknown> = {
@@ -90,6 +102,7 @@ export default function DenyPreview() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
+        if (!current()) return;
         setHistory(res);
         setLive(null);
       } else {
@@ -98,13 +111,17 @@ export default function DenyPreview() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
+        if (!current()) return;
         setLive(res);
         setHistory(null);
       }
     } catch (ex) {
+      if (!current()) return;
+      setLive(null);
+      setHistory(null);
       setErr(String(ex));
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   };
 

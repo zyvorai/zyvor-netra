@@ -57,7 +57,7 @@ export default function Netlink() {
   const [err, setErr] = useState('');
   const [tick, setTick] = useState(0);
 
-  const load = () => {
+  const load = (current: () => boolean = () => true) => {
     const q = new URLSearchParams({ view, limit: '100', since: '1h' });
     if (node.trim()) q.set('node', node.trim());
     if (kind.trim() && view === 'events') q.set('kind', kind.trim());
@@ -66,6 +66,7 @@ export default function Netlink() {
       api<{ findings?: Finding[] } | Finding[]>(`/api/v1/netlink/findings?window=1h${node.trim() ? `&node=${encodeURIComponent(node.trim())}` : ''}`),
     ])
       .then(([ev, fd]) => {
+        if (!current()) return;
         setEvents(ev.events || []);
         setStateNodes(ev.nodes || []);
         const list = Array.isArray(fd) ? fd : fd.findings || [];
@@ -73,13 +74,16 @@ export default function Netlink() {
         setErr('');
         setTick((t) => t + 1);
       })
-      .catch((e) => setErr(String(e)));
+      .catch((e) => { if (current()) setErr(String(e)); });
   };
 
   useEffect(() => {
-    load();
-    const t = setInterval(load, 10000);
-    return () => clearInterval(t);
+    // Answers for an earlier view or filter are dropped.
+    let live = true;
+    const tick = () => load(() => live);
+    tick();
+    const t = setInterval(tick, 10000);
+    return () => { live = false; clearInterval(t); };
   }, [node, kind, view]);
 
   const critical = useMemo(() => findings.filter((f) => (f.severity || '').toLowerCase() === 'critical').length, [findings]);
@@ -147,7 +151,7 @@ export default function Netlink() {
               </select>
             </label>
           )}
-          <button type="button" onClick={load}>
+          <button type="button" onClick={() => load()}>
             Refresh
           </button>
         </div>

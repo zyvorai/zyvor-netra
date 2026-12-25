@@ -45,6 +45,7 @@ export default function MetricAnomalies() {
   const queryFilter = (route.scope.query || '').toLowerCase();
 
   useEffect(() => {
+    let live = true;
     const load = () => {
       const p = new URLSearchParams({ after: String(-win), top: '50' });
       if (hl) {
@@ -53,14 +54,15 @@ export default function MetricAnomalies() {
       }
       api<Summary>(`/api/v1/metrics/anomalies?${p}`)
         .then((d) => {
+          if (!live) return;
           setData(d);
           setErr('');
         })
-        .catch((e) => setErr(String(e.message || e)));
+        .catch((e) => { if (live) setErr(String(e.message || e)); });
     };
     load();
     const t = setInterval(load, hl ? 60000 : 10000);
-    return () => clearInterval(t);
+    return () => { live = false; clearInterval(t); };
   }, [win, hl]);
 
   const timeline = useMemo(() => (data ? timelineResult(data) : undefined), [data]);
