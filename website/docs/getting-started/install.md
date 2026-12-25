@@ -34,8 +34,8 @@ make bpf
 Container images:
 
 ```bash
-docker build -t ghcr.io/zyvorai/netra:0.34.0 .
-docker build -f Dockerfile.agent -t ghcr.io/zyvorai/netra-agent:0.34.0 .
+docker build -t ghcr.io/zyvorai/netra:0.35.0 .
+docker build -f Dockerfile.agent -t ghcr.io/zyvorai/netra-agent:0.35.0 .
 ```
 
 Tagged releases publish both images (`linux/amd64` and `linux/arm64`) to `ghcr.io/zyvorai/netra` and
@@ -43,6 +43,17 @@ Tagged releases publish both images (`linux/amd64` and `linux/arm64`) to `ghcr.i
 [Install from a release](https://github.com/zyvorai/zyvor-netra/blob/main/deploy/README.md#install-from-a-release).
 
 Without Kubernetes, run Netra as systemd services, Docker Compose or Podman Quadlet: see [`run-modes.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/run-modes.md), and [`operations.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/operations.md) for logs, backup, upgrade and uninstall. On AWS EKS, see [`aws-eks.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/aws-eks.md).
+
+## Dependencies
+
+**Install the dependencies in one step** (Debian or Ubuntu; uses `sudo`):
+
+```bash
+git clone https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
+./scripts/install-deps.sh
+```
+
+It installs git, openssl, `make`, clang/LLVM with the kernel headers, Go, Helm and kubectl; tools that are already new enough are left alone, and downloads are checked against their published SHA-256. It does not create a Kubernetes cluster. Installing more than one Zyvor product? See [Install the whole stack](https://github.com/zyvorai/zyvor-kairon/blob/main/docs/guides/install-the-stack.md).
 
 ## Standalone Helm install
 
