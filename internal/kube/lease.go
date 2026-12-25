@@ -79,7 +79,7 @@ func (c *Client) TryAcquireOrRenewLease(ctx context.Context, namespace, name, id
 	}
 
 	holder := lease.Spec.HolderIdentity
-	expired := holder == "" || leaseExpired(lease, now)
+	expired := holder == "" || c.leaseExpired(namespace+"/"+name, lease)
 	if holder != identity && !expired {
 		return false, nil
 	}
@@ -186,18 +186,37 @@ func (c *Client) leaseRequest(ctx context.Context, method, p string, body []byte
 	return resp.StatusCode, b, nil
 }
 
-func leaseExpired(lease leaseDocument, now time.Time) bool {
-	stamp := lease.Spec.RenewTime
-	if stamp == "" {
-		stamp = lease.Spec.AcquireTime
-	}
-	t, err := time.Parse(time.RFC3339Nano, stamp)
-	if err != nil {
-		return true
-	}
+// leaseObservation is a Lease record as last seen, and when this process first
+// saw it that way.
+type leaseObservation struct {
+	record string
+	at     time.Time
+}
+
+// leaseExpired reports whether the record has gone unchanged for its duration,
+// measured on this process's own clock. Its renewTime is only compared for
+// change: it was written by the holder's clock, and judging it against ours let
+// a replica whose clock ran ahead take a live lease. A replica that has just
+// started therefore waits one full duration before taking a held lease.
+func (c *Client) leaseExpired(key string, lease leaseDocument) bool {
 	d := time.Duration(lease.Spec.LeaseDurationSeconds) * time.Second
 	if d <= 0 {
 		return true
 	}
-	return !now.Before(t.Add(d))
+	now := time.Now()
+	if c.now != nil {
+		now = c.now()
+	}
+	record := fmt.Sprintf("%q %s %s %d", lease.Spec.HolderIdentity, lease.Spec.AcquireTime, lease.Spec.RenewTime, lease.Spec.LeaseTransitions)
+	c.leaseMu.Lock()
+	defer c.leaseMu.Unlock()
+	seen, ok := c.leaseSeen[key]
+	if !ok || seen.record != record {
+		if c.leaseSeen == nil {
+			c.leaseSeen = map[string]leaseObservation{}
+		}
+		c.leaseSeen[key] = leaseObservation{record: record, at: now}
+		return false
+	}
+	return now.Sub(seen.at) >= d
 }

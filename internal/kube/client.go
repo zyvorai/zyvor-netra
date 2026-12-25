@@ -22,6 +22,14 @@ import (
 )
 
 type Client struct {
+	// outside is set when there is no sign of a cluster: no service host and no
+	// service-account token.
+	outside bool
+
+	leaseMu   sync.Mutex
+	leaseSeen map[string]leaseObservation
+	now       func() time.Time // nil means time.Now
+
 	base, token string
 	http        *http.Client
 	streamHTTP  *http.Client
@@ -84,6 +92,7 @@ func NewFromEnvironment() (*Client, error) {
 	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool}
 	tr := &http.Transport{TLSClientConfig: tlsCfg}
 	return &Client{
+		outside:    os.Getenv("KUBERNETES_SERVICE_HOST") == "" && len(tokenBytes) == 0,
 		base:       base,
 		token:      strings.TrimSpace(string(tokenBytes)),
 		tokenFile:  saTokenPath,
@@ -287,3 +296,6 @@ func PreparePolicyForApply(b []byte) ([]byte, error) {
 	}
 	return json.Marshal(doc)
 }
+
+// InCluster reports whether API calls have a cluster to go to.
+func (c *Client) InCluster() bool { return !c.outside }

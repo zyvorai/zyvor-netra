@@ -183,7 +183,15 @@ func TestLeaseExpiredHolderCanBeTakenOver(t *testing.T) {
 	api.lease = &old
 	api.rv = 1
 
+	clock := time.Now()
+	c.now = func() time.Time { return clock }
+	// First sight: the holder's timestamp alone proves nothing.
 	ok, err := c.TryAcquireOrRenewLease(context.Background(), "netra", "controller", "pod-b", 15*time.Second)
+	if err != nil || ok {
+		t.Fatalf("took a lease on first sight: ok=%v err=%v", ok, err)
+	}
+	clock = clock.Add(11 * time.Second)
+	ok, err = c.TryAcquireOrRenewLease(context.Background(), "netra", "controller", "pod-b", 15*time.Second)
 	if err != nil || !ok {
 		t.Fatalf("expired takeover: ok=%v err=%v", ok, err)
 	}
@@ -191,5 +199,27 @@ func TestLeaseExpiredHolderCanBeTakenOver(t *testing.T) {
 	defer api.mu.Unlock()
 	if api.lease.Spec.HolderIdentity != "pod-b" || api.lease.Spec.LeaseTransitions != 1 {
 		t.Fatalf("lease after takeover: %#v", api.lease.Spec)
+	}
+}
+
+// A replica whose clock runs far ahead of the holder's must not take a lease the
+// holder keeps renewing.
+func TestLeaseClockSkewDoesNotStealALiveLease(t *testing.T) {
+	api := &fakeLeaseAPI{}
+	ts := httptest.NewServer(api)
+	defer ts.Close()
+	holder := &Client{base: ts.URL, http: ts.Client()}
+	skewed := &Client{base: ts.URL, http: ts.Client()}
+	clock := time.Now().Add(time.Hour)
+	skewed.now = func() time.Time { return clock }
+	for i := range 6 {
+		if ok, err := holder.TryAcquireOrRenewLease(context.Background(), "netra", "controller", "a", 10*time.Second); err != nil || !ok {
+			t.Fatalf("renew %d: ok=%v err=%v", i, ok, err)
+		}
+		if ok, err := skewed.TryAcquireOrRenewLease(context.Background(), "netra", "controller", "b", 10*time.Second); err != nil || ok {
+			t.Fatalf("round %d: skewed replica took a live lease: ok=%v err=%v", i, ok, err)
+		}
+		clock = clock.Add(4 * time.Second)
+		time.Sleep(time.Millisecond) // a new renewTime at microsecond precision
 	}
 }
