@@ -684,7 +684,7 @@ func planAndApply(body []byte, confirmedRisk string) error {
 // new server-side logic and preserves every existing check, in particular
 // the "zero covering allow rules is a certain-outage config" refusal. It
 // exists because a real incident calls for one command, not five.
-func netpolQuarantine(args []string) error {
+func netpolQuarantine(args []string, breakGlass string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("netpol quarantine [--namespace NS] [--pod POD] [--kind KIND] [--workload NAME] [--label k=v] [--allow-peer IP[:PORT[/PROTO]]]... [--lease DURATION] [--confirm-risk RISK] [--allow-no-rules]")
 	}
@@ -759,7 +759,7 @@ func netpolQuarantine(args []string) error {
 		peers = append(peers, peerRule{peer, host, proto, port})
 	}
 
-	if err := request("PUT", "/api/v1/ebpf/netpol/v2/config", mustJSON(map[string]bool{"enabled": true})); err != nil {
+	if err := requestHeaders("PUT", "/api/v1/ebpf/netpol/v2/config", mustJSON(map[string]bool{"enabled": true}), breakGlassHeaders(breakGlass)); err != nil {
 		return fmt.Errorf("enable netpol v2: %w", err)
 	}
 	for _, pr := range peers {
@@ -767,7 +767,7 @@ func netpolQuarantine(args []string) error {
 		if pr.port != 0 {
 			body["port"] = uint16(pr.port)
 		}
-		if err := request("POST", "/api/v1/ebpf/netpol/rules", mustJSON(body)); err != nil {
+		if err := requestHeaders("POST", "/api/v1/ebpf/netpol/rules", mustJSON(body), breakGlassHeaders(breakGlass)); err != nil {
 			return fmt.Errorf("add allow rule for %s: %w", pr.raw, err)
 		}
 	}
@@ -820,7 +820,7 @@ func mustJSON(v any) []byte {
 // POST /api/v1/ebpf/deny/import — introduces no client-side validation of
 // its own, the server dispatches every entry through the exact same
 // per-type validators the single-rule endpoints already use.
-func denyImport(path string) error {
+func denyImport(path, breakGlass string) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -849,7 +849,7 @@ func denyImport(path string) error {
 	if len(entries) == 0 {
 		return fmt.Errorf("%s contains no entries", path)
 	}
-	return request("POST", "/api/v1/ebpf/deny/import", mustJSON(map[string]any{"entries": entries}))
+	return requestHeaders("POST", "/api/v1/ebpf/deny/import", mustJSON(map[string]any{"entries": entries}), breakGlassHeaders(breakGlass))
 }
 
 func flows() error {
@@ -896,6 +896,14 @@ func flows() error {
 func ebpf() error {
 	if len(os.Args) < 3 {
 		return fmt.Errorf("ebpf subcommand required")
+	}
+	breakGlass, err := takeBreakGlass()
+	if err != nil {
+		return err
+	}
+	// add sends a request that adds or changes a rule the lease rails judge.
+	add := func(method, p string, b []byte) error {
+		return requestHeaders(method, p, b, breakGlassHeaders(breakGlass))
 	}
 	switch os.Args[2] {
 	case "stats":
@@ -1100,7 +1108,7 @@ func ebpf() error {
 			switch os.Args[4] {
 			case "enable":
 				b, _ := json.Marshal(map[string]bool{"enabled": true})
-				return request("PUT", "/api/v1/ebpf/netpol/v2/config", b)
+				return add("PUT", "/api/v1/ebpf/netpol/v2/config", b)
 			case "disable":
 				b, _ := json.Marshal(map[string]bool{"enabled": false})
 				return request("PUT", "/api/v1/ebpf/netpol/v2/config", b)
@@ -1164,7 +1172,7 @@ func ebpf() error {
 				}
 				body["selector"] = selector
 				b, _ := json.Marshal(body)
-				return request("POST", "/api/v1/ebpf/netpol/rules", b)
+				return add("POST", "/api/v1/ebpf/netpol/rules", b)
 			default:
 				return fmt.Errorf("netpol rule add|del")
 			}
@@ -1236,7 +1244,7 @@ func ebpf() error {
 				return fmt.Errorf("netpol default-deny plan|set")
 			}
 		case "quarantine":
-			return netpolQuarantine(os.Args[4:])
+			return netpolQuarantine(os.Args[4:], breakGlass)
 		default:
 			return fmt.Errorf("netpol enable|disable | netpol v2 enable|disable | netpol rule add|del | netpol default-deny plan|set | netpol quarantine")
 		}
@@ -1427,13 +1435,13 @@ func ebpf() error {
 				dir = os.Args[5]
 			}
 			b, _ := json.Marshal(map[string]string{"ip": os.Args[4], "direction": dir})
-			return request("POST", "/api/v1/ebpf/deny", b)
+			return add("POST", "/api/v1/ebpf/deny", b)
 		}
 		if os.Args[3] == "del" {
 			return request("DELETE", "/api/v1/ebpf/deny/"+url.PathEscape(os.Args[4]), nil)
 		}
 		if os.Args[3] == "import" {
-			return denyImport(os.Args[4])
+			return denyImport(os.Args[4], breakGlass)
 		}
 	case "allow-cidr":
 		if len(os.Args) < 5 {
@@ -1471,7 +1479,7 @@ func ebpf() error {
 		}
 		b, _ := json.Marshal(map[string]any{"cidr": os.Args[4], "direction": dir})
 		if os.Args[3] == "add" {
-			return request("POST", "/api/v1/ebpf/cidr", b)
+			return add("POST", "/api/v1/ebpf/cidr", b)
 		}
 		if os.Args[3] == "del" {
 			return request("POST", "/api/v1/ebpf/cidr/delete", b)
@@ -1512,7 +1520,7 @@ func ebpf() error {
 		}
 		b, _ := json.Marshal(map[string]any{"protocol": os.Args[4], "port": uint16(port), "direction": dir})
 		if os.Args[3] == "add" {
-			return request("POST", "/api/v1/ebpf/port", b)
+			return add("POST", "/api/v1/ebpf/port", b)
 		}
 		if os.Args[3] == "del" {
 			return request("POST", "/api/v1/ebpf/port/delete", b)
@@ -1546,7 +1554,7 @@ func ebpf() error {
 		}
 		if os.Args[3] == "add" {
 			b, _ := json.Marshal(map[string]any{"uid": uint32(uid)})
-			return request("POST", "/api/v1/ebpf/uid", b)
+			return add("POST", "/api/v1/ebpf/uid", b)
 		}
 		if os.Args[3] == "del" {
 			return request("DELETE", "/api/v1/ebpf/uid/"+strconv.FormatUint(uid, 10), nil)
@@ -1572,7 +1580,7 @@ func ebpf() error {
 		}
 		b, _ := json.Marshal(map[string]string{"name": os.Args[4]})
 		if os.Args[3] == "add" {
-			return request("POST", "/api/v1/ebpf/dns", b)
+			return add("POST", "/api/v1/ebpf/dns", b)
 		}
 		if os.Args[3] == "del" {
 			return request("POST", "/api/v1/ebpf/dns/delete", b)
@@ -1583,7 +1591,7 @@ func ebpf() error {
 		}
 		b, _ := json.Marshal(map[string]string{"name": os.Args[4]})
 		if os.Args[3] == "add" {
-			return request("POST", "/api/v1/ebpf/sni", b)
+			return add("POST", "/api/v1/ebpf/sni", b)
 		}
 		if os.Args[3] == "del" {
 			return request("POST", "/api/v1/ebpf/sni/delete", b)
@@ -1594,7 +1602,7 @@ func ebpf() error {
 		}
 		b, _ := json.Marshal(map[string]string{"name": os.Args[4]})
 		if os.Args[3] == "add" {
-			return request("POST", "/api/v1/ebpf/process", b)
+			return add("POST", "/api/v1/ebpf/process", b)
 		}
 		if os.Args[3] == "del" {
 			return request("POST", "/api/v1/ebpf/process/delete", b)
@@ -1605,7 +1613,7 @@ func ebpf() error {
 		}
 		b, _ := json.Marshal(map[string]string{"name": os.Args[4]})
 		if os.Args[3] == "add" {
-			return request("POST", "/api/v1/ebpf/capability", b)
+			return add("POST", "/api/v1/ebpf/capability", b)
 		}
 		if os.Args[3] == "del" {
 			return request("POST", "/api/v1/ebpf/capability/delete", b)
@@ -1717,7 +1725,7 @@ func ebpf() error {
 				return fmt.Errorf("valid PPS required, or supply BPS")
 			}
 			b, _ := json.Marshal(body)
-			return request("PUT", "/api/v1/ebpf/rate", b)
+			return add("PUT", "/api/v1/ebpf/rate", b)
 		}
 	case "rules":
 		if len(os.Args) < 4 {
@@ -1738,7 +1746,7 @@ func ebpf() error {
 			if !json.Valid([]byte(os.Args[5])) {
 				return fmt.Errorf("JSON body is not valid")
 			}
-			return request("PATCH", "/api/v1/ebpf/rules/"+url.PathEscape(os.Args[4]), []byte(os.Args[5]))
+			return add("PATCH", "/api/v1/ebpf/rules/"+url.PathEscape(os.Args[4]), []byte(os.Args[5]))
 		case "delete":
 			if len(os.Args) < 5 {
 				return fmt.Errorf("rules delete ID")
@@ -1753,7 +1761,7 @@ func ebpf() error {
 			if len(os.Args) < 6 {
 				return fmt.Errorf("rules rollback ID REVISION")
 			}
-			return request("POST", "/api/v1/ebpf/rules/"+url.PathEscape(os.Args[4])+"/rollback/"+url.PathEscape(os.Args[5]), nil)
+			return add("POST", "/api/v1/ebpf/rules/"+url.PathEscape(os.Args[4])+"/rollback/"+url.PathEscape(os.Args[5]), nil)
 		default:
 			return fmt.Errorf("rules list | get ID | patch ID JSON | delete ID | history ID | rollback ID REVISION")
 		}
@@ -2069,7 +2077,7 @@ func requestHeaders(method, p string, b []byte, extra map[string]string) error {
 		return err
 	}
 	if status >= 300 {
-		return fmt.Errorf("%s: %s", http.StatusText(status), string(out))
+		return fmt.Errorf("%s: %s%s", http.StatusText(status), string(out), breakGlassHint(status, out))
 	}
 	var v any
 	if json.Unmarshal(out, &v) == nil {

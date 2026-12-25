@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, authHeaders, HUBBLE_OFF_MESSAGE } from '../api';
+import { api, authHeaders, errorMessage, friendlyError, HUBBLE_OFF_MESSAGE } from '../api';
 import { flowsPulse } from '../lib/flowsPulse';
 import FlowObserve from '../components/FlowObserve';
 import TerminalFrame from '../components/TerminalFrame';
 import PagePulse from '../components/kit/PagePulse';
 import RankedList from '../components/kit/RankedList';
 import { countTone } from '../components/kit/tone';
-import { endpointName, tuple, verdictClass } from '../lib/flow';
+import { endpointName, flowStreamEvent, tuple, verdictClass } from '../lib/flow';
 import ErrorNote from '../components/ui/ErrorNote';
 
 type Filter = {
@@ -33,6 +33,7 @@ export default function Flows() {
   const [summary, setSummary] = useState<any>();
   const [summaryError, setSummaryError] = useState('');
   const [dropError, setDropError] = useState('');
+  const [streamError, setStreamError] = useState('');
   const [filter, setFilter] = useState<Filter>({
     direction: 'EGRESS',
     verdict: '',
@@ -66,6 +67,7 @@ export default function Flows() {
     ctrl.current?.abort();
     const c = new AbortController();
     ctrl.current = c;
+    setStreamError('');
     const q = new URLSearchParams({
       number: '100',
       ...Object.fromEntries(Object.entries(filter).filter(([, v]) => v)),
@@ -73,7 +75,7 @@ export default function Flows() {
     (async () => {
       try {
         const r = await fetch('/api/v1/flows/stream?' + q, { headers: authHeaders(), signal: c.signal });
-        if (!r.ok) throw new Error(await r.text());
+        if (!r.ok) throw new Error(friendlyError(r.status, errorMessage(await r.text()) || r.statusText));
         if (!r.body) return;
         const rd = r.body.getReader();
         const dec = new TextDecoder();
@@ -86,15 +88,16 @@ export default function Flows() {
           while ((i = buf.indexOf('\n\n')) >= 0) {
             const part = buf.slice(0, i);
             buf = buf.slice(i + 2);
-            const line = part.split('\n').find((v: string) => v.startsWith('data: '));
-            if (line && part.includes('event: flow')) {
-              const f = JSON.parse(line.slice(6));
+            const ev = flowStreamEvent(part);
+            if (ev?.error) throw new Error(ev.error);
+            if (ev?.flow) {
+              const f = ev.flow;
               setFlows((old) => [f, ...old].slice(0, 250));
             }
           }
         }
       } catch (e: any) {
-        if (e.name !== 'AbortError') console.error(e);
+        if (e.name !== 'AbortError') setStreamError(`Flow stream stopped: ${e.message || e}`);
       }
     })();
     return () => c.abort();
@@ -181,6 +184,7 @@ export default function Flows() {
       </section>
 
       <div className="span3">
+        {!hubbleOff && <ErrorNote error={streamError} />}
         <TerminalFrame title="observer.GetFlows / filtered">
           <div className="flowhead">
             <span>VERDICT</span>

@@ -43,8 +43,8 @@ export function shieldListBody(saved: any, lists: { protectedIpv4?: string[]; pr
 const DENY_ADD_PATHS = ['deny', 'cidr', 'port', 'uid', 'process', 'capability', 'dns', 'sni', 'rate', 'syn-drop', 'syn-drop-cidr'];
 
 /**
- * The question to ask before adding a deny while enforcement is leased (it starts dropping at once, and the
- * lease rails only run when enforcement starts), or null when no question is needed.
+ * The question to ask before adding a deny while enforcement is leased (it starts dropping at once), or
+ * null when no question is needed.
  */
 export function liveDenyPrompt(enforcing: boolean, method: string, path: string, body: unknown): string | null {
   if (!enforcing || method !== 'POST') return null;

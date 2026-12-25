@@ -28,7 +28,7 @@ func TestQuarantineValidatesPeersBeforeMutating(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	useTestServer(t, srv.URL)
-	err := netpolQuarantine([]string{"--namespace", "prod", "--allow-peer", "10.0.0.1:bad"})
+	err := netpolQuarantine([]string{"--namespace", "prod", "--allow-peer", "10.0.0.1:bad"}, "")
 	if err == nil {
 		t.Fatal("expected error")
 	}

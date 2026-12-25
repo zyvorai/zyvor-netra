@@ -78,6 +78,41 @@ const later = (ms) => new Promise((r) => setTimeout(r, ms));
     await t.close();
   }
 
+  // --- A rule the lease rails refuse can be added with a justification ------------
+  {
+    const headers = [];
+    const t = await open('ebpf', {
+      'GET /api/v1/ebpf/config': { mode: 'enforce' },
+      'POST /api/v1/ebpf/cidr': (url, req) => {
+        const why = req.headers()['x-netra-break-glass'];
+        headers.push(why);
+        if (why) return {};
+        return { status: 422, contentType: 'application/json', body: JSON.stringify({ error: 'enforcement is running, rule not added: catch-all deny needs a break-glass confirm; to add it anyway, resend with the X-Netra-Break-Glass header', code: 'lease_rail_catch_all', breakGlassRequired: true }) };
+      },
+    });
+    const { page } = t;
+    await page.getByLabel('CIDR', { exact: true }).fill('0.0.0.0/0');
+    await page.getByRole('button', { name: 'Add CIDR' }).first().click();
+    await page.getByRole('alert').filter({ hasText: 'catch-all deny needs a break-glass confirm' }).waitFor();
+    const add = page.getByRole('button', { name: 'Add anyway' });
+    await page.getByLabel('Break-glass justification for the rule').fill('short');
+    assert.ok(await add.isDisabled(), 'a 5-character justification was accepted');
+    await page.getByLabel('Break-glass justification for the rule').fill('INC-4411 isolating the subnet');
+    await add.click();
+    await add.waitFor({ state: 'detached' });
+    assert.deepEqual(headers, [undefined, 'INC-4411 isolating the subnet']);
+    await t.close();
+  }
+
+  // --- A flow stream that fails after it opened says so ------------------------------
+  {
+    const t = await open('flows', {
+      'GET /api/v1/flows/stream': { status: 200, contentType: 'text/event-stream', body: 'event: ready\ndata: {}\n\nevent: error\ndata: {"error":"the Hubble relay closed the stream"}\n\n' },
+    });
+    await t.page.getByText('Flow stream stopped: the Hubble relay closed the stream').waitFor();
+    await t.close();
+  }
+
   // --- Workloads: a policy built for one pod must not arm Apply on another ----------
   {
     const pod = (name) => ({ namespace: 'shop', name, phase: 'Running' });
@@ -88,7 +123,7 @@ const later = (ms) => new Promise((r) => setTimeout(r, ms));
       'GET /api/v1/workloads/pod/shop/beta': detail('beta'),
       'POST /api/v1/policies/lockdown': async () => { await later(600); return { metadata: { name: 'lock-alpha' } }; },
       'POST /api/v1/policies/plan': { dryRun: { passed: true }, plan: { risk: 'low' }, receipt: { token: 't' } },
-      'GET /api/v1/flows/stream': { status: 503, contentType: 'application/json', body: '{"error":"relay down"}' },
+      'GET /api/v1/flows/stream': { status: 200, contentType: 'text/event-stream', body: 'event: error\ndata: {"error":"relay down"}\n\n' },
     });
     const { page } = t;
     await page.getByRole('button', { name: /alpha/ }).click();

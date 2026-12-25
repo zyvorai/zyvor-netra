@@ -267,11 +267,11 @@ func TestConnRateFromAFinding(t *testing.T) {
 	}
 }
 
-func TestSYNFloodFindingDropsItsDestinationsAndTightensTheShield(t *testing.T) {
+func TestSYNFloodFindingCapsTheWorkloadAndTightensTheShield(t *testing.T) {
 	eng, st := newEngine(t, testConfig(), nil, true)
 	f := scandetect.Finding{
 		ID: "f2", Type: scandetect.FindingSYNFlood, Namespace: "shop", Pod: "flood-1",
-		ExampleDsts: []string{"198.51.100.4:443", "198.51.100.5", "not-an-ip:80"},
+		ExampleDsts: []string{"198.51.100.4:443", "198.51.100.5"},
 	}
 	if !eng.mitigateSYNFlood(f) {
 		t.Fatal("syn-flood mitigation was not applied")
@@ -280,15 +280,8 @@ func TestSYNFloodFindingDropsItsDestinationsAndTightensTheShield(t *testing.T) {
 	if len(c.ConnRateLimits) != 1 {
 		t.Fatalf("conn-rate rules = %+v", c.ConnRateLimits)
 	}
-	var addrs []string
-	for _, e := range c.SynDrop {
-		if e.Direction != "egress" {
-			t.Fatalf("syn drop %+v is not egress", e)
-		}
-		addrs = append(addrs, e.Address)
-	}
-	if !slices.Equal(addrs, []string{"198.51.100.4", "198.51.100.5"}) {
-		t.Fatalf("syn drops = %v, want the two parsable destinations (port stripped)", addrs)
+	if len(c.SynDrop) != 0 {
+		t.Fatalf("syn drops = %+v, want none", c.SynDrop)
 	}
 	if c.Shield == nil || c.Shield.SynPPS != 10000 || c.Shield.Mode != "enforce" {
 		t.Fatalf("shield = %+v", c.Shield)
@@ -429,11 +422,11 @@ func TestFindingWithoutAWorkloadGetsNoConnRateRule(t *testing.T) {
 	}
 }
 
-func TestSYNFloodWithoutAWorkloadStillDropsItsDestinationsAndTightensTheShield(t *testing.T) {
+func TestSYNFloodWithoutAWorkloadStillTightensTheShield(t *testing.T) {
 	eng, st := newEngine(t, testConfig(), nil, true)
 	f := scandetect.Finding{ID: "node-syn", Type: scandetect.FindingSYNFlood, Node: "n1", ExampleDsts: []string{"203.0.113.9:443"}}
 	if !eng.mitigateSYNFlood(f) {
-		t.Fatal("the destination and shield controls were not applied")
+		t.Fatal("the shield control was not applied")
 	}
 	c := st.Config()
 	if len(c.ConnRateLimits) != 0 {
@@ -442,8 +435,8 @@ func TestSYNFloodWithoutAWorkloadStillDropsItsDestinationsAndTightensTheShield(t
 	if c.Shield == nil || c.Shield.SynPPS != 10000 {
 		t.Fatalf("shield = %+v, want SYN ceiling 10000", c.Shield)
 	}
-	if len(c.SynDrop) != 1 {
-		t.Fatalf("syn drops = %+v, want one", c.SynDrop)
+	if len(c.SynDrop) != 0 {
+		t.Fatalf("syn drops = %+v, want none", c.SynDrop)
 	}
 	if !eng.already("node-syn") {
 		t.Fatal("the finding is not in the cooldown, so every tick would repeat it")
@@ -553,21 +546,19 @@ func TestEngineRulesEndWithTheLease(t *testing.T) {
 	}
 }
 
-// The SYN-drop path must apply the same destination filter as the UDP path:
-// a flood finding listing the metadata address, loopback or a multicast group
-// must not turn into a SYN-drop rule for it.
-func TestSYNFloodNeverDropsANonBlockableDestination(t *testing.T) {
+// A SYN-drop flag narrows a full deny to new connections. A flood finding that
+// names a destination the operator denies must leave that deny whole.
+func TestSYNFloodNeverNarrowsAnOperatorsDeny(t *testing.T) {
 	eng, st := newEngine(t, testConfig(), nil, true)
-	f := scandetect.Finding{ID: "f3", Type: scandetect.FindingSYNFlood, Node: "n1",
-		ExampleDsts: []string{"169.254.169.254:80", "127.0.0.1:80", "0.0.0.0", "224.0.0.251", "255.255.255.255", "198.51.100.7:443"}}
+	if _, err := st.AddBlocked("198.51.100.7", "op"); err != nil {
+		t.Fatal(err)
+	}
+	f := scandetect.Finding{ID: "f3", Type: scandetect.FindingSYNFlood, Node: "n1", ExampleDsts: []string{"198.51.100.7:443"}}
 	if !eng.mitigateSYNFlood(f) {
-		t.Fatal("not applied")
+		t.Fatal("the shield was not tightened")
 	}
-	var addrs []string
-	for _, e := range st.Config().SynDrop {
-		addrs = append(addrs, e.Address)
-	}
-	if !slices.Equal(addrs, []string{"198.51.100.7"}) {
-		t.Fatalf("syn drops = %v, want only 198.51.100.7", addrs)
+	c := st.Config()
+	if len(c.SynDrop) != 0 || !slices.Equal(c.BlockedIPv4, []string{"198.51.100.7"}) {
+		t.Fatalf("deny %v narrowed by %v", c.BlockedIPv4, c.SynDrop)
 	}
 }

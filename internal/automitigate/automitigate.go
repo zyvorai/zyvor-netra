@@ -52,7 +52,7 @@ func DefaultConfig() Config {
 // Action records one auto-applied control for status/API.
 type Action struct {
 	At        time.Time `json:"at"`
-	Kind      string    `json:"kind"` // conn_rate | syn_drop | blocked_ip | shield
+	Kind      string    `json:"kind"` // conn_rate | syn_flood | blocked_ip | shield
 	Target    string    `json:"target"`
 	FindingID string    `json:"findingId,omitempty"`
 	Detail    string    `json:"detail,omitempty"`
@@ -359,30 +359,19 @@ func (e *Engine) mitigateSYNFlood(f scandetect.Finding) bool {
 		acted = true
 	}
 
-	for _, dst := range f.ExampleDsts {
-		host, _, _ := strings.Cut(dst, ":")
-		addr, err := netip.ParseAddr(host)
-		if err != nil || !blockableDst(host) {
-			continue
-		}
-		entry := models.EBPFSynDropEntry{Address: addr.String(), Direction: "egress"}
-		if _, err := e.store.AddSynDropAuto(entry); err == nil {
-			acted = true
-			e.mark(f.ID+"|syn|"+addr.String(), Action{
-				At: time.Now().UTC(), Kind: "syn_drop", Target: addr.String(), FindingID: f.ID,
-			})
-		}
-	}
+	// No SYN-drop flags: one never drops anything by itself, it only narrows an
+	// existing exact-IP deny to new connections (docs/syn-drop.md), so adding it
+	// to a flooded destination would weaken the operator's deny on it.
 	if !workload {
 		// No conn-rate rule marked the finding, so mark it here or every tick
-		// would repeat the shield and drop work; and with nothing applied there
+		// would repeat the shield work; and with nothing applied there
 		// is nothing to report.
 		if !acted {
 			return false
 		}
 		e.mark(f.ID, Action{
 			At: time.Now().UTC(), Kind: "syn_flood", Target: f.Node, FindingID: f.ID,
-			Detail: "syn_flood with no workload → shield and SYN drops only",
+			Detail: "syn_flood with no workload → shield only",
 		})
 	}
 	return true

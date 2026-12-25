@@ -39,7 +39,16 @@ The justification (8 to 200 printable characters) is audited as `ebpf.enforce.br
 
 A rule added after enforcement has started takes effect at once, so the controller checks it before staging it: the catch-all, protected-destination and breadth rails apply to the rules being added by `/deny`, `/deny/import`, `/cidr`, `/port`, `/dns`, `/sni`, `/process`, `/uid`, `/capability`, `/rate`, rule edit and rollback, intel apply and auto-mitigate. A refused rule is not staged, and the answer is HTTP 422 with the same `code` and `trips` as above.
 
-To add a rule past a waivable rail, send the justification (8 to 200 printable characters) in the `X-Netra-Break-Glass` header. It is audited as `ebpf.enforce.breakglass`. The console and `netractl` do not send this header: switch to observe, add the rule, then start enforcement with break-glass, or call the API directly. Auto-mitigate never sends it.
+To add a rule past a waivable rail, send the justification (8 to 200 printable characters) in the `X-Netra-Break-Glass` header. It is audited as `ebpf.enforce.breakglass`. Auto-mitigate never sends it.
+
+- **Console.** A refused add, edit or rollback on the eBPF page shows **Rule not added** with a justification field and an **Add anyway** button, which resends the same request with the header. A browser can only put ASCII in a header, so this field takes 8 to 200 plain ASCII characters.
+- **`netractl`.** Add `--break-glass` to `ebpf deny add|import`, `cidr|port|uid|dns|sni|process|capability add`, `rate set`, `rules patch|rollback`, `netpol rule add`, `netpol v2 enable`, `netpol quarantine` or `intel apply`:
+
+  ```sh
+  netractl ebpf cidr add 0.0.0.0/0 egress --break-glass "INC-4411 isolating the node pool"
+  ```
+
+- **MCP.** The matching rule tools take `breakGlass`; `netra_intel_apply` and `netra_ebpf_ai_destinations_deny` take `break_glass`.
 
 With no rail configured nothing changes. In observe mode rules are staged unchecked and are judged when enforcement starts.
 

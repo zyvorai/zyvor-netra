@@ -10,10 +10,10 @@ import (
 )
 
 func TestNetpolQuarantineRequiresSelector(t *testing.T) {
-	if err := netpolQuarantine(nil); err == nil {
+	if err := netpolQuarantine(nil, ""); err == nil {
 		t.Fatal("expected an error with no flags")
 	}
-	if err := netpolQuarantine([]string{"--allow-peer", "10.96.0.10:53/UDP"}); err == nil {
+	if err := netpolQuarantine([]string{"--allow-peer", "10.96.0.10:53/UDP"}, ""); err == nil {
 		t.Fatal("expected an error with no selector flags")
 	}
 }
@@ -47,7 +47,7 @@ func TestNetpolQuarantineComposesCallsWithLowRisk(t *testing.T) {
 	t.Cleanup(srv.Close)
 	useTestServer(t, srv.URL)
 
-	err := netpolQuarantine([]string{"--namespace", "prod", "--pod", "api", "--allow-peer", "10.96.0.10:53/UDP", "--lease", "10m"})
+	err := netpolQuarantine([]string{"--namespace", "prod", "--pod", "api", "--allow-peer", "10.96.0.10:53/UDP", "--lease", "10m"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,13 +81,13 @@ func TestNetpolQuarantineRequiresConfirmRiskWhenCritical(t *testing.T) {
 	t.Cleanup(srv.Close)
 	useTestServer(t, srv.URL)
 
-	if err := netpolQuarantine([]string{"--namespace", "prod"}); err == nil {
+	if err := netpolQuarantine([]string{"--namespace", "prod"}, ""); err == nil {
 		t.Fatal("expected an error without --confirm-risk")
 	}
 	if applyCalls != 0 {
 		t.Fatalf("default-deny should not apply without confirmation, got %d calls", applyCalls)
 	}
-	if err := netpolQuarantine([]string{"--namespace", "prod", "--confirm-risk", "critical"}); err != nil {
+	if err := netpolQuarantine([]string{"--namespace", "prod", "--confirm-risk", "critical"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if applyCalls != 1 {
@@ -112,7 +112,7 @@ func TestNetpolQuarantineBarePeerDefaultsToAnyPort(t *testing.T) {
 	t.Cleanup(srv.Close)
 	useTestServer(t, srv.URL)
 
-	if err := netpolQuarantine([]string{"--pod", "api", "--namespace", "prod", "--allow-peer", "10.0.0.5"}); err != nil {
+	if err := netpolQuarantine([]string{"--pod", "api", "--namespace", "prod", "--allow-peer", "10.0.0.5"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if ruleBody["peerIpv4"] != "10.0.0.5" || ruleBody["protocol"] != "ANY" {

@@ -1156,3 +1156,19 @@ func TestRolledBackMutationLeavesAFullAuditLogUntouched(t *testing.T) {
 		t.Fatalf("the rolled-back mutation left an audit event behind: %+v", newest)
 	}
 }
+
+// Auto-mitigate no longer adds SYN-drop flags, but one an earlier version added
+// is still marked as its own and goes when the lease ends.
+func TestEarlierAutoSynDropEndsWithTheLease(t *testing.T) {
+	s := New()
+	entry := models.EBPFSynDropEntry{Address: "203.0.113.5", Direction: "egress"}
+	if _, err := s.AddSynDrop(entry, "automitigate"); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	s.markAutoLocked(autoSynDropKey(entry))
+	s.mu.Unlock()
+	if got := s.Config().SynDrop; len(got) != 0 {
+		t.Fatalf("flag survived without a lease: %v", got)
+	}
+}

@@ -26,7 +26,7 @@ Netra’s mandate (observe-first eBPF + leased emergency deny) and what
 | Threat intelligence feeds | Live feed ingest + observe hits + optional leased apply (`docs/threat-intel.md`) | **Shipped (P0)** — still metadata + lease-gated |
 | Unified hybrid mesh policy | Single cluster controller + HA | **Yes (lite)** — multi-cluster / fleet view; not branch appliances |
 | SD-WAN / SASE / VPN / remote users | None | **No** — out of scope |
-| DDoS / volumetric | XDP Shield + SYN-flood detect + optional auto SYN-drop (`docs/auto-mitigate.md`) | **Partial → P0 shipped** — strengthen further as needed |
+| DDoS / volumetric | XDP Shield + SYN-flood detect + optional leased connection-rate caps (`docs/auto-mitigate.md`) | **Partial → P0 shipped** — strengthen further as needed |
 | App control (10k+ apps) | HTTP Host / SNI / DNS name only | **Partial** — richer labels without decrypt |
 | HTTPS inspection / TLS 1.3 decrypt | SNI-only ClientHello | **No decrypt**; **Yes** — TLS fingerprint (JA3/JA4), DoT/DoH |
 | GenAI + MCP traffic security | Wire observe of known LLM/MCP SaaS destinations (`docs/ai-destinations.md`) | **Shipped (P0)** — observe + optional leased deny |
@@ -41,7 +41,7 @@ Netra’s mandate (observe-first eBPF + leased emergency deny) and what
 
 1. **Live threat-intel pipeline** — ingest list → match live flows → alert/hits + optional leased deny. See [`threat-intel.md`](../threat-intel.md).
 2. **AI / MCP / LLM SaaS traffic awareness** — SNI/Host catalog match; optional leased deny. See [`ai-destinations.md`](../ai-destinations.md).
-3. **Stronger volumetric mitigation** — SYN-flood findings → optional leased SYN-drop + notify. See [`auto-mitigate.md`](../auto-mitigate.md).
+3. **Stronger volumetric mitigation** — SYN-flood findings → optional leased connection-rate cap and shield ceiling + notify. See [`auto-mitigate.md`](../auto-mitigate.md).
 
 ### P1 — Differentiation without becoming an NGFW (implemented)
 
