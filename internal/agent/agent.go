@@ -1085,6 +1085,8 @@ func (a *Agent) syncAndReport(ctx context.Context) error {
 			return err
 		}
 		a.lastRevision = cfg.Revision
+	} else {
+		a.refreshProcessGates(cfg)
 	}
 	if err := a.applyWorkloadScopes(cfg); err != nil {
 		return err
@@ -1401,6 +1403,27 @@ func (a *Agent) applyGates(cfg models.EBPFFastPathConfig) error {
 		return err
 	}
 	return a.applyNetPol(cfg)
+}
+
+// refreshProcessGates rescans processes for the capability and exe-hash denies
+// on the ticks where the config did not change. Those maps are lists of PIDs:
+// written only on a config change, they never covered a process started
+// afterwards. A failure is logged, not fatal: failing the sync would end in the
+// failsafe switching all enforcement off.
+func (a *Agent) refreshProcessGates(cfg models.EBPFFastPathConfig) {
+	if !a.procMetaEnabled {
+		return
+	}
+	if len(cfg.DeniedCapabilities) > 0 {
+		if err := a.applyCapabilityGate(cfg); err != nil {
+			a.log.Warn("refresh capability gate", "error", err)
+		}
+	}
+	if len(cfg.BlockedExeHashes) > 0 {
+		if err := a.applyExeHashGate(cfg); err != nil {
+			a.log.Warn("refresh exe hash gate", "error", err)
+		}
+	}
 }
 
 // applyConfigWith is applyConfig with the gate stage injectable. Ordering

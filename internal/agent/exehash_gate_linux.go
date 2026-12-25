@@ -13,54 +13,36 @@ import (
 	"github.com/zyvorai/netra/internal/procmeta"
 )
 
-// applyExeHashGate clears and rewrites exehash_pids from BlockedExeHashes
-// against current /proc exe digests (procmeta). Same TOCTOU shape as
-// applyCapabilityGate — fails open when not enforcing.
+// applyExeHashGate makes exehash_pids hold exactly the PIDs whose executable
+// digest (procmeta) is in BlockedExeHashes. Same build-then-reconcile and
+// TOCTOU shape as applyCapabilityGate — fails open when not enforcing.
 func (a *Agent) applyExeHashGate(cfg models.EBPFFastPathConfig) error {
-	m := a.collection.Maps["exehash_pids"]
+	m := a.setMap("exehash_pids")
 	if m == nil {
 		return fmt.Errorf("map exehash_pids unavailable")
 	}
-	var oldKey uint32
-	var oldVal uint8
-	var stale []uint32
-	it := m.Iterate()
-	for it.Next(&oldKey, &oldVal) {
-		stale = append(stale, oldKey)
-	}
-	if err := mapIterErr(it.Err()); err != nil {
-		return err
-	}
-	for _, k := range stale {
-		_ = m.Delete(k)
-	}
-	if !a.procMetaEnabled || len(cfg.BlockedExeHashes) == 0 {
-		return nil
-	}
-	want := make(map[string]struct{}, len(cfg.BlockedExeHashes))
+	want := map[string]struct{}{}
 	for _, h := range cfg.BlockedExeHashes {
 		h = strings.ToLower(strings.TrimSpace(h))
 		if h != "" {
 			want[h] = struct{}{}
 		}
 	}
-	pids, err := procmeta.ListPIDs()
-	if err != nil {
-		return err
-	}
-	for _, pid := range pids {
-		meta, err := procMetaCache.Get(pid)
-		if err != nil || meta.ExeHash == "" {
-			continue
+	var deny []entry[uint32, uint8]
+	if a.procMetaEnabled && len(want) > 0 {
+		pids, err := procmeta.ListPIDs()
+		if err != nil {
+			return err
 		}
-		if _, ok := want[strings.ToLower(meta.ExeHash)]; !ok {
-			continue
-		}
-		if pid > 0 && pid <= math.MaxInt32 {
-			if err := m.Put(uint32(pid), uint8(1)); err != nil {
-				return err
+		for _, pid := range pids {
+			meta, err := procMetaCache.Get(pid)
+			if err != nil || meta.ExeHash == "" {
+				continue
+			}
+			if _, ok := want[strings.ToLower(meta.ExeHash)]; ok && pid > 0 && pid <= math.MaxInt32 {
+				deny = append(deny, entry[uint32, uint8]{uint32(pid), 1})
 			}
 		}
 	}
-	return nil
+	return syncMap(m, deny)
 }
