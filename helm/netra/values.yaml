@@ -17,6 +17,14 @@ ha:
   podDisruptionBudget:
     enabled: true
     minAvailable: 1
+leasedDeny:
+  # LeasedDeny custom resource: leased deny rules through kubectl and GitOps.
+  # Installs the CRD (kept on uninstall), its RBAC and the controller loop.
+  # See docs/leased-deny.md.
+  enabled: false
+  # Honour spec.breakGlassReason. Anyone who may create a LeasedDeny can then
+  # waive the catch-all and protected-destination rails.
+  allowBreakGlass: false
 workloadConsole:
   # In-browser pod logs/exec and VM VNC. Expands controller RBAC
   # (pods/log, pods/exec, virtualmachineinstances/vnc). Default off.

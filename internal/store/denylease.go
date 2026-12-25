@@ -5,6 +5,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"sort"
 	"strconv"
@@ -255,6 +256,10 @@ type ApplyRequest struct {
 	// label that a static-key caller chooses (X-Netra-Actor), so the API passes
 	// a key the caller cannot vary; empty falls back to Actor.
 	RateKey string
+	// Once makes this the only lease Owner can ever be granted; NotAfter,
+	// when set, is the latest expiry any of its rules may have.
+	Once     bool
+	NotAfter time.Time
 }
 
 func rateKeyOr(k, actor string) string {
@@ -421,6 +426,12 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 		return ApplyResult{}, ErrStale
 	}
 	var res ApplyResult
+	if _, done := s.declaredGrants[req.Owner]; done && req.Once {
+		return res, ErrAlreadyGranted
+	}
+	if !req.NotAfter.IsZero() && !req.NotAfter.After(now) {
+		return res, errors.New("the lease window has already ended")
+	}
 	adds := 0
 	for _, it := range req.Items {
 		switch it.Action {
@@ -497,6 +508,7 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 		countsBefore[k] = v
 	}
 	revBefore := s.leaseRev
+	grantsBefore := maps.Clone(s.declaredGrants)
 	restoreIndex := s.snapshotRuleIndexLocked()
 	rollback := func() {
 		s.config = before
@@ -505,6 +517,7 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 		s.leaseEvents = eventsBefore
 		s.leaseCounts = countsBefore
 		s.leaseRev = revBefore
+		s.declaredGrants = grantsBefore
 		restoreIndex()
 	}
 	bgReason := ""
@@ -538,6 +551,9 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 			ruleChanged = true
 			s.reconcileRuleIndexLocked(req.Actor, now)
 			exp := now.Add(time.Duration(it.LeaseSeconds) * time.Second)
+			if !req.NotAfter.IsZero() && req.NotAfter.Before(exp) {
+				exp = req.NotAfter.UTC()
+			}
 			l := models.DenyLease{Owner: req.Owner, Type: it.Type, Key: it.Key, Summary: it.Summary, LeaseSeconds: it.LeaseSeconds, CreatedAt: now, CreatedBy: req.Actor, ExpiresAt: exp, RuleCreatedAt: s.ruleIndex[s.ruleIndexByKey[ck]].CreatedAt}
 			s.denyLeases[ck] = l
 			s.leaseEventLocked(models.LeaseEvent{At: now, Action: "create", Actor: req.Actor, Owner: req.Owner, Rule: it.Summary, LeaseSeconds: it.LeaseSeconds, ExpiresAt: &exp, Rails: codes, BreakGlass: dec.BreakGlass, Reason: bgReason})
@@ -583,6 +599,17 @@ func (s *Store) ApplyDenyset(req ApplyRequest) (ApplyResult, error) {
 		s.reconcileRuleIndexLocked(req.Actor, now)
 	}
 	s.leaseRev++
+	if req.Once {
+		if s.declaredGrants == nil {
+			s.declaredGrants = map[string]time.Time{}
+		}
+		for _, l := range s.denyLeases {
+			if l.Owner == req.Owner {
+				s.declaredGrants[req.Owner] = l.ExpiresAt
+				break
+			}
+		}
+	}
 	if err := s.persistLocked(); err != nil {
 		rollback()
 		return ApplyResult{}, fmt.Errorf("%w: %v", ErrPersistence, err)

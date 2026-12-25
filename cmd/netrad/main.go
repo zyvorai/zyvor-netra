@@ -189,6 +189,11 @@ func main() {
 		}()
 		defer gitopsWG.Wait()
 	}
+	var leasedDenyWG sync.WaitGroup
+	if stop := startLeasedDeny(ctx, log, k, st, apiServer, &leasedDenyWG); stop != nil {
+		defer leasedDenyWG.Wait()
+		defer stop()
+	}
 	var syslogWG sync.WaitGroup
 	if stop := startSyslog(ctx, log, st, &syslogWG); stop != nil {
 		defer stop()
@@ -947,6 +952,8 @@ func electionLoop(
 	var autoMitigateWG sync.WaitGroup
 	var intelRefreshCancel func()
 	var intelRefreshWG sync.WaitGroup
+	var leasedDenyCancel func()
+	var leasedDenyWG sync.WaitGroup
 	var metricsCancel func()
 	var metricsWG sync.WaitGroup
 
@@ -971,6 +978,11 @@ func electionLoop(
 			pollerCancel()
 			pollerWG.Wait()
 			pollerCancel = nil
+		}
+		if leasedDenyCancel != nil {
+			leasedDenyCancel()
+			leasedDenyWG.Wait()
+			leasedDenyCancel = nil
 		}
 		if gitopsCancel != nil {
 			gitopsCancel()
@@ -1119,6 +1131,9 @@ func electionLoop(
 				defer gitopsWG.Done()
 				gr.Run(gctx)
 			}()
+		}
+		if stop := startLeasedDeny(ctx, log, k, st, apiServer, &leasedDenyWG); stop != nil {
+			leasedDenyCancel = stop
 		}
 		if stop := startSyslog(ctx, log, st, &syslogWG); stop != nil {
 			syslogCancel = stop
