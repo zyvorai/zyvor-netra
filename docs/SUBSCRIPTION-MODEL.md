@@ -1,5 +1,7 @@
 # Netra: enterprise subscription
 
+> **Free use:** the [Netra Free Use Addendum](../NETRA-FREE-USE-ADDENDUM.md) allows a 60-day evaluation and up to 3 nodes, production included, with no order. The terms below apply beyond that.
+
 Netra is available under an annual **enterprise subscription** for production use. One subscription covers product access, updates and upgrades, and the stated support level. There is no separate support surcharge.
 
 | Plan | What you get | Coverage |

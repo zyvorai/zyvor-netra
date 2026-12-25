@@ -7,7 +7,7 @@
 *Dedicated to Kerala · Thiruvananthapuram · കേരളം · തിരുവനന്തപുരം*
 
 [![CI](https://github.com/zyvorai/zyvor-netra/actions/workflows/ci.yml/badge.svg)](https://github.com/zyvorai/zyvor-netra/actions/workflows/ci.yml)
-[![License: Zyvor Production v1.0](https://img.shields.io/badge/License-Zyvor%20Production%20v1.0-orange.svg)](LICENSE)
+[![License: Zyvor Production v2.0](https://img.shields.io/badge/License-Zyvor%20Production%20v2.0-orange.svg)](LICENSE)
 [![Version](https://img.shields.io/github/v/release/zyvorai/zyvor-netra?label=version&color=informational)](CHANGELOG.md)
 [![Go](https://img.shields.io/badge/Go-netrad%20%C2%B7%20agent%20%C2%B7%20netractl-00ADD8?logo=go&logoColor=white)](go.mod)
 [![eBPF](https://img.shields.io/badge/eBPF-cgroup%20%C2%B7%20sockops%20%C2%B7%20TCX%20%C2%B7%20XDP-2997ff)](bpf)
@@ -362,7 +362,7 @@ A native Mac client for a running Netra controller, for operators who want the d
 | **Requirements** | macOS 15 or later, Apple silicon or Intel |
 | **Notarized** | Developer ID signed and notarized by Apple |
 
-Production use needs a commercial licence like the rest of Netra (see [License](#license)). The Mac app's source code is private.
+Production use follows the same terms as the rest of Netra (see [License](#license)). The Mac app's source code is private.
 
 ## For AI agents and operators
 
@@ -442,7 +442,8 @@ Netra's latest release is **0.34.0** ([CHANGELOG.md](CHANGELOG.md)). Shipped obs
 
 Netra is source-available under the **[Zyvor Production Licence v2.0](LICENSE)** (SPDX `LicenseRef-Zyvor-Production-2.0`, also in [LICENSES/](LICENSES/LicenseRef-Zyvor-Production-2.0.txt)).
 
-- A 30-day trial is available on request from sales@zyvor.dev (a paid evaluation Order at no charge); production and any other use needs a paid Order under the Zyvor Production Licence v2.0. **Production use of Netra** requires an annual enterprise subscription. Plans, support levels and terms: [docs/SUBSCRIPTION-MODEL.md](docs/SUBSCRIPTION-MODEL.md) · [Enterprise pricing](docs/sales/enterprise-pricing.md) · [Pricing](https://zyvor.dev/pricing?utm_source=github&utm_medium=netra&utm_campaign=readme_license) · [sales@zyvor.dev](mailto:sales@zyvor.dev).
+- **Free, with no order** ([Netra Free Use Addendum](NETRA-FREE-USE-ADDENDUM.md)): evaluate on any number of nodes for 60 days (no production use), or run up to 3 nodes, production included.
+- Beyond that, a paid Order under the Zyvor Production Licence v2.0 is needed, and **production use of Netra** above 3 nodes requires an annual enterprise subscription. Plans, support levels and terms: [docs/SUBSCRIPTION-MODEL.md](docs/SUBSCRIPTION-MODEL.md) · [Enterprise pricing](docs/sales/enterprise-pricing.md) · [Pricing](https://zyvor.dev/pricing?utm_source=github&utm_medium=netra&utm_campaign=readme_license) · [sales@zyvor.dev](mailto:sales@zyvor.dev).
 
 **Pricing (annual, production use).**
 

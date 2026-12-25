@@ -1,5 +1,7 @@
 # Netra buyer resources
 
+> **Free use:** the [Netra Free Use Addendum](../../NETRA-FREE-USE-ADDENDUM.md) allows a 60-day evaluation and up to 3 nodes, production included, with no order. The terms below apply beyond that.
+
 Customer-facing Netra materials (Zyvor perspective visual system).
 
 | Document | Formats | Description |
