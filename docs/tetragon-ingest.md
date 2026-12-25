@@ -8,14 +8,17 @@ policy and does not talk to Tetragon.
 ## Enable
 
 ```
-NETRA_TETRAGON_EXPORT=/var/run/cilium/tetragon/tetragon.log   # agent
+NETRA_TETRAGON_EXPORT=/var/log/tetragon/tetragon.log   # agent
 # Helm
---set agent.tetragonExport=/var/run/cilium/tetragon/tetragon.log
+--set agent.tetragonExport=/var/log/tetragon/tetragon.log
 ```
 
-The chart mounts that file's directory from the host, read-only; the directory
-must exist on every node that runs the agent. Check the path your Tetragon
-install exports to.
+Use the path on the node, not the path inside the Tetragon pod. The Cilium
+Helm chart writes to `/var/log/tetragon` on the node by default (its
+`exportDirectory` value; checked with chart 1.8.0). The chart mounts that
+directory from the host, read-only. It must exist on every node that runs the
+agent: if it does not, the agent pod stays in `ContainerCreating` and that node
+loses the whole agent, not only this feature.
 
 ## What is read
 
