@@ -62,6 +62,8 @@ type RuleEdit struct {
 type Store struct {
 	mu                    sync.RWMutex
 	denyGuard             DenyGuard
+	revokedSessions       map[string]time.Time // signed-out console sessions until they expire
+	autoRules             map[string]bool      // rules auto-mitigate added under the current lease
 	config                models.EBPFFastPathConfig
 	agents                map[string]models.AgentReport
 	audit                 []models.AuditEvent
@@ -470,8 +472,28 @@ func (s *Store) CaptureHistory(limit int) []models.CaptureHistoryEntry {
 func (s *Store) AddBlocked(ip, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.addBlockedLocked(ip, actor, false, breakGlass)
+}
+
+// AddBlockedAuto is AddBlocked for auto-mitigate: the rule ends with the enforce lease.
+func (s *Store) AddBlockedAuto(ip string) (models.EBPFFastPathConfig, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.autoLeaseLocked(); err != nil {
+		return cloneConfig(s.config), err
+	}
+	return s.addBlockedLocked(ip, autoActor, true, nil)
+}
+
+func (s *Store) addBlockedLocked(ip, actor string, auto bool, breakGlass []string) (models.EBPFFastPathConfig, error) {
 	for _, x := range s.config.BlockedIPv4 {
 		if x == ip {
+			if !auto && s.claimRuleLocked(autoIPKey("ip4", ip)) {
+				if err := s.persistLocked(); err != nil {
+					s.markAutoLocked(autoIPKey("ip4", ip))
+					return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
+				}
+			}
 			return cloneConfig(s.config), nil
 		}
 	}
@@ -482,11 +504,19 @@ func (s *Store) AddBlocked(ip, actor string, breakGlass ...string) (models.EBPFF
 	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
 		return cloneConfig(s.config), err
 	}
+	if auto {
+		s.markAutoLocked(autoIPKey("ip4", ip))
+	} else {
+		s.claimRuleLocked(autoIPKey("ip4", ip))
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.deny.add", Target: ip})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
+		if auto {
+			delete(s.autoRules, autoIPKey("ip4", ip))
+		}
 		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
@@ -523,8 +553,28 @@ func (s *Store) DelBlocked(ip, actor string) (models.EBPFFastPathConfig, error) 
 func (s *Store) AddBlockedIPv6(ip, actor string, breakGlass ...string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.addBlockedIPv6Locked(ip, actor, false, breakGlass)
+}
+
+// AddBlockedIPv6Auto is AddBlockedIPv6 for auto-mitigate: the rule ends with the enforce lease.
+func (s *Store) AddBlockedIPv6Auto(ip string) (models.EBPFFastPathConfig, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.autoLeaseLocked(); err != nil {
+		return cloneConfig(s.config), err
+	}
+	return s.addBlockedIPv6Locked(ip, autoActor, true, nil)
+}
+
+func (s *Store) addBlockedIPv6Locked(ip, actor string, auto bool, breakGlass []string) (models.EBPFFastPathConfig, error) {
 	for _, x := range s.config.BlockedIPv6 {
 		if x == ip {
+			if !auto && s.claimRuleLocked(autoIPKey("ip6", ip)) {
+				if err := s.persistLocked(); err != nil {
+					s.markAutoLocked(autoIPKey("ip6", ip))
+					return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
+				}
+			}
 			return cloneConfig(s.config), nil
 		}
 	}
@@ -534,11 +584,19 @@ func (s *Store) AddBlockedIPv6(ip, actor string, breakGlass ...string) (models.E
 	if err := s.guardDenyLocked(before, actor, breakGlass); err != nil {
 		return cloneConfig(s.config), err
 	}
+	if auto {
+		s.markAutoLocked(autoIPKey("ip6", ip))
+	} else {
+		s.claimRuleLocked(autoIPKey("ip6", ip))
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.deny6.add", Target: ip})
 	s.reconcileRuleIndexLocked(actor, time.Now().UTC())
 	if err := s.persistLocked(); err != nil {
 		s.config = before
+		if auto {
+			delete(s.autoRules, autoIPKey("ip6", ip))
+		}
 		s.rollbackAuditLocked(auditLen)
 		s.reconcileRuleIndexLocked("system", time.Now().UTC())
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
@@ -580,8 +638,28 @@ func (s *Store) DelBlockedIPv6(ip, actor string) (models.EBPFFastPathConfig, err
 func (s *Store) AddSynDrop(entry models.EBPFSynDropEntry, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.addSynDropLocked(entry, actor, false)
+}
+
+// AddSynDropAuto is AddSynDrop for auto-mitigate: the flag ends with the lease.
+func (s *Store) AddSynDropAuto(entry models.EBPFSynDropEntry) (models.EBPFFastPathConfig, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.autoLeaseLocked(); err != nil {
+		return cloneConfig(s.config), err
+	}
+	return s.addSynDropLocked(entry, autoActor, true)
+}
+
+func (s *Store) addSynDropLocked(entry models.EBPFSynDropEntry, actor string, auto bool) (models.EBPFFastPathConfig, error) {
 	for _, x := range s.config.SynDrop {
 		if x == entry {
+			if !auto && s.claimRuleLocked(autoSynDropKey(entry)) {
+				if err := s.persistLocked(); err != nil {
+					s.markAutoLocked(autoSynDropKey(entry))
+					return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
+				}
+			}
 			return cloneConfig(s.config), nil
 		}
 	}
@@ -593,10 +671,18 @@ func (s *Store) AddSynDrop(entry models.EBPFSynDropEntry, actor string) (models.
 		}
 		return s.config.SynDrop[i].Direction < s.config.SynDrop[j].Direction
 	})
+	if auto {
+		s.markAutoLocked(autoSynDropKey(entry))
+	} else {
+		s.claimRuleLocked(autoSynDropKey(entry))
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: time.Now().UTC(), Actor: actor, Action: "ebpf.syndrop.add", Target: entry.Address, Details: map[string]any{"direction": entry.Direction}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
+		if auto {
+			delete(s.autoRules, autoSynDropKey(entry))
+		}
 		s.rollbackAuditLocked(auditLen)
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)
 	}
@@ -1646,6 +1732,22 @@ func (s *Store) DelNetPolRule(id, actor string) (models.EBPFFastPathConfig, erro
 func (s *Store) AddConnRateLimit(rule models.EBPFConnRateLimit, actor string) (models.EBPFFastPathConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.addConnRateLimitLocked(rule, actor, false)
+}
+
+// AddConnRateLimitAuto is AddConnRateLimit for auto-mitigate. The cap ends with
+// the enforce lease, which matters because the datapath applies caps in observe
+// mode too.
+func (s *Store) AddConnRateLimitAuto(rule models.EBPFConnRateLimit) (models.EBPFFastPathConfig, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.autoLeaseLocked(); err != nil {
+		return cloneConfig(s.config), err
+	}
+	return s.addConnRateLimitLocked(rule, autoActor, true)
+}
+
+func (s *Store) addConnRateLimitLocked(rule models.EBPFConnRateLimit, actor string, auto bool) (models.EBPFFastPathConfig, error) {
 	if rule.PerSecond == 0 {
 		return cloneConfig(s.config), fmt.Errorf("perSecond must be greater than zero")
 	}
@@ -1656,10 +1758,14 @@ func (s *Store) AddConnRateLimit(rule models.EBPFConnRateLimit, actor string) (m
 	rule.CreatedBy = actor
 	rule.Selector = cloneScopes([]models.EBPFWorkloadScope{rule.Selector})[0]
 	s.config.ConnRateLimits = append(s.config.ConnRateLimits, rule)
+	if auto {
+		s.markAutoLocked(rule.ID)
+	}
 	s.config.Revision++
 	s.appendAuditLocked(models.AuditEvent{At: rule.CreatedAt, Actor: actor, Action: "ebpf.connratelimit.add", Target: rule.ID, Details: map[string]any{"perSecond": rule.PerSecond}})
 	if err := s.persistLocked(); err != nil {
 		s.config = before
+		delete(s.autoRules, rule.ID)
 		s.rollbackAuditLocked(auditLen)
 		s.nextConnRateLimitSeq--
 		return cloneConfig(s.config), fmt.Errorf("%w: %v", ErrPersistence, err)

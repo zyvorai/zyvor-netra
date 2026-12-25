@@ -78,6 +78,7 @@ func (s *Store) SetShieldAuto(cfg models.ShieldConfig, actor string) (models.EBP
 // the agent replaces what it loaded. It is lazy like the rest of normalizeLocked:
 // it runs when the config is read, and is persisted with the next write.
 func (s *Store) revertAutoShieldLocked(now time.Time) {
+	s.revertAutoRulesLocked(now)
 	sh := s.config.Shield
 	if sh == nil || sh.AutoPrev == nil || s.leaseActiveLocked(now) {
 		return

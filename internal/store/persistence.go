@@ -52,6 +52,9 @@ type diskState struct {
 	NodeIsolationRevision uint64                        `json:"nodeIsolationRevision,omitempty"`
 	DenyLeases            []models.DenyLease            `json:"denyLeases,omitempty"`
 	LeaseEvents           []models.LeaseEvent           `json:"leaseEvents,omitempty"`
+	// Not omitempty: absent means a file written before the marks existed.
+	AutoRules       []string             `json:"autoRules"`
+	RevokedSessions map[string]time.Time `json:"revokedSessions,omitempty"`
 }
 
 // Open returns a store backed by an atomically replaced JSON state file. The
@@ -190,6 +193,19 @@ func (s *Store) load() error {
 		s.nextRuleSeq = make(map[string]uint64, len(d.NextRuleSeq))
 		for typ, n := range d.NextRuleSeq {
 			s.nextRuleSeq[typ] = n
+		}
+	}
+	s.autoRules = nil
+	for _, k := range d.AutoRules {
+		s.markAutoLocked(k)
+	}
+	if d.AutoRules == nil {
+		s.adoptAutoRulesLocked()
+	}
+	s.revokedSessions = map[string]time.Time{}
+	for k, until := range d.RevokedSessions {
+		if time.Now().Before(until) {
+			s.revokedSessions[k] = until
 		}
 	}
 	s.denyLeases = map[string]models.DenyLease{}
@@ -335,6 +351,19 @@ func (s *Store) persistLocked() error {
 		CaptureHistory:        append([]models.CaptureHistoryEntry(nil), s.captureHistory...),
 		NodeIsolationRevision: s.nodeIsolationRev,
 		LeaseEvents:           append([]models.LeaseEvent(nil), s.leaseEvents...),
+	}
+	d.AutoRules = make([]string, 0, len(s.autoRules))
+	for k := range s.autoRules {
+		d.AutoRules = append(d.AutoRules, k)
+	}
+	sort.Strings(d.AutoRules)
+	for k, until := range s.revokedSessions {
+		if time.Now().Before(until) {
+			if d.RevokedSessions == nil {
+				d.RevokedSessions = map[string]time.Time{}
+			}
+			d.RevokedSessions[k] = until
+		}
 	}
 	for _, l := range s.denyLeases {
 		d.DenyLeases = append(d.DenyLeases, l)
