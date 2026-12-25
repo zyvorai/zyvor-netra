@@ -52,9 +52,10 @@ for spec in netra:Dockerfile netra-agent:Dockerfile.agent; do
   fi
 done
 
-# A kind node has no bpffs (the README says to mount it); the agent pins its maps there.
+# A kind node may have no bpffs (the README says to mount it); the agent pins its maps there.
 for node in $(kind get nodes --name "$CLUSTER"); do
-  docker exec "$node" sh -c 'mountpoint -q /sys/fs/bpf || mount -t bpf bpf /sys/fs/bpf'
+  docker exec "$node" sh -c 'mountpoint -q /sys/fs/bpf && echo "bpffs: already mounted" ||
+    { mount -t bpf bpf /sys/fs/bpf && echo "bpffs: was missing, mounted"; }'
 done
 
 # The checks after the README's own commands: what the text promises.
