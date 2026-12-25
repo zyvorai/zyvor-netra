@@ -10,6 +10,8 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- fix(web): adding or removing a shield-protected address no longer sends the unapplied mode and thresholds from the form; a NetPol label that is not `key=value` is refused instead of dropped; editing the selector discards a default-deny plan; adding a deny while enforcing, enabling NetPol v2, resyncing a GitOps manifest and rolling back the threat feed ask first.
+- fix(web): answers that arrive after the selection or filter changed are dropped (Workloads lockdown, board and view filters, deny preview, live capture); capture refuses an unreadable port or duration instead of ignoring it; packet rows work from the keyboard; flow-stream and VNC failures are shown.
 - feat(deploy): run Netra outside Kubernetes. systemd units for the controller (unprivileged, sandboxed, state directory) and the node agent (root, `LimitMEMLOCK=infinity`, `netra-doctor` preflight, restart), env examples with placeholder keys, `scripts/install-systemd.sh` (install/uninstall controller|agent|all; never overwrites an env file, generates or prints no secret), a Docker Compose file and rootful Podman Quadlet files, and `docs/run-modes.md`. Drafts: the units and container files have not yet been run on Linux. The agent's BPF map pins persist across restarts and are left in place by uninstall unless `--purge`.
 
 ## 0.34.0 — 2026-12-16
