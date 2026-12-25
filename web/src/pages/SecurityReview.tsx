@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { useRoute } from '../hooks/useInvestigation';
 import PagePulse from '../components/kit/PagePulse';
+import { confirmAction } from '../lib/confirm';
 
 type Feed = { count: number; revision: number; expired: boolean; persistent: boolean; journalUnavailable: boolean; source?: string; expiresAt?: string; refreshError?: string; lastRefresh?: string };
 type Revision = { revision: number; updatedAt: string; source: string; note?: string; expiresAt?: string; entries: unknown[] };
@@ -28,6 +29,19 @@ export default function SecurityReview() {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [tick, setTick] = useState<number>();
+  const [reload, setReload] = useState(0);
+  async function rollbackFeed() {
+    const rev = rollbackRev.trim();
+    setNote('');
+    if (!/^\d+$/.test(rev)) { setError('Enter a revision number to roll back to.'); return; }
+    if (!(await confirmAction({ title: `Roll the threat feed back to revision ${rev}?`, body: 'The active feed entries are replaced by that revision. Deny rules are not applied or removed.', confirmLabel: 'Roll back', danger: true }))) return;
+    try {
+      await api(`/api/v1/intel/rollback/${rev}`, { method: 'POST' });
+      setNote(`Rolled feed back to revision ${rev} (never auto-applies denies).`);
+      setError('');
+      setReload((n) => n + 1);
+    } catch (e) { setError(String(e)); }
+  }
   useEffect(() => {
     let active = true;
     const load = async () => {
@@ -43,7 +57,7 @@ export default function SecurityReview() {
     };
     void load(); const timer = setInterval(() => { void load(); }, 20000);
     return () => { active = false; clearInterval(timer); };
-  }, []);
+  }, [reload]);
   const feed = history?.feed;
   const scopedIncidents = useMemo(() => {
     const items = correlation?.result.items || [];
@@ -83,13 +97,7 @@ export default function SecurityReview() {
           <button
             type="button"
             className="btn-secondary"
-            onClick={() => {
-              const rev = rollbackRev.trim();
-              if (!rev) { setError('Enter a revision to roll back to.'); return; }
-              api(`/api/v1/intel/rollback/${encodeURIComponent(rev)}`, { method: 'POST' })
-                .then(() => { setNote(`Rolled feed back to revision ${rev} (never auto-applies denies).`); setError(''); })
-                .catch((e) => setError(String(e.message || e)));
-            }}
+            onClick={() => void rollbackFeed()}
           >
             Rollback revision
           </button>
@@ -120,6 +128,7 @@ export default function SecurityReview() {
       <p className="eyebrow">FEED PREVIEW</p>
       <h2 className="card-title">Parse a candidate feed without applying</h2>
       <textarea
+        aria-label="Candidate feed"
         value={previewText}
         onChange={(e) => setPreviewText(e.target.value)}
         rows={5}

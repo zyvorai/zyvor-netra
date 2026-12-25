@@ -122,7 +122,15 @@ export default function Policies() {
     return () => clearInterval(t);
   }, []);
 
-  async function gitopsResync(manifest: string, confirmRisk?: string) {
+  async function gitopsResync(manifest: string, target: string, confirmRisk?: string) {
+    const risky = confirmRisk === 'high' || confirmRisk === 'critical';
+    const ok = await confirmAction({
+      title: `Resync ${target} from Git?`,
+      body: `The manifest in Git replaces the policy in the cluster${risky ? `. Preflight rated this change ${confirmRisk!.toUpperCase()} risk.` : '.'}`,
+      confirmLabel: 'Resync',
+      danger: risky,
+    });
+    if (!ok) return;
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (confirmRisk) headers['X-Netra-Confirm-Risk'] = confirmRisk;
@@ -411,7 +419,7 @@ export default function Policies() {
                   <span>{m.applied ? 'applied' : m.drifted ? 'drifted' : m.plan?.risk ? `${m.plan.risk} risk` : '—'}</span>
                   <small>{m.error || m.note}</small>
                   {(m.drifted || (m.plan && (m.plan.risk === 'high' || m.plan.risk === 'critical'))) && m.manifest && (
-                    <button className="btn-secondary" disabled={busy} onClick={() => once(() => gitopsResync(JSON.stringify(m.manifest), m.plan?.risk))}>
+                    <button className="btn-secondary" disabled={busy} onClick={() => once(() => gitopsResync(JSON.stringify(m.manifest), `${m.namespace}/${m.name}`, m.plan?.risk))}>
                       Resync{m.plan?.risk ? ` (confirm ${m.plan.risk})` : ''}
                     </button>
                   )}
