@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- feat(deploy): run Netra outside Kubernetes. systemd units for the controller (unprivileged, sandboxed, state directory) and the node agent (root, `LimitMEMLOCK=infinity`, `netra-doctor` preflight, restart), env examples with placeholder keys, `scripts/install-systemd.sh` (install/uninstall controller|agent|all; never overwrites an env file, generates or prints no secret), a Docker Compose file and rootful Podman Quadlet files, and `docs/run-modes.md`. Drafts: the units and container files have not yet been run on Linux. The agent's BPF map pins persist across restarts and are left in place by uninstall unless `--purge`.
+- feat(deploy): run Netra outside Kubernetes. systemd units for the controller (unprivileged, sandboxed, state directory) and the node agent (root, `LimitMEMLOCK=infinity`, `netra-doctor` preflight, restart), env examples with placeholder keys, `scripts/install-systemd.sh` (install/uninstall controller|agent|all; never overwrites an env file, generates or prints no secret), a Docker Compose file and rootful Podman Quadlet files, and `docs/run-modes.md`. Tested on one Ubuntu 24.04 arm64 VM (kernel 6.8, systemd 255, Docker Compose 2.40.3, Podman 4.9.3): start, observe, a leased deny, placeholder refusal and reboot for all three; not tested on amd64, SELinux distributions, older kernels or with remote agents (`docs/run-modes.md`, "What was verified"). Fixed during that run: `netrad.service` started with the placeholder keys (its check ran as the `netra` user and could not read the env file), and the Compose and Quadlet files had no placeholder check. The agent's BPF map pins persist across restarts and are left in place by uninstall unless `--purge`.
 
 ## 0.34.0 — 2026-12-16
 
