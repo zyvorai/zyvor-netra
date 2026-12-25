@@ -1119,13 +1119,17 @@ func (s *Server) flowSummary(w http.ResponseWriter, r *http.Request) {
 	collector := flowstats.New()
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
+	received := 0
 	err := s.hubble.Stream(ctx, n, false, filter, func(b []byte) error {
+		received++
 		if hubble.MatchFlowJSON(b, filter) {
 			collector.Add(b)
 		}
 		return nil
 	})
-	if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+	// A slow relay that delivered some flows gives a partial summary. One that
+	// delivered nothing is an error, not an empty cluster.
+	if err != nil && (received == 0 || !errors.Is(err, context.DeadlineExceeded)) {
 		errorJSON(w, 502, err.Error())
 		return
 	}
