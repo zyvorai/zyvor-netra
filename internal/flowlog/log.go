@@ -76,7 +76,7 @@ type Result struct {
 func Limitations() []string {
 	return []string{
 		"Flow deltas are kept for 7 days, capped at 100000 records, in a sidecar file next to the controller state. Not a column store. The first sample after a restart is a new baseline.",
-		"First sample of a flow sets a baseline and is not emitted, so rates start on the second report.",
+		"The first report from a node is a baseline and is not emitted, so rates start on the second report.",
 		"App protocol on a flow is a well-known-port hint, not a payload decode. Always-on L7 does not decode HTTP/2 or HTTP/3; cleartext HTTP/1 status counts only when the status line starts the packet. Opt-in NETRA_L7_SAMPLE classifies HTTP/2 and gRPC from first bytes (see l7-sampling.md).",
 		"Process comm and pid are copied from TCP health when the peer and port match. No argv or cmdline.",
 		"No packet payloads. Kernel kfree_skb drops stay reason counts. Application journal is not collected.",
@@ -98,7 +98,7 @@ func SQLiteLimitations(retain time.Duration, max int, maxBytes int64) []string {
 	return []string{
 		msg,
 		budget,
-		"First sample of a flow sets a baseline and is not emitted, so rates start on the second report.",
+		"The first report from a node is a baseline and is not emitted, so rates start on the second report.",
 		"App protocol on a flow is a well-known-port hint, not a payload decode. Always-on L7 does not decode HTTP/2 or HTTP/3; cleartext HTTP/1 status counts only when the status line starts the packet. Opt-in NETRA_L7_SAMPLE classifies HTTP/2 and gRPC from first bytes (see l7-sampling.md).",
 		"Process comm and pid are copied from TCP health when the peer and port match. No argv or cmdline.",
 		"DNS qname and TLS SNI are best-effort joins from the same agent report when present; empty means unobserved, never invented.",
@@ -107,7 +107,11 @@ func SQLiteLimitations(retain time.Duration, max int, maxBytes int64) []string {
 }
 
 type prevStat struct {
-	packets, bytes, blocked, retrans, rtos uint64
+	packets, bytes, blocked uint64
+}
+
+type prevTCP struct {
+	retrans, rtos uint64
 }
 
 // Log is safe for concurrent ingest and query.
@@ -119,7 +123,9 @@ type Log struct {
 	retain   time.Duration
 	max      int
 	recs     []Record
-	prev     map[string]prevStat
+	prev     map[string]prevStat // per connection (connKey)
+	prevTCP  map[string]prevTCP  // per flow (flowKey)
+	cutoff   map[string]uint64   // node -> most packets a row left out of its last report can have had
 	dirty    bool
 	gen      uint64
 	lastSave time.Time
@@ -137,7 +143,9 @@ func NewLimited(retain time.Duration, max int) *Log {
 	if max <= 0 {
 		max = DefaultMax
 	}
-	return &Log{retain: retain, max: max, prev: map[string]prevStat{}}
+	l := &Log{retain: retain, max: max}
+	l.resetBaselinesLocked()
+	return l
 }
 
 // NewWithBackend returns a Log that persists deltas through b.
@@ -176,8 +184,18 @@ func (l *Log) Retain() time.Duration {
 	return l.retain
 }
 
-// Ingest turns one agent report into deltas. The first observation of a
-// key is stored as a baseline and produces no record.
+func (l *Log) resetBaselinesLocked() {
+	l.prev, l.prevTCP, l.cutoff = map[string]prevStat{}, map[string]prevTCP{}, map[string]uint64{}
+}
+
+// Ingest turns one agent report into deltas, one record per flow. A report
+// has one row per connection, each with its own counters, so each connection
+// is diffed on its own and the deltas are summed. The first report from a node
+// is only a baseline. A connection that appears later counts in full. If the
+// previous report was cut at the cap the connection may be an old one that was
+// left out, which had at most as many packets as the smallest row listed, so
+// it counts only when it has more than that: the excess over the real delta is
+// then at most that many packets, once.
 func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 	if l == nil {
 		return
@@ -198,61 +216,69 @@ func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 	var batch []Record
 	useBackend := l.backend != nil
 	exporter := l.exporter
+	cutoff, reported := l.cutoff[r.Node]
+	l.cutoff[r.Node] = reportCutoff(r.Stats)
+	var flows []Record
+	index := map[string]int{}
 	for _, st := range r.Stats {
 		if st.DestinationIP == "" {
 			continue
 		}
 		key := flowKey(r.Node, st)
-		cur := prevStat{packets: st.Packets, bytes: st.Bytes, blocked: st.Blocked}
-		join, ok := tcp[st.DestinationIP+"|"+strconv.Itoa(int(st.Port))]
-		if ok {
-			cur.retrans = join.retrans
-			cur.rtos = join.rtos
+		ck := connKey(key, st)
+		old, seen := l.prev[ck]
+		l.prev[ck] = prevStat{packets: st.Packets, bytes: st.Bytes, blocked: st.Blocked}
+		i, listed := index[key]
+		if !listed {
+			i = len(flows)
+			index[key] = i
+			flows = append(flows, Record{
+				ObservedAt:   now,
+				Node:         r.Node,
+				Namespace:    st.Namespace,
+				Pod:          st.Pod,
+				WorkloadKind: st.WorkloadKind,
+				WorkloadName: st.WorkloadName,
+				Peer:         st.DestinationIP,
+				Port:         st.Port,
+				Protocol:     strings.ToLower(st.Protocol),
+				Direction:    st.Direction,
+				AppProtocol:  Class(st.Port, st.Protocol),
+			})
+			// TCP health is joined by peer and port, so it is diffed once per
+			// flow, not once per connection. Without a row this report the last
+			// counters are kept, so a rejoin does not emit the cumulative value.
+			if join, ok := tcp[st.DestinationIP+"|"+strconv.Itoa(int(st.Port))]; ok {
+				rec := &flows[i]
+				rec.SRTTUS = join.srtt
+				if was, had := l.prevTCP[key]; had {
+					rec.Retrans = delta(join.retrans, was.retrans)
+					rec.RTOs = delta(join.rtos, was.rtos)
+				}
+				l.prevTCP[key] = prevTCP{join.retrans, join.rtos}
+				if !join.stale && join.pid != 0 {
+					rec.PID = uint32(join.pid)
+					rec.Comm = join.comm
+				}
+			}
 		}
-		old, seen := l.prev[key]
-		if !ok && seen {
-			// No TCP-health row this report: keep the last known counters so a
-			// rejoin diffs against them instead of emitting the full cumulative
-			// value as one interval's delta.
-			cur.retrans, cur.rtos = old.retrans, old.rtos
+		if seen || (reported && st.Packets > cutoff) {
+			flows[i].Packets += delta(st.Packets, old.packets)
+			flows[i].Bytes += delta(st.Bytes, old.bytes)
+			flows[i].Blocked += delta(st.Blocked, old.blocked)
 		}
-		l.prev[key] = cur
-		if !seen {
+	}
+	for _, rec := range flows {
+		if rec.Packets == 0 && rec.Bytes == 0 && rec.Blocked == 0 && rec.Retrans == 0 && rec.RTOs == 0 {
 			continue
-		}
-		rec := Record{
-			ObservedAt:   now,
-			Node:         r.Node,
-			Namespace:    st.Namespace,
-			Pod:          st.Pod,
-			WorkloadKind: st.WorkloadKind,
-			WorkloadName: st.WorkloadName,
-			Peer:         st.DestinationIP,
-			Port:         st.Port,
-			Protocol:     strings.ToLower(st.Protocol),
-			Direction:    st.Direction,
-			AppProtocol:  Class(st.Port, st.Protocol),
-			SRTTUS:       join.srtt,
-		}
-		rec.Packets = delta(st.Packets, old.packets)
-		rec.Bytes = delta(st.Bytes, old.bytes)
-		rec.Blocked = delta(st.Blocked, old.blocked)
-		rec.Retrans = delta(cur.retrans, old.retrans)
-		rec.RTOs = delta(cur.rtos, old.rtos)
-		if ok && !join.stale && join.pid != 0 {
-			rec.PID = uint32(join.pid)
-			rec.Comm = join.comm
 		}
 		if rec.Comm == "" && rec.PID != 0 {
 			rec.Comm = comms[rec.PID]
 		}
-		rec.DNSName = dnsByPeer[st.DestinationIP]
-		rec.TLSSNI = sniByWorkload[st.Namespace+"|"+st.Pod]
+		rec.DNSName = dnsByPeer[rec.Peer]
+		rec.TLSSNI = sniByWorkload[rec.Namespace+"|"+rec.Pod]
 		if rec.TLSSNI == "" {
-			rec.TLSSNI = sniByWorkload["|"+st.Pod]
-		}
-		if rec.Packets == 0 && rec.Bytes == 0 && rec.Blocked == 0 && rec.Retrans == 0 && rec.RTOs == 0 {
-			continue
+			rec.TLSSNI = sniByWorkload["|"+rec.Pod]
 		}
 		if useBackend || exporter != nil {
 			batch = append(batch, rec)
@@ -268,7 +294,7 @@ func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 		l.pruneLocked(now)
 	}
 	if len(l.prev) > l.max*2 {
-		l.prev = map[string]prevStat{}
+		l.resetBaselinesLocked()
 	}
 	backend := l.backend
 	l.mu.Unlock()
@@ -296,6 +322,30 @@ func flowKey(node string, st models.DestinationStat) string {
 		strconv.Itoa(int(st.Port)),
 		strings.ToLower(st.Protocol),
 		st.Direction,
+	}, "|")
+}
+
+// reportCutoff is 0 when the report listed every connection, otherwise the
+// packet count of its smallest row (rows are the largest by packets).
+func reportCutoff(stats []models.DestinationStat) uint64 {
+	if len(stats) < models.ReportCapFlows {
+		return 0
+	}
+	least := stats[0].Packets
+	for _, st := range stats[1:] {
+		least = min(least, st.Packets)
+	}
+	return least
+}
+
+// connKey tells apart the report rows that make up one flow.
+func connKey(flow string, st models.DestinationStat) string {
+	return strings.Join([]string{
+		flow,
+		strconv.FormatUint(st.CgroupID, 10),
+		st.SourceIP,
+		strconv.Itoa(int(st.SourcePort)),
+		st.Hook,
 	}, "|")
 }
 
