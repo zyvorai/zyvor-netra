@@ -70,22 +70,16 @@ A node agent loads Netra's own eBPF programs and maps under `/sys/fs/bpf/netra`;
 | Decide | [Maturity](docs/maturity.md) · [Netra, Cilium and PacketWolf](docs/comparisons.md) · [Buyers guide](docs/sales/buyers-guide.md) |
 | Project | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
 
-## License
+## Licence
 
-Netra is source-available under the **[Zyvor Production Licence v2.0](LICENSE)** (SPDX `LicenseRef-Zyvor-Production-2.0`, also in [LICENSES/](LICENSES/LicenseRef-Zyvor-Production-2.0.txt)).
+**Free** on up to 3 nodes for your own use, production included.\
+**Free to evaluate** for 60 days on any number of nodes (not for production).\
+**Anything else** needs a paid order: [pricing](https://zyvor.dev/pricing) · sales@zyvor.dev
 
-- **Free, with no order** ([Netra Free Use Addendum](NETRA-FREE-USE-ADDENDUM.md)): evaluate on any number of nodes for 60 days (no production use), or run up to 3 nodes, production included.
-- Beyond that, a paid Order under the Zyvor Production Licence v2.0 is needed, and **production use of Netra** above 3 nodes requires an annual enterprise subscription. Plans, support levels and terms: [docs/SUBSCRIPTION-MODEL.md](docs/SUBSCRIPTION-MODEL.md) · [Enterprise pricing](docs/sales/enterprise-pricing.md) · [Pricing](https://zyvor.dev/pricing?utm_source=github&utm_medium=netra&utm_campaign=readme_license) · [sales@zyvor.dev](mailto:sales@zyvor.dev).
+Source-available under the [Zyvor Production Licence v2.0](LICENSE) with the
+[Free Use Addendum](NETRA-FREE-USE-ADDENDUM.md). Those files are the terms; this is a summary.
+Earlier releases keep the licence they shipped with.
 
-**Pricing (annual, production use).**
-
-| Edition | Capacity | USD per year (worldwide, excl. tax) | India (INR per year, incl. 18% GST) |
-|---|---|---|---|
-| Essentials | 50 nodes · 3 clusters · 1 site | USD 15,000 | INR 1,486,800 |
-| Enterprise | 200 nodes · 10 clusters · 3 sites | USD 36,000 | INR 3,568,320 |
-| Scale | 1,000 nodes · 25 clusters · 10 sites | USD 72,000 | INR 7,136,640 |
-| Single node | 1 node | USD 257 per node per year | INR 25,499 per node per year |
-
-Founding offer: USD 29,000 (INR 2,874,480 in India) for the first three reference customers, with two-year price protection. Paid production pilot: USD 6,000 to 12,000 (INR 594,720 to 1,189,440 in India) for 90 days, credited to year one. A 30-day trial key is available for the Mac app and production evaluation. Prices: INR incl. 18% GST in India; US dollars excl. tax elsewhere (VAT, GST or sales tax added where applicable). Pay online by UPI, card or netbanking where a buy page exists; international cards work (charged in rupees). Orders of USD 5,000 or more and quotes are invoiced in USD through Skydo. Custom pricing: contact [sales@zyvor.dev](mailto:sales@zyvor.dev). Buy or get a quote: [zyvor.dev/buy](https://zyvor.dev/buy#netra).
+A 30-day trial key is available from sales@zyvor.dev.
 
 Contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately per [SECURITY.md](SECURITY.md).
