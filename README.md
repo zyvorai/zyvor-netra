@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="docs/social/netra-hero-dark.jpg" width="100%" alt="Netra: eBPF network observability and leased emergency network control for Linux and Kubernetes, on any CNI. Dedicated to Kerala, Thiruvananthapuram.">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/social/netra-hero-dark.jpg">
+  <img src="docs/social/netra-hero.gif" width="100%" alt="Netra: eBPF network observability and leased emergency network control for Linux and Kubernetes, on any CNI. Dedicated to Kerala, Thiruvananthapuram.">
+</picture>
 
 [![CI](https://github.com/zyvorai/zyvor-netra/actions/workflows/ci.yml/badge.svg)](https://github.com/zyvorai/zyvor-netra/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zyvorai/zyvor-netra?label=release&color=0071e3)](https://github.com/zyvorai/zyvor-netra/releases)
