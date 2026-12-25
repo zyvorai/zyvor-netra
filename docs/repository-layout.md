@@ -115,6 +115,7 @@ docs/listen-queues.md             TCP listen-queue pressure
 docs/netlink-recorder.md          Route / link / address / neighbor change recorder (read-only)
 docs/bpf-attachments.md           BPF programs attached per interface + Netra hook drift (read-only)
 docs/loki-push.md                 Loki push export
+docs/flow-stream-export.md        Flow history streaming (OTLP logs, ClickHouse)
 docs/microseg.md                  East-west microsegmentation guidance
 docs/network-health.md            Netra Network Health — v0.10
 docs/node-resources.md            Node Resources

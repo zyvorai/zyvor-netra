@@ -32,6 +32,9 @@ with `NETRA_FLOW_RETAIN` (duration), `NETRA_FLOW_MAX` (row cap), and
 is imported once and renamed to `.flows.migrated`. Default remains
 `json`.
 
+To keep flows longer than this, stream them to an OTLP collector or
+ClickHouse: [`flow-stream-export.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/flow-stream-export.md).
+
 Cross-cluster query: `GET /api/v1/fleet/flows/history` fans the same
 filters out to `NETRA_FLEET_PEERS`, merges newest-first locally, and
 lists partial peer failures in `limitations`. Not a shared warehouse.
