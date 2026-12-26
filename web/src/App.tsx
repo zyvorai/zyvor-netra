@@ -50,6 +50,7 @@ import SLO from './pages/SLO';
 import DropReasons from './pages/DropReasons';
 import ListenQueues from './pages/ListenQueues';
 import Tuning from './pages/Tuning';
+import NetDiag from './pages/NetDiag';
 import IncidentTimeline from './pages/IncidentTimeline';
 import ProcessIntegrity from './pages/ProcessIntegrity';
 import TlsFingerprints from './pages/TlsFingerprints';
@@ -196,6 +197,11 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     eyebrow: 'Tuning advisor',
     title: 'What to tune, and why.',
     lede: 'The packet path from NIC to application, with the loss at each stage and the settings the evidence says to change. Netra never applies them.',
+  },
+  netdiag: {
+    eyebrow: 'Network diagnostics',
+    title: 'What is wrong, and what to do.',
+    lede: 'Link, bond, MTU, TCP, routing, conntrack, clock, service and DNS problems, each with its evidence and a next step. Netra changes nothing.',
   },
   'sysctl-audit': {
     eyebrow: 'Sysctl Audit',
@@ -442,6 +448,7 @@ export default function App() {
     congestion: <CongestionMap />,
     'sysctl-audit': <SysctlAudit />,
     tuning: <Tuning />,
+    netdiag: <NetDiag />,
     'node-resources': <NodeResources />,
     l7: <L7 />,
     'deny-preview': <DenyPreview />,

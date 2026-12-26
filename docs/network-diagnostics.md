@@ -11,7 +11,8 @@ netractl netdiag --json
 ```
 
 `GET /api/v1/netdiag?window=5m&node=worker-1`. Scoped principals are refused, as for
-the other node-level reads. Upgrade the controller before the agents: an older
+the other node-level reads. Console: **Network diagnostics**, beside the tuning advisor.
+Upgrade the controller before the agents: an older
 controller refuses a report that carries the new field.
 
 ## Checks

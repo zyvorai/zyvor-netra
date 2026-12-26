@@ -10,6 +10,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- feat(web): a **Network diagnostics** page showing the findings of `GET /api/v1/netdiag` with their evidence, hint and commands.
 - feat(netdiag): services with no ready pod, and DNS failures caused by search-suffix expansion (`ndots`), in `GET /api/v1/netdiag` and `netractl netdiag`. No new RBAC (`docs/network-diagnostics.md`).
 - feat(netdiag): read-only node network findings with evidence, a hint and commands Netra never runs: link flaps, errors and negotiation, bond members, tunnel MTU, fragmentation, TCP retransmits and zero window, reverse-path drops, conntrack insert failures, receive CPU imbalance and clock sync. `GET /api/v1/netdiag` and `netractl netdiag`. Upgrade the controller before agents. Tested with fixtures only (`docs/network-diagnostics.md`).
 
