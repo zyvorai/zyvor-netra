@@ -2439,7 +2439,46 @@ func (a *Agent) readConnectionAttempts() ([]models.ConnectionAttemptStat, error)
 	if len(out) > models.ReportCapConnAttempts {
 		out = out[:models.ReportCapConnAttempts]
 	}
+	if health := a.collection.Maps["connect_health"]; health != nil {
+		for i := range out {
+			addEstablished(health, &out[i])
+		}
+	}
 	return out, nil
+}
+
+// addEstablished fills in the completed handshakes of one TCP attempt row from
+// connect_health, which is keyed like connect_attempts. A missing entry means
+// none completed; a failed lookup leaves the count unmeasured.
+func addEstablished(health *ebpf.Map, st *models.ConnectionAttemptStat) {
+	if st.Protocol != "TCP" {
+		return
+	}
+	var v [32]byte
+	err := health.Lookup(connectKey(*st), &v)
+	if err != nil && !errors.Is(err, ebpf.ErrKeyNotExist) {
+		return
+	}
+	n := native.Uint64(v[0:8])
+	st.Established = &n
+}
+
+// connectKey rebuilds struct connect_attempt_key from a decoded row.
+func connectKey(st models.ConnectionAttemptStat) [28]byte {
+	var k [28]byte
+	native.PutUint64(k[0:8], st.CgroupID)
+	k[9] = unix.IPPROTO_TCP
+	binary.BigEndian.PutUint16(k[10:12], st.RemotePort)
+	ip := net.ParseIP(st.RemoteIP)
+	switch st.Family {
+	case familyName(4):
+		k[8] = 4
+		copy(k[12:16], ip.To4())
+	case familyName(6):
+		k[8] = 6
+		copy(k[12:28], ip.To16())
+	}
+	return k
 }
 
 func (a *Agent) readEvents(ctx context.Context) {

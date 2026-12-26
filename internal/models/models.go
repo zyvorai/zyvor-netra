@@ -430,18 +430,22 @@ type HTTPStatusStat struct {
 }
 
 type ConnectionAttemptStat struct {
-	CgroupID     uint64 `json:"cgroupId,omitempty"`
-	Family       string `json:"family"`
-	Protocol     string `json:"protocol"`
-	RemoteIP     string `json:"remoteIp"`
-	RemotePort   uint16 `json:"remotePort"`
-	Attempts     uint64 `json:"attempts"`
-	Blocked      uint64 `json:"blocked"`
-	LastSeenNS   uint64 `json:"lastSeenNs"`
-	Namespace    string `json:"namespace,omitempty"`
-	Pod          string `json:"pod,omitempty"`
-	WorkloadKind string `json:"workloadKind,omitempty"`
-	WorkloadName string `json:"workloadName,omitempty"`
+	CgroupID   uint64 `json:"cgroupId,omitempty"`
+	Family     string `json:"family"`
+	Protocol   string `json:"protocol"`
+	RemoteIP   string `json:"remoteIp"`
+	RemotePort uint16 `json:"remotePort"`
+	Attempts   uint64 `json:"attempts"`
+	Blocked    uint64 `json:"blocked"`
+	// Established counts the handshakes completed for this same cgroup and
+	// remote endpoint. Nil means it was not measured (an older agent), which is
+	// not the same as none.
+	Established  *uint64 `json:"established,omitempty"`
+	LastSeenNS   uint64  `json:"lastSeenNs"`
+	Namespace    string  `json:"namespace,omitempty"`
+	Pod          string  `json:"pod,omitempty"`
+	WorkloadKind string  `json:"workloadKind,omitempty"`
+	WorkloadName string  `json:"workloadName,omitempty"`
 }
 
 type L7ObservabilitySummary struct {

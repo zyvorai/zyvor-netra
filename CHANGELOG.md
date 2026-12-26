@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix(health): the estimated TCP connect failures, the `connect-failure` anomaly and the health score no longer treat most successful connections as failed. Completed handshakes were counted from the flow list, which has one row per connection and reports only the 1000 least healthy; each attempt row now carries its own `established` count, and Netra's own denials are not counted. Older agents report no estimate. Upgrade the controller before agents.
 - feat(web): **Keep me signed in on this device** on the sign-in page, off by default. Ticked, the session lasts 30 days (`auth.rememberDays` / `NETRA_SESSION_REMEMBER_DAYS`, 0 to 365, 0 removes it) instead of 12 hours. The key is still not stored in the browser. It needs HTTPS and a state file; Sign out or rotating the API key ends it (`docs/dashboard-login.md`).
 - feat(web): a **Network diagnostics** page showing the findings of `GET /api/v1/netdiag` with their evidence, hint and commands.
 - feat(netdiag): services with no ready pod, and DNS failures caused by search-suffix expansion (`ndots`), in `GET /api/v1/netdiag` and `netractl netdiag`. No new RBAC (`docs/network-diagnostics.md`).
