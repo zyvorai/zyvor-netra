@@ -124,3 +124,34 @@ func TestBuildWindowWarmingSuppressesCumulativeFindings(t *testing.T) {
 		t.Fatalf("warming window should suppress cumulative findings: %#v", r)
 	}
 }
+
+func TestConntrackFindingUsesNetfilterCountNotNetraMap(t *testing.T) {
+	count := func(v uint64) *uint64 { return &v }
+	for _, tc := range []struct {
+		name    string
+		netra   int
+		count   *uint64
+		wantSev string
+	}{
+		{name: "full Netra map, quiet netfilter table", netra: 990, count: count(10)},
+		{name: "count unreadable", netra: 990},
+		{name: "netfilter table filling", netra: 0, count: count(800), wantSev: "warning"},
+		{name: "netfilter table nearly full", count: count(950), wantSev: "critical"},
+	} {
+		a := models.AgentStatus{AgentReport: models.AgentReport{Node: "n", ConntrackEntries: tc.netra, KernelNetwork: models.KernelNetworkSnapshot{
+			Tunables:       []models.KernelTunable{{Name: "net.netfilter.nf_conntrack_max", Value: "1000"}},
+			ConntrackCount: tc.count,
+		}}}
+		var sev string
+		// The windowed path must keep the gauge too.
+		r := BuildWindow([]models.AgentStatus{a}, []models.KernelNetworkWindow{{Node: "n", Seconds: 300}})
+		for _, f := range r.Nodes[0].Findings {
+			if f.Layer == "conntrack" {
+				sev = f.Severity
+			}
+		}
+		if sev != tc.wantSev {
+			t.Errorf("%s: severity %q, want %q", tc.name, sev, tc.wantSev)
+		}
+	}
+}
