@@ -2524,8 +2524,11 @@ static __always_inline int socket6(struct bpf_sock_addr *ctx,__u8 proto)
     track_connect_attempt(cgroup_id,FAMILY_V6,proto,addr,dport,blocked);
     submit_socket_event(ctx,FAMILY_V6,proto,blocked?ACT_BLOCK:ACT_ALLOW,reason,addr);return blocked?0:1;
 }
-SEC("cgroup/connect4") int netra_connect4(struct bpf_sock_addr *ctx){return socket4(ctx,IPPROTO_TCP);}
-SEC("cgroup/connect6") int netra_connect6(struct bpf_sock_addr *ctx){return socket6(ctx,IPPROTO_TCP);}
+/* The connect hooks run for UDP sockets too (getaddrinfo and most resolvers
+ * connect() them), so the protocol comes from the socket, not from the hook.
+ * Anything else, MPTCP included, is a TCP connection attempt. */
+SEC("cgroup/connect4") int netra_connect4(struct bpf_sock_addr *ctx){return socket4(ctx,ctx->protocol==IPPROTO_UDP?IPPROTO_UDP:IPPROTO_TCP);}
+SEC("cgroup/connect6") int netra_connect6(struct bpf_sock_addr *ctx){return socket6(ctx,ctx->protocol==IPPROTO_UDP?IPPROTO_UDP:IPPROTO_TCP);}
 SEC("cgroup/sendmsg4") int netra_sendmsg4(struct bpf_sock_addr *ctx){return socket4(ctx,IPPROTO_UDP);}
 SEC("cgroup/sendmsg6") int netra_sendmsg6(struct bpf_sock_addr *ctx){return socket6(ctx,IPPROTO_UDP);}
 

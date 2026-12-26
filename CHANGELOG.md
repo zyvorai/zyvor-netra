@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix(ebpf): a connected UDP socket is no longer recorded as a TCP connection attempt. The connect hooks run for UDP too, so every resolver `connect()` inflated the TCP attempt counts and the estimated connect failures. In enforce mode these sockets are now judged as UDP: UDP port and NetworkPolicy rules match them, and TCP port rules and the TCP connection-rate cap no longer do.
 - feat(web): **Keep me signed in on this device** on the sign-in page, off by default. Ticked, the session lasts 30 days (`auth.rememberDays` / `NETRA_SESSION_REMEMBER_DAYS`, 0 to 365, 0 removes it) instead of 12 hours. The key is still not stored in the browser. It needs HTTPS and a state file; Sign out or rotating the API key ends it (`docs/dashboard-login.md`).
 - feat(web): a **Network diagnostics** page showing the findings of `GET /api/v1/netdiag` with their evidence, hint and commands.
 - feat(netdiag): services with no ready pod, and DNS failures caused by search-suffix expansion (`ndots`), in `GET /api/v1/netdiag` and `netractl netdiag`. No new RBAC (`docs/network-diagnostics.md`).
