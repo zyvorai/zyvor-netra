@@ -221,6 +221,8 @@ func run(args []string) error {
 		return request("GET", "/api/v1/security/"+args[1], nil)
 	case "tuning":
 		return tuningCmd(args[1:])
+	case "netdiag":
+		return netdiagCmd(args[1:])
 	case "capacity":
 		return capacityCmd(args[1:])
 	case "intel":

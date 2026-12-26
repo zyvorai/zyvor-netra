@@ -1343,6 +1343,7 @@ func (a *Agent) syncAndReport(ctx context.Context) error {
 		BPFAttach:          bpfAttachReport,
 		KernelNetwork:      kernelNetwork,
 		Tuning:             a.readTuning(),
+		NetDiag:            readNetDiag(),
 		SysctlNetworkAudit: sysctlAudit,
 		NodeResources:      nodeResources,
 		HostProcesses:      hostProcesses,

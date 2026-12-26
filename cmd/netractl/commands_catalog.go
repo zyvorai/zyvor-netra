@@ -149,6 +149,8 @@ func allCLICommands() []cliCommand {
 
 		{Name: "tuning", Args: []string{"tuning"}},
 		{Name: "tuning-json", Args: []string{"tuning", "15m", "--json"}},
+		{Name: "netdiag", Args: []string{"netdiag"}},
+		{Name: "netdiag-json", Args: []string{"netdiag", "15m", "--json"}},
 
 		// Explain with fixture input
 		{Name: "explain-all", Args: []string{"explain", "--all", "--input", "$FILE", "--format", "json"}, FileKind: "explain"},
