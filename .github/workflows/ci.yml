@@ -316,6 +316,14 @@ jobs:
         awk '/^kind: DaemonSet/{d=1} /^---/{d=0} d&&/^ +requests:/{r=1} d&&/^ +limits:/{l=1} END{exit !(r && !l)}' /tmp/netra.yaml
         helm template test helm/netra --set auth.apiKey=ci-api-key --set auth.agentKey=ci-agent-key --set agent.resources.limits.memory=1Gi >/tmp/netra-agent-limit.yaml
         awk '/^kind: DaemonSet/{d=1} /^---/{d=0} d&&/^ +limits:/{l=1} END{exit !l}' /tmp/netra-agent-limit.yaml
+    - name: Agent hostPID is off by default and opt-in
+      run: |
+        if grep -q 'hostPID' /tmp/netra.yaml; then
+          echo "default render must not set hostPID" >&2
+          exit 1
+        fi
+        helm template test helm/netra --set auth.apiKey=ci-api-key --set auth.agentKey=ci-agent-key --set agent.hostPID=true >/tmp/netra-hostpid.yaml
+        grep -q 'hostPID: true' /tmp/netra-hostpid.yaml
     - name: Agent kernel sensors are wired into the chart (tracefs mount, modes)
       # Without the host tracefs mount a container's /sys has no tracefs, and
       # both the TCP event sensors and the kfree_skb drop-reason sensor report
