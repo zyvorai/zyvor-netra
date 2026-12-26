@@ -12,6 +12,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/zyvorai/netra/internal/ctstats"
 	"github.com/zyvorai/netra/internal/models"
 	"github.com/zyvorai/netra/internal/tuning"
 )
@@ -28,6 +29,7 @@ const ethtoolGRingParam = 0x10
 // readTuning collects the tuning advisor's snapshot. Everything is read-only.
 func (a *Agent) readTuning() *models.TuningSnapshot {
 	s := tuning.CollectCounters("/")
+	s.Unknown = ctstats.Fill(s.Unknown, s.Counters, map[string]string{"insert_failed": "nf.insert_failed", "drop": "nf.drop", "early_drop": "nf.early_drop"})
 	if now := time.Now(); now.Sub(a.tuningScanAt) >= 30*time.Second {
 		a.tuningScan, a.tuningScanAt = tuning.ScanSockets("/", s.Sysctls["net.ipv4.ip_local_port_range"]), now
 	}

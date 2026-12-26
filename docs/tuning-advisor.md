@@ -71,6 +71,8 @@ change does not alter them.
   Without it the process gauge is `unknown`, no limit is suggested and the
   namespace is reported as `unknown`.
 - Anything unreadable is listed in `unknown` and shown as unknown, never zero.
+- Conntrack counters are read over ctnetlink on kernels built without
+  `/proc/net/stat/nf_conntrack` (see [network diagnostics](network-diagnostics.md#limits)).
 - Ports held by SNAT in conntrack are not counted (see [capacity forecast](capacity-forecast.md)).
 - Ring sizes come from `ETHTOOL_GRINGPARAM`; virtual devices often have none.
 
