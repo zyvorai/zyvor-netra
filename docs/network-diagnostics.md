@@ -79,6 +79,10 @@ behind a headless service in another namespace can match it too.
 - Not checked: NIC offload settings, VLAN tagging on the switch, qdisc latency
   (bufferbloat), path MTU to a given destination.
 - Anything unreadable is listed in `unknown`, never shown as zero.
+- Conntrack counters come from `/proc/net/stat/nf_conntrack`, or over ctnetlink on
+  kernels built without that file (Ubuntu 24.04 among them), which needs
+  `CAP_NET_ADMIN` and may load the `nf_conntrack_netlink` module. Nothing is asked
+  while conntrack itself is not loaded; the counters are then `unknown`.
 - Tested with fixtures. It has not been run against a real host with these faults.
 
 Counter and file meanings were checked against the kernel's
