@@ -8,6 +8,7 @@ package agent
 import (
 	"golang.org/x/sys/unix"
 
+	"github.com/zyvorai/netra/internal/ctstats"
 	"github.com/zyvorai/netra/internal/models"
 	"github.com/zyvorai/netra/internal/netdiag"
 )
@@ -17,6 +18,7 @@ const timeError = 5
 
 func readNetDiag() *models.NetDiagSnapshot {
 	s := netdiag.Collect("/")
+	s.Unknown = ctstats.Fill(s.Unknown, s.Counters, map[string]string{"insert_failed": "conntrack.insert_failed"})
 	// Modes 0 only reads; it needs no capability.
 	var tx unix.Timex
 	if state, err := unix.Adjtimex(&tx); err == nil {

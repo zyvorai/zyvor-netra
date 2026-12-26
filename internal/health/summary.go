@@ -26,8 +26,6 @@ func Build(agents []models.AgentStatus, topN int) models.NetworkHealthResponse {
 	resp := models.NetworkHealthResponse{}
 	var srttTotal, srttWeight uint64
 	var dnsLatencyTotal, dnsResponses uint64
-	tcpAttempts := map[uint64]uint64{}
-	activeEstablished := map[uint64]uint64{}
 	for _, a := range agents {
 		resp.TCP = append(resp.TCP, a.TCPHealth...)
 		resp.DNS = append(resp.DNS, a.DNSHealth...)
@@ -45,7 +43,6 @@ func Build(agents []models.AgentStatus, topN int) models.NetworkHealthResponse {
 		}
 		for _, t := range a.TCPHealth {
 			connections := t.ActiveEstablished + t.PassiveEstablished
-			activeEstablished[t.CgroupID] += t.ActiveEstablished
 			resp.Summary.TCPConnections += connections
 			resp.Summary.TCPRetransmissions += t.Retransmissions
 			resp.Summary.TCPRTOs += t.RTOs
@@ -65,7 +62,9 @@ func Build(agents []models.AgentStatus, topN int) models.NetworkHealthResponse {
 		for _, c := range a.ConnectionAttempts {
 			if c.Protocol == "TCP" {
 				resp.Summary.ConnectionAttempts += c.Attempts
-				tcpAttempts[c.CgroupID] += c.Attempts
+				if attempted, completed, ok := handshakes(c); ok {
+					resp.Summary.EstimatedConnectFailures += attempted - completed
+				}
 			}
 		}
 		for _, d := range a.DNSHealth {
@@ -84,11 +83,6 @@ func Build(agents []models.AgentStatus, topN int) models.NetworkHealthResponse {
 	}
 	if dnsResponses > 0 {
 		resp.Summary.AverageDNSLatencyUS = dnsLatencyTotal / dnsResponses
-	}
-	for cg, attempts := range tcpAttempts {
-		if attempts > activeEstablished[cg] {
-			resp.Summary.EstimatedConnectFailures += attempts - activeEstablished[cg]
-		}
 	}
 	resp.Summary.HealthScore = score(resp.Summary)
 
@@ -113,6 +107,18 @@ func Build(agents []models.AgentStatus, topN int) models.NetworkHealthResponse {
 	resp.Summary.TopDNSProblems = append([]models.DNSHealthStat(nil), resp.DNS...)
 	resp.Summary.Anomalies = anomalies(agents)
 	return resp
+}
+
+// handshakes returns how many connects of one endpoint Netra let through and how
+// many of them completed. ok is false when the agent did not measure that.
+// TCPHealth cannot answer this: it has one row per connection and each report
+// carries only the 1000 least healthy ones.
+func handshakes(c models.ConnectionAttemptStat) (attempted, completed uint64, ok bool) {
+	if c.Established == nil || c.Blocked > c.Attempts {
+		return 0, 0, false
+	}
+	attempted = c.Attempts - c.Blocked
+	return attempted, min(*c.Established, attempted), true
 }
 
 func tcpScore(t models.TCPHealthStat) uint64 {
@@ -240,9 +246,9 @@ func anomalies(agents []models.AgentStatus) []models.NetworkHealthAnomaly {
 		endpoints := map[uint64]map[string]struct{}{}
 		labels := map[uint64]string{}
 		sourceKeys := map[uint64]string{}
+		measured := map[uint64]uint64{}
 		established := map[uint64]uint64{}
 		for _, t := range a.TCPHealth {
-			established[t.CgroupID] += t.ActiveEstablished
 			labels[t.CgroupID] = subject(t.Namespace, t.Pod, t.Comm, "", 0)
 			sourceKeys[t.CgroupID] = sourceKeyFor(t.Namespace, t.Pod, t.WorkloadKind, t.WorkloadName, t.CgroupID, a.Node)
 		}
@@ -251,6 +257,10 @@ func anomalies(agents []models.AgentStatus) []models.NetworkHealthAnomaly {
 				continue
 			}
 			attempts[c.CgroupID] += c.Attempts
+			if attempted, completed, ok := handshakes(c); ok {
+				measured[c.CgroupID] += attempted
+				established[c.CgroupID] += completed
+			}
 			if endpoints[c.CgroupID] == nil {
 				endpoints[c.CgroupID] = map[string]struct{}{}
 			}
@@ -287,8 +297,8 @@ func anomalies(agents []models.AgentStatus) []models.NetworkHealthAnomaly {
 			out = append(out, models.NetworkHealthAnomaly{Severity: "warning", Kind: "icmp-unreach", Subject: a.Node, SourceKey: "node:" + a.Node, Message: fmt.Sprintf("%d ICMP destination-unreachable messages observed on this node (cumulative)", unreach), Value: float64(unreach)})
 		}
 		for cg, n := range attempts {
-			if n >= 20 && established[cg]*100 < n*50 {
-				out = append(out, models.NetworkHealthAnomaly{Severity: "warning", Kind: "connect-failure", Subject: labels[cg], SourceKey: sourceKeys[cg], Message: fmt.Sprintf("%d TCP connect attempts but only %d active establishments observed; counters are cumulative and this is an estimate", n, established[cg]), Value: float64(n - established[cg])})
+			if m := measured[cg]; m >= 20 && established[cg]*100 < m*50 {
+				out = append(out, models.NetworkHealthAnomaly{Severity: "warning", Kind: "connect-failure", Subject: labels[cg], SourceKey: sourceKeys[cg], Message: fmt.Sprintf("%d TCP connect attempts but only %d active establishments observed; counters are cumulative and this is an estimate", m, established[cg]), Value: float64(m - established[cg])})
 			}
 			if n >= 50 && len(endpoints[cg]) >= 25 {
 				out = append(out, models.NetworkHealthAnomaly{Severity: "warning", Kind: "connection-fanout", Subject: labels[cg], SourceKey: sourceKeys[cg], Message: fmt.Sprintf("%d TCP attempts across %d unique remote endpoints; investigate scanning or unexpected fan-out", n, len(endpoints[cg])), Value: float64(len(endpoints[cg]))})
