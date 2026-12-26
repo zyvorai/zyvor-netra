@@ -67,13 +67,27 @@ the agent runs in: the node's own with `hostNetwork` (the chart's default). Pods
 their own `somaxconn`, `tcp_*` values and counters, which are not read; a node-level
 change does not alter them.
 
-- The open-file scan and the namespace check need the **host PID namespace**
-  (`hostPID`, which the chart sets only with `agent.procMetaEnabled`, TLS uprobes or
-  app discovery). Without it the process gauge is `unknown`, no limit is suggested and
-  the namespace is reported as `unknown`.
+- The open-file scan and the namespace check need the **host PID namespace**.
+  Without it the process gauge is `unknown`, no limit is suggested and the
+  namespace is reported as `unknown`.
 - Anything unreadable is listed in `unknown` and shown as unknown, never zero.
 - Ports held by SNAT in conntrack are not counted (see [capacity forecast](capacity-forecast.md)).
 - Ring sizes come from `ETHTOOL_GRINGPARAM`; virtual devices often have none.
+
+## Enabling the open-file and namespace checks
+
+Off by default. The chart sets `hostPID` on the agent DaemonSet with this value
+(and also with `agent.procMetaEnabled`, TLS uprobes or app discovery):
+
+```bash
+helm upgrade netra ./helm/netra --reuse-values --set agent.hostPID=true
+```
+
+**Security cost.** The agent is already a privileged pod. With `hostPID` it also
+sees every process on the node, so a compromised agent can directly read any
+process's `/proc` entry (environment variables and open files included), signal
+it, or enter its namespaces. Netra's scan reads only `comm`, the open-file limit
+and the number of descriptors. Undo with `--set agent.hostPID=false`.
 
 ## Cost and storage
 

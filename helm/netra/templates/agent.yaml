@@ -19,7 +19,9 @@ spec:
       {{- end }}
       automountServiceAccountToken: false
       hostNetwork: true
-      {{- if or .Values.agent.procMetaEnabled (and .Values.agent.tlsUprobes (ne (.Values.agent.tlsUprobes | toString) "off")) .Values.metricsPlatform.apps.discovery }}
+      {{- if or .Values.agent.hostPID .Values.agent.procMetaEnabled (and .Values.agent.tlsUprobes (ne (.Values.agent.tlsUprobes | toString) "off")) .Values.metricsPlatform.apps.discovery }}
+      # agent.hostPID asks for it alone (the tuning advisor's open-file and
+      # namespace checks, docs/tuning-advisor.md). Otherwise:
       # Required for internal/procmeta to resolve a host PID's /proc entry
       # from inside the agent container. This is a real expansion of what
       # the already-privileged agent can see (every host process's /proc,

@@ -48,3 +48,8 @@ export function gaugeTone(g: Gauge): 'bad' | 'warn' | 'ok' | 'none' {
 export function evidenceText(e: Evidence): string {
   return e.value !== undefined && e.value !== '' ? `${e.name} = ${e.value}` : `${e.name} +${(e.delta || 0).toLocaleString('en-US')} (${rate(e.perSecond || 0)})`;
 }
+
+/** Without the host PID namespace the open-file and namespace checks read unknown. */
+export function needsHostPID(n: TuningNode): boolean {
+  return n.processScope !== 'host';
+}

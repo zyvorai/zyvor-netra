@@ -396,6 +396,14 @@ agent:
   # host process's /proc, not just what eBPF hooks already surface). See
   # docs/process-metadata.md.
   procMetaEnabled: false
+  # Host PID namespace for the agent, on its own. The tuning advisor needs it for
+  # its per-process open-file check and to tell which network namespace it read;
+  # without it both are "unknown" (docs/tuning-advisor.md). SECURITY COST: the
+  # agent is privileged, and with hostPID it sees every process on the node and
+  # can read their /proc entries (environment variables included), signal them or
+  # enter their namespaces if it is compromised. Off by default. procMetaEnabled,
+  # tlsUprobes and metricsPlatform.apps.discovery turn it on too.
+  hostPID: false
   # TLS ClientHello JA3/JA4 sampler (bpf/netra_tlsfp.c). auto|off|required.
   tlsfp: auto
   # TCP event tracepoints — retransmit/RST attribution and the state-transition
