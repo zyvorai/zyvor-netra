@@ -30,7 +30,7 @@ fs.mkdirSync(OUT, { recursive: true });
 // Kept in step with web/src/lib/investigation.ts's `pages` const by a check below.
 const PAGES = [
   'overview', 'connections', 'workloads', 'explain', 'pods', 'vms', 'investigate', 'flow-observe',
-  'health', 'path', 'drops', 'congestion', 'sysctl-audit', 'node-resources', 'l7', 'deny-preview', 'deny-leases',
+  'health', 'path', 'drops', 'congestion', 'sysctl-audit', 'tuning', 'node-resources', 'l7', 'deny-preview', 'deny-leases',
   'netlink', 'bpf-attachments', 'ebpf-maps', 'detect', 'surfaces', 'tls-fingerprints', 'features',
   'insights', 'topology', 'incidents', 'incident-timeline', 'what-changed', 'incident-bundle', 'network-risk', 'flow-drift', 'security-review', 'policy-coverage', 'policies', 'flows',
   'ebpf', 'audit', 'report', 'scorecard', 'talkers', 'fleet', 'traffic', 'capture', 'metrics',

@@ -1,0 +1,956 @@
+{
+ "nodes": [
+  {
+   "node": "edge-02",
+   "warming": false,
+   "windowSeconds": 300,
+   "netns": "host",
+   "processScope": "host",
+   "stages": [
+    {
+     "id": "nic",
+     "label": "NIC receive",
+     "status": "drops",
+     "drops": 150,
+     "perSecond": 0.5,
+     "trend": [
+      0.5,
+      1,
+      0,
+      0.5,
+      1,
+      0,
+      0.5,
+      1,
+      0,
+      0.5,
+      1,
+      0,
+      0.5,
+      1,
+      0,
+      0.5,
+      1,
+      0,
+      0.5,
+      1,
+      0,
+      0.5,
+      1,
+      0,
+      0.5,
+      1,
+      0,
+      0.5,
+      1,
+      0
+     ],
+     "counters": [
+      {
+       "name": "nic.eth0.rx_missed",
+       "delta": 150,
+       "perSecond": 0.5,
+       "scope": "host-wide"
+      }
+     ]
+    },
+    {
+     "id": "softirq",
+     "label": "Softirq backlog",
+     "status": "drops",
+     "drops": 90,
+     "perSecond": 0.3,
+     "trend": [
+      0.2,
+      0.4,
+      0.6,
+      0,
+      0.2,
+      0.4,
+      0.6,
+      0,
+      0.2,
+      0.4,
+      0.6,
+      0,
+      0.2,
+      0.4,
+      0.6,
+      0,
+      0.2,
+      0.4,
+      0.6,
+      0,
+      0.2,
+      0.4,
+      0.6,
+      0,
+      0.2,
+      0.4,
+      0.6,
+      0,
+      0.2,
+      0.4
+     ],
+     "counters": [
+      {
+       "name": "softnet.dropped",
+       "delta": 90,
+       "perSecond": 0.3,
+       "scope": "host-wide"
+      }
+     ]
+    },
+    {
+     "id": "netfilter",
+     "label": "Firewall and conntrack",
+     "status": "drops",
+     "drops": 210,
+     "perSecond": 0.7,
+     "trend": [
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7
+     ],
+     "counters": [
+      {
+       "name": "dropreason.NETFILTER_DROP",
+       "delta": 120,
+       "perSecond": 0.4,
+       "scope": "host-wide"
+      },
+      {
+       "name": "netra.policy_drops",
+       "delta": 90,
+       "perSecond": 0.3,
+       "scope": "host-wide"
+      }
+     ]
+    },
+    {
+     "id": "ip",
+     "label": "IP and routing",
+     "status": "ok",
+     "drops": 0,
+     "perSecond": 0,
+     "trend": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "socket",
+     "label": "TCP/UDP sockets",
+     "status": "drops",
+     "drops": 180,
+     "perSecond": 0.6,
+     "trend": [
+      0.3,
+      0.6,
+      0.9,
+      1.2,
+      0,
+      0.3,
+      0.6,
+      0.9,
+      1.2,
+      0,
+      0.3,
+      0.6,
+      0.9,
+      1.2,
+      0,
+      0.3,
+      0.6,
+      0.9,
+      1.2,
+      0,
+      0.3,
+      0.6,
+      0.9,
+      1.2,
+      0,
+      0.3,
+      0.6,
+      0.9,
+      1.2,
+      0
+     ],
+     "counters": [
+      {
+       "name": "Udp.RcvbufErrors",
+       "delta": 180,
+       "perSecond": 0.6,
+       "scope": "network namespace"
+      }
+     ]
+    },
+    {
+     "id": "accept",
+     "label": "Accept queue",
+     "status": "drops",
+     "drops": 4680,
+     "perSecond": 15.6,
+     "trend": [
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      4,
+      8,
+      12
+     ],
+     "counters": [
+      {
+       "name": "TcpExt.ListenDrops",
+       "delta": 4680,
+       "perSecond": 15.6,
+       "scope": "network namespace"
+      }
+     ]
+    },
+    {
+     "id": "app",
+     "label": "Application",
+     "status": "unknown",
+     "drops": 0,
+     "perSecond": 0,
+     "trend": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "neighbour",
+     "label": "Neighbour table",
+     "status": "ok",
+     "drops": 0,
+     "perSecond": 0,
+     "trend": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "egress",
+     "label": "Egress queue and NIC",
+     "status": "drops",
+     "drops": 15,
+     "perSecond": 0.05,
+     "trend": [
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0,
+      0.1,
+      0
+     ],
+     "counters": [
+      {
+       "name": "qdisc.eth0.fq_codel.drops",
+       "delta": 15,
+       "perSecond": 0.05,
+       "scope": "network namespace"
+      }
+     ]
+    }
+   ],
+   "gauges": [
+    {
+     "id": "conntrack",
+     "label": "Conntrack entries",
+     "stage": "netfilter",
+     "used": 241000,
+     "limit": 262144,
+     "percent": 91.9342041015625,
+     "known": true,
+     "scope": "network namespace"
+    },
+    {
+     "id": "tcp_memory",
+     "label": "TCP memory vs pressure (pages)",
+     "stage": "socket",
+     "used": 4200,
+     "limit": 20000,
+     "percent": 21,
+     "known": true,
+     "scope": "host-wide"
+    },
+    {
+     "id": "time_wait",
+     "label": "TIME_WAIT sockets",
+     "stage": "socket",
+     "used": 2100,
+     "limit": 16384,
+     "percent": 12.8173828125,
+     "known": true,
+     "scope": "network namespace"
+    },
+    {
+     "id": "ports",
+     "label": "Ephemeral ports (busiest destination)",
+     "stage": "app",
+     "used": 3,
+     "limit": 28232,
+     "percent": 0.010626239727968263,
+     "known": true,
+     "scope": "network namespace"
+    },
+    {
+     "id": "files",
+     "label": "Open file handles",
+     "stage": "app",
+     "used": 18432,
+     "limit": 1048576,
+     "percent": 1.7578125,
+     "known": true,
+     "scope": "host-wide"
+    },
+    {
+     "id": "process_fd",
+     "label": "Fullest process fd table (gateway)",
+     "stage": "app",
+     "used": 870,
+     "limit": 1024,
+     "percent": 84.9609375,
+     "known": true,
+     "scope": "host-wide"
+    },
+    {
+     "id": "arp",
+     "label": "IPv4 neighbour entries",
+     "stage": "neighbour",
+     "used": 160,
+     "limit": 1024,
+     "percent": 15.625,
+     "known": true,
+     "scope": "host-wide"
+    },
+    {
+     "id": "ndisc",
+     "label": "IPv6 neighbour entries",
+     "stage": "neighbour",
+     "used": 0,
+     "limit": 1024,
+     "percent": 0,
+     "known": false,
+     "scope": "host-wide"
+    },
+    {
+     "id": "accept_queue",
+     "label": "Fullest accept queue (port 8443)",
+     "stage": "accept",
+     "used": 97,
+     "limit": 129,
+     "percent": 75.1937984496124,
+     "known": true,
+     "scope": "network namespace"
+    }
+   ],
+   "suggestions": [
+    {
+     "id": "nf-conntrack-max",
+     "rank": 1,
+     "severity": "critical",
+     "stage": "netfilter",
+     "title": "Conntrack table is 92% full",
+     "kind": "sysctl",
+     "tunable": "net.netfilter.nf_conntrack_max",
+     "current": "262144",
+     "suggested": "524288",
+     "direction": "increase",
+     "evidence": [
+      {
+       "name": "nf_conntrack_count",
+       "value": "241000",
+       "scope": "network namespace"
+      },
+      {
+       "name": "nf_conntrack_max",
+       "value": "262144",
+       "scope": "host-wide"
+      }
+     ],
+     "why": "When the table is full, packets that would create a new entry are dropped.",
+     "tradeoff": "Every entry is unswappable kernel memory (see the nf_conntrack line in slabtop). Raise the hash size (nf_conntrack_buckets) with it, or lookups slow down.",
+     "scope": "host-wide",
+     "commands": {
+      "apply": "sudo sysctl -w net.netfilter.nf_conntrack_max=524288",
+      "persist": "printf '%s\\n' 'net.netfilter.nf_conntrack_max = 524288' | sudo tee /etc/sysctl.d/90-netra-nf-conntrack-max.conf\nsudo sysctl -p /etc/sysctl.d/90-netra-nf-conntrack-max.conf",
+      "verify": "sysctl net.netfilter.nf_conntrack_max\ncat /proc/sys/net/netfilter/nf_conntrack_count",
+      "undo": "sudo rm -f /etc/sysctl.d/90-netra-nf-conntrack-max.conf\nsudo sysctl -w net.netfilter.nf_conntrack_max=262144"
+     }
+    },
+    {
+     "id": "app-listen-backlog",
+     "rank": 2,
+     "severity": "critical",
+     "stage": "accept",
+     "title": "Listener on port 8443 has a backlog below somaxconn",
+     "kind": "application",
+     "tunable": "listen() backlog of port 8443",
+     "current": "128",
+     "suggested": "4096",
+     "direction": "increase",
+     "evidence": [
+      {
+       "name": "TcpExt.ListenOverflows",
+       "delta": 4680,
+       "perSecond": 15.6,
+       "scope": "network namespace"
+      },
+      {
+       "name": "TcpExt.ListenDrops",
+       "delta": 4680,
+       "perSecond": 15.6,
+       "scope": "network namespace"
+      },
+      {
+       "name": "port 8443 deepest sampled queue",
+       "value": "129",
+       "scope": "network namespace"
+      },
+      {
+       "name": "net.core.somaxconn",
+       "value": "4096",
+       "scope": "network namespace"
+      }
+     ],
+     "why": "The queue length is the smaller of the application's listen() argument and somaxconn. Here the application's value is the smaller one, so raising somaxconn alone changes nothing for it.",
+     "tradeoff": "A longer queue only absorbs bursts; a slow accept loop still overflows. Change the application's backlog setting and restart it.",
+     "scope": "network namespace",
+     "commands": {
+      "verify": "ss -ltn 'sport = :8443'  # Send-Q is the backlog\nnstat -az TcpExtListenOverflows"
+     }
+    },
+    {
+     "id": "nf-conntrack-established-timeout",
+     "rank": 3,
+     "severity": "warning",
+     "stage": "netfilter",
+     "title": "Idle connections are tracked for a long time",
+     "kind": "sysctl",
+     "tunable": "net.netfilter.nf_conntrack_tcp_timeout_established",
+     "current": "432000",
+     "suggested": "86400",
+     "direction": "decrease",
+     "evidence": [
+      {
+       "name": "nf_conntrack_count",
+       "value": "241000",
+       "scope": "network namespace"
+      },
+      {
+       "name": "nf_conntrack_max",
+       "value": "262144",
+       "scope": "host-wide"
+      },
+      {
+       "name": "net.netfilter.nf_conntrack_tcp_timeout_established",
+       "value": "432000",
+       "scope": "network namespace"
+      }
+     ],
+     "why": "With the table filling up, a shorter established timeout frees entries of connections that went away without closing.",
+     "tradeoff": "A connection idle for longer than the timeout, with no TCP keepalive, loses its entry and may then be blocked or lose NAT. Applies to the node's network namespace; a pod has its own value (pod securityContext.sysctls).",
+     "scope": "network namespace",
+     "commands": {
+      "apply": "sudo sysctl -w net.netfilter.nf_conntrack_tcp_timeout_established=86400",
+      "persist": "printf '%s\\n' 'net.netfilter.nf_conntrack_tcp_timeout_established = 86400' | sudo tee /etc/sysctl.d/90-netra-nf-conntrack-established-timeout.conf\nsudo sysctl -p /etc/sysctl.d/90-netra-nf-conntrack-established-timeout.conf",
+      "verify": "sysctl net.netfilter.nf_conntrack_tcp_timeout_established\ncat /proc/sys/net/netfilter/nf_conntrack_count",
+      "undo": "sudo rm -f /etc/sysctl.d/90-netra-nf-conntrack-established-timeout.conf\nsudo sysctl -w net.netfilter.nf_conntrack_tcp_timeout_established=432000"
+     }
+    },
+    {
+     "id": "nofile-gateway",
+     "rank": 4,
+     "severity": "warning",
+     "stage": "app",
+     "title": "gateway (pid 900) has used 85% of its open-file limit",
+     "kind": "limit",
+     "tunable": "LimitNOFILE of gateway",
+     "current": "1024",
+     "suggested": "65536",
+     "direction": "increase",
+     "evidence": [
+      {
+       "name": "open file descriptors",
+       "value": "870",
+       "scope": "host-wide"
+      },
+      {
+       "name": "soft limit (nofile)",
+       "value": "1024",
+       "scope": "host-wide"
+      }
+     ],
+     "why": "At the limit, accept() and connect() fail with EMFILE. This is a per-process limit, not a sysctl.",
+     "tradeoff": "A leak just takes longer to show. Software that uses select() cannot handle descriptors above 1023.",
+     "scope": "host-wide",
+     "commands": {
+      "apply": "sudo prlimit --pid 900 --nofile=65536:65536  # this process only, until it restarts",
+      "persist": "# systemd service: sudo systemctl edit \u003cunit\u003e\n[Service]\nLimitNOFILE=65536\n# login sessions: /etc/security/limits.d/90-netra.conf\n\u003cuser\u003e soft nofile 65536\n\u003cuser\u003e hard nofile 65536\n# containers: set the runtime's ulimit",
+      "verify": "grep 'open files' /proc/900/limits\nls /proc/900/fd | wc -l",
+      "undo": "sudo prlimit --pid 900 --nofile=1024  # sets soft and hard; then remove the drop-in and restart the service"
+     }
+    },
+    {
+     "id": "rmem-max",
+     "rank": 5,
+     "severity": "warning",
+     "stage": "socket",
+     "title": "UDP receive buffers are overflowing",
+     "kind": "sysctl",
+     "tunable": "net.core.rmem_max",
+     "current": "212992",
+     "suggested": "4194304",
+     "direction": "increase",
+     "evidence": [
+      {
+       "name": "Udp.RcvbufErrors",
+       "delta": 180,
+       "perSecond": 0.6,
+       "scope": "network namespace"
+      }
+     ],
+     "why": "rmem_max caps what an application can request with SO_RCVBUF. It only helps applications that ask for more (others get rmem_default) and only if the reader can catch up after a burst.",
+     "tradeoff": "Each socket may then hold more kernel memory, and a slow reader is noticed later. Restart or reconfigure the application so it requests the larger buffer.",
+     "scope": "host-wide",
+     "commands": {
+      "apply": "sudo sysctl -w net.core.rmem_max=4194304",
+      "persist": "printf '%s\\n' 'net.core.rmem_max = 4194304' | sudo tee /etc/sysctl.d/90-netra-rmem-max.conf\nsudo sysctl -p /etc/sysctl.d/90-netra-rmem-max.conf",
+      "verify": "sysctl net.core.rmem_max\nnstat -az UdpRcvbufErrors  # should stop rising",
+      "undo": "sudo rm -f /etc/sysctl.d/90-netra-rmem-max.conf\nsudo sysctl -w net.core.rmem_max=212992"
+     }
+    },
+    {
+     "id": "nic-ring-eth0",
+     "rank": 6,
+     "severity": "warning",
+     "stage": "nic",
+     "title": "NIC eth0 is losing packets before the kernel reads them",
+     "kind": "nic",
+     "tunable": "rx ring of eth0",
+     "current": "512",
+     "suggested": "1024",
+     "direction": "increase",
+     "evidence": [
+      {
+       "name": "nic.eth0.rx_missed",
+       "delta": 150,
+       "perSecond": 0.5,
+       "scope": "host-wide"
+      }
+     ],
+     "why": "Missed or FIFO errors mean the NIC had no free receive descriptor. This is a ring size or interrupt problem: no sysctl reaches it.",
+     "tradeoff": "Bigger rings use more DMA memory and can add latency; some drivers reset the link when the size changes.",
+     "scope": "host-wide",
+     "commands": {
+      "apply": "sudo ethtool -G eth0 rx 1024",
+      "persist": "# systemd-networkd .link file: [Link] RxBufferSize=1024\n# NetworkManager: nmcli connection modify \u003cname\u003e ethtool.ring-rx 1024\n# ifupdown (Alpine, Debian): post-up ethtool -G eth0 rx 1024",
+      "verify": "ethtool -g eth0\ncat /sys/class/net/eth0/statistics/rx_missed_errors  # should stop rising",
+      "undo": "sudo ethtool -G eth0 rx 512  # and remove the persistent line"
+     }
+    },
+    {
+     "id": "netdev-max-backlog",
+     "rank": 7,
+     "severity": "warning",
+     "stage": "softirq",
+     "title": "Per-CPU input backlog is overflowing",
+     "kind": "sysctl",
+     "tunable": "net.core.netdev_max_backlog",
+     "current": "1000",
+     "suggested": "2000",
+     "direction": "increase",
+     "evidence": [
+      {
+       "name": "softnet.dropped",
+       "delta": 90,
+       "perSecond": 0.3,
+       "scope": "host-wide"
+      }
+     ],
+     "why": "netdev_max_backlog is the most packets queued on the input side while the kernel cannot keep up; softnet_stat counted packets dropped there.",
+     "tradeoff": "A longer queue holds more memory and adds latency under sustained overload. If one CPU takes all the drops, spread interrupts or enable RPS instead.",
+     "scope": "host-wide",
+     "commands": {
+      "apply": "sudo sysctl -w net.core.netdev_max_backlog=2000",
+      "persist": "printf '%s\\n' 'net.core.netdev_max_backlog = 2000' | sudo tee /etc/sysctl.d/90-netra-netdev-max-backlog.conf\nsudo sysctl -p /etc/sysctl.d/90-netra-netdev-max-backlog.conf",
+      "verify": "sysctl net.core.netdev_max_backlog\nawk '{print $2}' /proc/net/softnet_stat  # hex drops per CPU; should stop rising",
+      "undo": "sudo rm -f /etc/sysctl.d/90-netra-netdev-max-backlog.conf\nsudo sysctl -w net.core.netdev_max_backlog=1000"
+     }
+    }
+   ],
+   "notTunable": [
+    {
+     "stage": "netfilter",
+     "title": "Dropped by Netra policy",
+     "why": "A deny or rate rule matched. Change the rule if it is wrong; see the Drops page.",
+     "evidence": [
+      {
+       "name": "netra.policy_drops",
+       "delta": 90,
+       "perSecond": 0.3,
+       "scope": "host-wide"
+      }
+     ]
+    },
+    {
+     "stage": "netfilter",
+     "title": "Dropped by a firewall rule",
+     "why": "netfilter dropped these (nftables, iptables or a NetworkPolicy). No sysctl changes a rule verdict.",
+     "evidence": [
+      {
+       "name": "dropreason.NETFILTER_DROP",
+       "delta": 120,
+       "perSecond": 0.4,
+       "scope": "host-wide"
+      }
+     ]
+    },
+    {
+     "stage": "egress",
+     "title": "Dropped by the traffic-control queue",
+     "why": "A qdisc limit, shaper or active queue management (fq_codel drops on purpose). Inspect tc -s qdisc show; this is not a sysctl.",
+     "evidence": [
+      {
+       "name": "qdisc.eth0.fq_codel..drops",
+       "delta": 15,
+       "perSecond": 0.05,
+       "scope": "network namespace"
+      }
+     ]
+    }
+   ],
+   "unknown": [
+    "net.ipv6.neigh.default.gc_thresh3"
+   ]
+  },
+  {
+   "node": "edge-03",
+   "warming": false,
+   "windowSeconds": 300,
+   "netns": "host",
+   "processScope": "host",
+   "stages": [
+    {
+     "id": "nic",
+     "label": "NIC receive",
+     "status": "ok",
+     "drops": 0,
+     "perSecond": 0
+    },
+    {
+     "id": "softirq",
+     "label": "Softirq backlog",
+     "status": "ok",
+     "drops": 0,
+     "perSecond": 0
+    },
+    {
+     "id": "netfilter",
+     "label": "Firewall and conntrack",
+     "status": "ok",
+     "drops": 0,
+     "perSecond": 0
+    },
+    {
+     "id": "ip",
+     "label": "IP and routing",
+     "status": "ok",
+     "drops": 0,
+     "perSecond": 0
+    },
+    {
+     "id": "socket",
+     "label": "TCP/UDP sockets",
+     "status": "ok",
+     "drops": 0,
+     "perSecond": 0
+    },
+    {
+     "id": "accept",
+     "label": "Accept queue",
+     "status": "ok",
+     "drops": 0,
+     "perSecond": 0
+    },
+    {
+     "id": "app",
+     "label": "Application",
+     "status": "unknown",
+     "drops": 0,
+     "perSecond": 0
+    },
+    {
+     "id": "neighbour",
+     "label": "Neighbour table",
+     "status": "ok",
+     "drops": 0,
+     "perSecond": 0
+    },
+    {
+     "id": "egress",
+     "label": "Egress queue and NIC",
+     "status": "ok",
+     "drops": 0,
+     "perSecond": 0
+    }
+   ],
+   "gauges": [
+    {
+     "id": "conntrack",
+     "label": "Conntrack entries",
+     "stage": "netfilter",
+     "used": 91200,
+     "limit": 262144,
+     "percent": 34.7900390625,
+     "known": true,
+     "scope": "network namespace"
+    },
+    {
+     "id": "tcp_memory",
+     "label": "TCP memory vs pressure (pages)",
+     "stage": "socket",
+     "used": 4200,
+     "limit": 20000,
+     "percent": 21,
+     "known": true,
+     "scope": "host-wide"
+    },
+    {
+     "id": "time_wait",
+     "label": "TIME_WAIT sockets",
+     "stage": "socket",
+     "used": 2100,
+     "limit": 16384,
+     "percent": 12.8173828125,
+     "known": true,
+     "scope": "network namespace"
+    },
+    {
+     "id": "ports",
+     "label": "Ephemeral ports (busiest destination)",
+     "stage": "app",
+     "used": 3,
+     "limit": 28232,
+     "percent": 0.010626239727968263,
+     "known": true,
+     "scope": "network namespace"
+    },
+    {
+     "id": "files",
+     "label": "Open file handles",
+     "stage": "app",
+     "used": 18432,
+     "limit": 1048576,
+     "percent": 1.7578125,
+     "known": true,
+     "scope": "host-wide"
+    },
+    {
+     "id": "process_fd",
+     "label": "Fullest process fd table (gateway)",
+     "stage": "app",
+     "used": 1,
+     "limit": 1024,
+     "percent": 0.09765625,
+     "known": true,
+     "scope": "host-wide"
+    },
+    {
+     "id": "arp",
+     "label": "IPv4 neighbour entries",
+     "stage": "neighbour",
+     "used": 160,
+     "limit": 1024,
+     "percent": 15.625,
+     "known": true,
+     "scope": "host-wide"
+    },
+    {
+     "id": "ndisc",
+     "label": "IPv6 neighbour entries",
+     "stage": "neighbour",
+     "used": 4,
+     "limit": 1024,
+     "percent": 0.390625,
+     "known": true,
+     "scope": "host-wide"
+    }
+   ],
+   "suggestions": [],
+   "notTunable": [],
+   "unknown": [
+    "net.core.rmem_default",
+    "net.ipv4.tcp_wmem",
+    "net.netfilter.nf_conntrack_buckets"
+   ]
+  }
+ ],
+ "limitations": [
+  "Read-only: Netra runs none of these commands and changes nothing.",
+  "Counter evidence is the change over the window; lifetime totals never justify a suggestion.",
+  "Suggested values and severity thresholds are starting points, not measurements of your workload: change one thing, then watch the counter.",
+  "Values marked \"network namespace\" describe the namespace the agent runs in (the node's with hostNetwork). Pods have their own."
+ ]
+}

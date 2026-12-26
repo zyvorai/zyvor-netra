@@ -52,6 +52,7 @@ import (
 	"github.com/zyvorai/netra/internal/tcpevents"
 	"github.com/zyvorai/netra/internal/tetragon"
 	"github.com/zyvorai/netra/internal/tlsfp"
+	"github.com/zyvorai/netra/internal/tuning"
 	"github.com/zyvorai/netra/internal/workload"
 )
 
@@ -250,6 +251,9 @@ type Agent struct {
 	// access to diff two samples itself, so the agent keeps its own.
 	prevHostCPU          sysres.HostSample
 	prevResourceSampleAt time.Time
+	// tuningScan caches the tuning advisor's socket and fd walk.
+	tuningScan   tuning.SocketScan
+	tuningScanAt time.Time
 	// prevWorkloadCPU mirrors prevHostCPU per-workload: cgroup ID -> last
 	// cpu.stat usage_usec sample.
 	prevWorkloadCPU map[uint64]uint64
@@ -1338,6 +1342,7 @@ func (a *Agent) syncAndReport(ctx context.Context) error {
 		Netlink:            netlinkReport,
 		BPFAttach:          bpfAttachReport,
 		KernelNetwork:      kernelNetwork,
+		Tuning:             a.readTuning(),
 		SysctlNetworkAudit: sysctlAudit,
 		NodeResources:      nodeResources,
 		HostProcesses:      hostProcesses,

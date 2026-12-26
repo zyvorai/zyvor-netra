@@ -187,6 +187,7 @@ function fixtures() {
     },
     '/api/v1/ai/congestion-brief': { headline: 'The accept queue on payments/gateway is overflowing.', severity: 'critical', summary: 'New connections to payments/gateway on edge-02 are being dropped before the app accepts them, and TCP retransmits are rising on the same node. edge-01 shows softirq backlog drops. edge-03 is clean.' },
     '/api/v1/listen-queues': { items: [] },
+    '/api/v1/tuning': require('./fixtures/tuning.json'),
     '/api/v1/ebpf/stack-histograms': {},
     '/api/v1/pods': { items: podList },
   };
@@ -339,6 +340,7 @@ const SHOTS = {
       await page.waitForTimeout(500);
     },
   },
+  tuning: { hash: '#page=tuning', clip: { x: 0, y: 0, width: 1440, height: 1010 }, full: true },
   drops: { hash: '#page=drops', clip: { x: 0, y: 0, width: 1440, height: 900 } },
   connections: { hash: '#page=connections', clip: { x: 0, y: 0, width: 1440, height: 900 }, fixtures: readmeFx, after: async (page) => { await page.locator('section.card', { hasText: 'Native connections' }).first().scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -66)); await page.waitForTimeout(600); } },
   history: { hash: '#page=flow-observe', clip: { x: 0, y: 0, width: 1440, height: 900 }, fixtures: readmeFx, after: async (page) => { await page.locator('section.card', { hasText: 'FLOW HISTORY' }).first().scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -66)); await page.waitForTimeout(600); } },
@@ -407,7 +409,7 @@ const SHOTS = {
       }
       if (shot.after) await shot.after(page);
       const file = `${out}/${name}-${theme}.png`;
-      await page.screenshot({ path: file, clip: shot.clip });
+      await page.screenshot(shot.full ? { path: file, fullPage: true } : { path: file, clip: shot.clip });
       console.log('wrote', file);
       await ctx.close();
     }

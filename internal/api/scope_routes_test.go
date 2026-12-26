@@ -130,6 +130,7 @@ var scopeClosedGET = map[string]bool{
 	"GET /api/v1/l7/tls":                        true,
 	"GET /api/v1/lease":                         true,
 	"GET /api/v1/listen-queues":                 true,
+	"GET /api/v1/tuning":                        true,
 	"GET /api/v1/metrics/alerts":                true,
 	"GET /api/v1/metrics/anomalies":             true,
 	"GET /api/v1/metrics/contexts":              true,

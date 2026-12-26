@@ -8,7 +8,7 @@
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 
-const ALL = ['overview', 'connections', 'workloads', 'pods', 'vms', 'explain', 'traffic', 'capture', 'health', 'path', 'drops', 'congestion', 'sysctl-audit', 'node-resources', 'l7', 'surfaces', 'features', 'insights', 'topology', 'incidents', 'ebpf', 'policies', 'audit', 'flows', 'report', 'scorecard', 'talkers', 'fleet'];
+const ALL = ['overview', 'connections', 'workloads', 'pods', 'vms', 'explain', 'traffic', 'capture', 'health', 'path', 'drops', 'congestion', 'sysctl-audit', 'tuning', 'node-resources', 'l7', 'surfaces', 'features', 'insights', 'topology', 'incidents', 'ebpf', 'policies', 'audit', 'flows', 'report', 'scorecard', 'talkers', 'fleet'];
 const pages = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 const base = process.env.NETRA_WEB_URL || 'http://127.0.0.1:5173';
 const token = process.env.NETRA_TOKEN || '';

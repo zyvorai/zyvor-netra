@@ -131,6 +131,14 @@ netractl slo lint slo.yaml                                       # validate an O
 
 See [`incident-bundle.md`](incident-bundle.md), [`incident-changes.md`](incident-changes.md) and [`workload-metrics-slo.md`](workload-metrics-slo.md).
 
+## Tuning advisor
+
+```bash
+netractl tuning 15m --node worker-1   # suggestions with commands to run yourself; --json for the raw report
+```
+
+See [`tuning-advisor.md`](tuning-advisor.md).
+
 ## Floods, capacity, TLS posture and flow export
 
 ```bash
