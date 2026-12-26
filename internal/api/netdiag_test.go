@@ -34,6 +34,9 @@ func TestNetDiagEndpoint(t *testing.T) {
 	if code != 200 || len(out.Nodes) != 1 || len(out.Nodes[0].Findings) != 1 || out.Nodes[0].Findings[0].ID != "reassembly-failures" {
 		t.Fatalf("%d %+v", code, out)
 	}
+	if len(out.ClusterUnknown) != 1 {
+		t.Fatalf("without a Kubernetes API the cluster check is unknown: %+v", out.ClusterUnknown)
+	}
 	if _, out := get("?node=other"); len(out.Nodes) != 0 {
 		t.Fatalf("node filter: %+v", out.Nodes)
 	}

@@ -36,6 +36,22 @@ backwards or a node with a single report (`warming`) produces nothing.
 
 The thresholds are heuristics chosen by us, not kernel limits.
 
+## Cluster and DNS checks
+
+| Finding | Evidence | Raised when |
+|---|---|---|
+| service without endpoints | services and pods the controller already lists (no new RBAC) | a ClusterIP service's selector matches no pod with a ready container |
+| DNS search-suffix expansion | the agent's DNS response counters | 10 failed responses, per workload and node, for an outside name with a cluster suffix appended |
+
+The service check is skipped with `?node=`. Headless services and services without a
+selector are not checked; a pod counts as ready when any of its containers is, so a
+partly ready pod hides a finding; `publishNotReadyAddresses` is not read; and a
+workload deliberately scaled to zero is listed. At most 50 are shown.
+
+The DNS check assumes the cluster domain `cluster.local`. Its counters are cumulative,
+not windowed, and it sees only the lookups Netra captures (plain UDP). A name of a pod
+behind a headless service in another namespace can match it too.
+
 ## What is covered elsewhere
 
 | Question | Where |

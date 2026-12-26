@@ -67,14 +67,18 @@ type NodeReport struct {
 
 // Report is the answer for the cluster.
 type Report struct {
-	Nodes       []NodeReport `json:"nodes"`
-	Limitations []string     `json:"limitations"`
+	Nodes []NodeReport `json:"nodes"`
+	// Cluster holds findings that belong to no node. ClusterUnknown names what
+	// could not be listed.
+	Cluster        []Finding `json:"cluster"`
+	ClusterUnknown []string  `json:"clusterUnknown"`
+	Limitations    []string  `json:"limitations"`
 }
 
 // Build evaluates every fresh node that reports a snapshot. samples returns the
 // node's stored counters inside the requested window, oldest first.
 func Build(agents []models.AgentStatus, samples func(node string) []models.TuningSample) Report {
-	r := Report{Nodes: []NodeReport{}, Limitations: []string{
+	r := Report{Nodes: []NodeReport{}, Cluster: []Finding{}, ClusterUnknown: []string{}, Limitations: []string{
 		"Read-only: Netra runs none of these commands and changes nothing.",
 		"Counter evidence is the change over the window. A node is warming until it has sent two reports.",
 		"Thresholds are starting points chosen by Netra, not measurements of your workload.",
@@ -84,7 +88,9 @@ func Build(agents []models.AgentStatus, samples func(node string) []models.Tunin
 		if a.Stale || a.NetDiag == nil {
 			continue
 		}
-		r.Nodes = append(r.Nodes, node(a.Node, *a.NetDiag, samples(a.Node)))
+		n := node(a.Node, *a.NetDiag, samples(a.Node))
+		n.Findings = append(n.Findings, dnsFindings(a.DNSHealth)...)
+		r.Nodes = append(r.Nodes, n)
 	}
 	sort.Slice(r.Nodes, func(i, j int) bool { return r.Nodes[i].Node < r.Nodes[j].Node })
 	return r
