@@ -4,6 +4,8 @@
 package api
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -30,7 +32,39 @@ func (s *Server) networkDiagnostics(w http.ResponseWriter, r *http.Request) {
 	if node := r.URL.Query().Get("node"); node != "" {
 		agents = slices.DeleteFunc(agents, func(a models.AgentStatus) bool { return a.Node != node })
 	}
-	writeJSON(w, http.StatusOK, netdiag.Build(agents, func(node string) []models.TuningSample {
+	report := netdiag.Build(agents, func(node string) []models.TuningSample {
 		return s.store.TuningSamples(node, window)
-	}))
+	})
+	// Cluster-wide checks are left out when one node was asked for.
+	if r.URL.Query().Get("node") == "" {
+		s.clusterDiagnostics(r.Context(), &report)
+	}
+	writeJSON(w, http.StatusOK, report)
+}
+
+func (s *Server) clusterDiagnostics(ctx context.Context, report *netdiag.Report) {
+	unknown := func(why string) {
+		report.ClusterUnknown = append(report.ClusterUnknown, "services without endpoints ("+why+")")
+	}
+	if s.kube == nil {
+		unknown("no Kubernetes API")
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	services, err := s.kube.ListServices(ctx, "")
+	if err != nil {
+		unknown("services could not be listed")
+		return
+	}
+	pods, err := s.kube.ListPods(ctx, "")
+	if err != nil {
+		unknown("pods could not be listed")
+		return
+	}
+	found, more := netdiag.ServicesWithoutEndpoints(services, pods)
+	report.Cluster = append(report.Cluster, found...)
+	if more > 0 {
+		report.ClusterUnknown = append(report.ClusterUnknown, fmt.Sprintf("%d more services without endpoints not listed", more))
+	}
 }

@@ -61,12 +61,21 @@ func netdiagCmd(args []string) error {
 func printNetDiag(w io.Writer, rep netdiag.Report) {
 	if len(rep.Nodes) == 0 {
 		fmt.Fprintln(w, "No node is reporting network diagnostics (no fresh agent, or an older agent).")
-		return
 	}
 	block := func(label, text string) {
 		if text != "" {
 			fmt.Fprintf(w, "    %-7s %s\n", label, strings.ReplaceAll(text, "\n", "\n            "))
 		}
+	}
+	finding := func(f netdiag.Finding) {
+		fmt.Fprintf(w, "  [%s] %s\n", f.Severity, f.Title)
+		block("saw", strings.Join(f.Evidence, "; "))
+		block("do", f.Hint)
+		block("cost", f.Tradeoff)
+		block("check", f.Commands.Check)
+		block("fix", f.Commands.Fix)
+		block("verify", f.Commands.Verify)
+		block("undo", f.Commands.Undo)
 	}
 	for _, n := range rep.Nodes {
 		state := fmt.Sprintf("last %.0f s", n.WindowSeconds)
@@ -78,17 +87,19 @@ func printNetDiag(w io.Writer, rep netdiag.Report) {
 			fmt.Fprintln(w, "  No finding in what could be read.")
 		}
 		for _, f := range n.Findings {
-			fmt.Fprintf(w, "  [%s] %s\n", f.Severity, f.Title)
-			block("saw", strings.Join(f.Evidence, "; "))
-			block("do", f.Hint)
-			block("cost", f.Tradeoff)
-			block("check", f.Commands.Check)
-			block("fix", f.Commands.Fix)
-			block("verify", f.Commands.Verify)
-			block("undo", f.Commands.Undo)
+			finding(f)
 		}
 		if len(n.Unknown) > 0 {
 			fmt.Fprintf(w, "  unknown (not zero): %s\n", strings.Join(n.Unknown, ", "))
+		}
+	}
+	if len(rep.Cluster) > 0 || len(rep.ClusterUnknown) > 0 {
+		fmt.Fprintln(w, "cluster")
+		for _, f := range rep.Cluster {
+			finding(f)
+		}
+		if len(rep.ClusterUnknown) > 0 {
+			fmt.Fprintf(w, "  unknown: %s\n", strings.Join(rep.ClusterUnknown, ", "))
 		}
 	}
 }
