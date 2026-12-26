@@ -2286,6 +2286,9 @@ code {
 
 .login-hint { margin: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
 .login-hint code { font-size: 12px; }
+.login-remember { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; cursor: pointer; }
+.login-remember input { margin: 2px 0 0; flex: none; width: 16px; height: 16px; }
+.login-remember small { display: block; color: var(--text-secondary); font-size: 12px; line-height: 1.45; }
 .login-help { font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
 .login-help summary { cursor: pointer; }
 .login-help p { margin: 8px 0 0; }

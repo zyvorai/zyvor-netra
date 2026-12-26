@@ -88,6 +88,7 @@ type Server struct {
 	consoleEnabled      bool
 	metricsData         *telemetry
 	logins              loginLimiter
+	rememberTTL         time.Duration // "Keep me signed in"; zero when off
 	captureHub          *captureHub
 	artifacts           *capture.ArtifactStore
 	dnsDetector         *dnsdetect.Detector
@@ -142,6 +143,8 @@ func New(log *slog.Logger, k *kube.Client, h *hubble.Client, st *store.Store) *S
 	// (a real loopback call, never importing handler internals directly),
 	// authenticated with its own dedicated key so a compromised Slack/Teams
 	// app credential can't be replayed as full operator access.
+	// netrad refuses to start on a bad value; an embedder that skips that gets the option off.
+	s.rememberTTL, _ = ParseRememberDays(os.Getenv("NETRA_SESSION_REMEMBER_DAYS"))
 	s.chatopsAPIKey = os.Getenv("NETRA_CHATOPS_API_KEY")
 	s.metricsToken = strings.TrimSpace(os.Getenv("NETRA_METRICS_TOKEN"))
 	chatopsTarget := strings.TrimSpace(os.Getenv("NETRA_CHATOPS_TARGET_URL"))
@@ -229,6 +232,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true, "leader": true, "version": "0.35.0"})
 	})
+	mux.HandleFunc("GET /api/v1/session", s.sessionInfo)
 	mux.HandleFunc("POST /api/v1/session", s.sessionCreate)
 	mux.HandleFunc("DELETE /api/v1/session", s.sessionDelete)
 	mux.Handle("GET /metrics", s.metricsAuth(http.HandlerFunc(s.metrics)))

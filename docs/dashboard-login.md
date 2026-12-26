@@ -72,13 +72,44 @@ the login screen instead of showing a dead page.
 - Logging out revokes that one cookie until it would have expired, so a copy of it stops working too.
   Only a digest is kept, in the state file, so the revocation survives a restart and an HA failover.
   Without `NETRA_STATE_FILE` it lasts as long as the process. Streams already open are not cut.
-- A session lasts 12 hours. **Rotating `NETRA_API_KEY` invalidates every open session**, because the HMAC
+- A session lasts 12 hours, or longer with [Keep me signed in](#keep-me-signed-in). **Rotating `NETRA_API_KEY` invalidates every open session**, because the HMAC
   no longer verifies; the dashboard then returns to the login screen.
 - The dashboard's WebSocket connections are same-origin and rely on the cookie sent with the handshake;
   the token is no longer put in the URL.
 - A browser that still holds a `netra-token` from an older dashboard is migrated once: the token is
   exchanged for a session and removed from `localStorage`.
 - Scripts and `netractl` keep using `Authorization: Bearer <key>`; only the browser flow changed.
+
+## Keep me signed in
+
+The sign-in page has a **Keep me signed in on this device** box, unticked by default. Ticked, the
+session lasts 30 days from the sign-in (it is not extended by use). Leave it unticked on a shared
+computer: whoever opens that browser is the Netra admin until the session ends.
+
+- Set the number of days with `NETRA_SESSION_REMEMBER_DAYS` (Helm `auth.rememberDays`), from `0` to
+  `365`. `0` removes the box. Any other value stops the controller at startup.
+- The box is offered only over HTTPS (directly, or through a proxy that sends
+  `X-Forwarded-Proto: https`) and only when the controller has a state file
+  (`NETRA_STATE_FILE`; Helm `persistence.enabled`, on by default), so that a sign-out is still
+  remembered after a restart.
+- The browser keeps only the `netra_session` cookie, with the same `HttpOnly`, `Secure` and
+  `SameSite=Strict` flags; the expiry and sign-in time are inside its signature. The API key is not
+  stored by the dashboard. A password manager can still save it if you let it.
+- It survives a controller restart or upgrade as long as the API key stays the same.
+  `scripts/deploy-remote.sh` mints a new key on each deploy unless you export `NETRA_API_KEY`.
+
+A remembered session ends when:
+
+| Event | Effect |
+|---|---|
+| **Sign out** | Ends that browser's session, including any copy of its cookie. |
+| Rotating `NETRA_API_KEY` | Ends every session. |
+| Lowering the number of days | Ends sessions signed in longer ago than the new limit. |
+| Setting it to `0` | Ends every remembered session. Raising it again restores those not yet expired, so rotate the key if a device was lost. |
+
+Netra has no user accounts, roles or passwords of its own behind this form (the one sign-in is the API
+key, as admin), so there is no per-user sign-out. For a lost or stolen device, rotate the key.
+OIDC tokens and service credentials are bearer credentials and are not affected.
 
 ## Changing the key
 

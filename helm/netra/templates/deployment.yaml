@@ -150,6 +150,10 @@ spec:
             secretKeyRef:
               name: {{ include "netra.authSecretName" . }}
               key: agent-key
+        {{- if hasKey .Values.auth "rememberDays" }}
+        - name: NETRA_SESSION_REMEMBER_DAYS
+          value: {{ .Values.auth.rememberDays | quote }}
+        {{- end }}
         # optional: absent key => env var not set => /metrics stays open.
         - name: NETRA_METRICS_TOKEN
           valueFrom:
