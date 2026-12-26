@@ -66,6 +66,7 @@ ns = {"namespace": "production", "pod": "payments-api", "workloadKind": "Deploym
 print(json.dumps({
   "node": "ci-web", "observedAt": now, "mode": "observe",
   "hooks": ["cgroup-egress", "cgroup-ingress"],
+  "netDiag": {"links": [{"name": "eth0", "kind": "physical", "mtu": 1500, "operState": "up", "speedMbps": 100, "duplex": "half"}], "unknown": ["softnet_stat"]},
   "programs": [{"name": "netra_cg_egress", "attached": True}],
   "tcpHealth": [dict(ns, comm="curl", family="ipv4", remoteIp="203.0.113.9", remotePort=443, srttUs=900000, rtos=1, retransmissions=25, activeEstablished=12)],
   "dnsHealth": [dict(ns, name="api.example.com", queries=12, responses=10, failures=4, totalLatencyUs=2500000, maxLatencyUs=1200000)],
