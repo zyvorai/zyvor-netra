@@ -10,6 +10,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- feat(tuning): a read-only tuning advisor: the packet path from NIC to application with loss at each stage, used-versus-limit gauges, and ranked sysctl, ring and limit suggestions backed by counter changes over a window, with apply, persist, verify and undo commands Netra never runs. `GET /api/v1/tuning`, `netractl tuning` and the **Tuning advisor** page. Upgrade the controller before agents. Tested with fixtures only, not on a loaded Linux host (`docs/tuning-advisor.md`).
 - build: dependencies and toolchain pins brought up to date: Go modules, the web and docs-site npm packages, Debian trixie build images, Ubuntu 26.04 (and its Clang) for the agent's BPF objects, Node 26 and Python 3.15 in CI, golangci-lint 2.16.0, govulncheck 1.11.0, promtool 3.17.0, Loki 3.7.11 and mcp-publisher 1.8.42.
 - chore: removed unreachable Go and web functions, old one-off validation notes (`docs/internal/`), two unused landing stylesheets and a duplicate `social/` image folder. The nightly kernel matrix now runs Ubuntu 26.04 and 24.04; the informational 22.04 leg is gone.
 
