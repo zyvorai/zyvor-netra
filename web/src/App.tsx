@@ -49,6 +49,7 @@ import Handoff from './pages/Handoff';
 import SLO from './pages/SLO';
 import DropReasons from './pages/DropReasons';
 import ListenQueues from './pages/ListenQueues';
+import Tuning from './pages/Tuning';
 import IncidentTimeline from './pages/IncidentTimeline';
 import ProcessIntegrity from './pages/ProcessIntegrity';
 import TlsFingerprints from './pages/TlsFingerprints';
@@ -190,6 +191,11 @@ const pageHero: Partial<Record<Page, { eyebrow: string; title: string; lede: str
     eyebrow: 'Congestion Map',
     title: 'Where the stack is under pressure.',
     lede: 'A pictorial view of the Linux network stack — NIC, softirq, IP, sockets, qdisc, conntrack — colored by where the cluster is congested right now, cluster-wide with per-node drill-down.',
+  },
+  tuning: {
+    eyebrow: 'Tuning advisor',
+    title: 'What to tune, and why.',
+    lede: 'The packet path from NIC to application, with the loss at each stage and the settings the evidence says to change. Netra never applies them.',
   },
   'sysctl-audit': {
     eyebrow: 'Sysctl Audit',
@@ -435,6 +441,7 @@ export default function App() {
     drops: <Drops />,
     congestion: <CongestionMap />,
     'sysctl-audit': <SysctlAudit />,
+    tuning: <Tuning />,
     'node-resources': <NodeResources />,
     l7: <L7 />,
     'deny-preview': <DenyPreview />,

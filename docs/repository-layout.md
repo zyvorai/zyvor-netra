@@ -127,6 +127,7 @@ docs/quic-observed.md             QUIC-observed traffic counter
 docs/shadow-saas.md               Shadow SaaS (CASB-lite)
 docs/snowflake-export.md          Snowflake export
 docs/sysctl-audit.md              Netra Sysctl Audit
+docs/tuning-advisor.md            Read-only kernel tuning advisor
 docs/tcp-events.md                TCP event tracepoints
 docs/tls-plaintext.md             TLS plaintext sampling (OpenSSL uprobes)
 docs/udp-flow-health.md           UDP flow health beyond DNS

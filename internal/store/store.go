@@ -74,6 +74,7 @@ type Store struct {
 	rateBaseline          models.RateBaseline
 	rateSamples           map[string][]rateSample
 	kernelNetworkSamples  map[string][]kernelNetworkSample
+	tuningSamples         map[string][]models.TuningSample
 	healthSamples         []models.ClusterHealthSample
 	ruleIndex             map[string]firewallRuleIndex
 	ruleIndexByKey        map[string]string
@@ -1875,6 +1876,7 @@ func (s *Store) Report(r models.AgentReport) {
 	}
 	s.appendRateSampleLocked(r)
 	s.appendKernelNetworkSampleLocked(r)
+	s.appendTuningSampleLocked(r)
 	s.agents[r.Node] = r
 	if s.flowLog != nil {
 		at := r.ObservedAt
