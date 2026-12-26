@@ -2,6 +2,7 @@ package health
 
 import (
 	"github.com/zyvorai/netra/internal/models"
+	"slices"
 	"testing"
 )
 
@@ -10,7 +11,7 @@ func TestBuildFindsTCPAndDNSProblems(t *testing.T) {
 		TCPHealth:          []models.TCPHealthStat{{CgroupID: 7, Namespace: "payments", Pod: "api-1", RemoteIP: "10.0.0.8", RemotePort: 443, ActiveEstablished: 2, Retransmissions: 22, RTOs: 1, RTTSamples: 2, SRTTUS: 300000}},
 		TCPSignals:         []models.TCPSignalStat{{Namespace: "payments", Pod: "api-1", Packets: 200, RST: 8}},
 		DNSHealth:          []models.DNSHealthStat{{Namespace: "payments", Pod: "api-1", Name: "db.example", Queries: 10, Responses: 10, Failures: 2, TotalLatencyUS: 3000000, MaxLatencyUS: 1200000}},
-		ConnectionAttempts: []models.ConnectionAttemptStat{{CgroupID: 7, Namespace: "payments", Pod: "api-1", Protocol: "TCP", RemoteIP: "10.0.0.9", RemotePort: 443, Attempts: 30}},
+		ConnectionAttempts: []models.ConnectionAttemptStat{{CgroupID: 7, Namespace: "payments", Pod: "api-1", Protocol: "TCP", RemoteIP: "10.0.0.9", RemotePort: 443, Attempts: 30, Established: new(uint64(2))}},
 	}}
 	r := Build([]models.AgentStatus{a}, 10)
 	if r.Summary.TCPConnections != 2 || r.Summary.TCPRetransmissions != 22 || r.Summary.DNSFailures != 2 || r.Summary.ConnectionAttempts != 30 || r.Summary.EstimatedConnectFailures != 28 {
@@ -136,5 +137,32 @@ func TestAnomalySourceKeyFallsBackToNodeForNodeLevelFindings(t *testing.T) {
 	}
 	if got.SourceKey != "node:node-7" {
 		t.Fatalf("sourceKey=%q, want node:node-7", got.SourceKey)
+	}
+}
+
+// TCPHealth has one row per connection and only the 1000 least healthy are
+// reported, so completed handshakes come from the attempt rows themselves.
+func TestConnectFailuresAreNotCountedFromTheTruncatedFlowList(t *testing.T) {
+	row := func(port uint16, attempts, blocked uint64, established *uint64) models.ConnectionAttemptStat {
+		return models.ConnectionAttemptStat{CgroupID: 7, Protocol: "TCP", RemoteIP: "10.0.0.9", RemotePort: port, Attempts: attempts, Blocked: blocked, Established: established}
+	}
+	build := func(rows ...models.ConnectionAttemptStat) models.NetworkHealthSummary {
+		return Build([]models.AgentStatus{{AgentReport: models.AgentReport{ConnectionAttempts: rows}}}, 10).Summary
+	}
+	failing := func(s models.NetworkHealthSummary) bool {
+		return slices.ContainsFunc(s.Anomalies, func(a models.NetworkHealthAnomaly) bool { return a.Kind == "connect-failure" })
+	}
+
+	if s := build(row(443, 1_000_000, 0, new(uint64(1_000_000)))); s.EstimatedConnectFailures != 0 || s.HealthScore != 100 || failing(s) {
+		t.Fatalf("every handshake completed: %+v", s)
+	}
+	if s := build(row(443, 100, 0, new(uint64(0)))); s.EstimatedConnectFailures != 100 || !failing(s) {
+		t.Fatalf("none completed: %+v", s)
+	}
+	if s := build(row(443, 100, 100, new(uint64(0)))); s.EstimatedConnectFailures != 0 || failing(s) {
+		t.Fatalf("Netra's own denials are not failed handshakes: %+v", s)
+	}
+	if s := build(row(443, 100, 0, nil)); s.EstimatedConnectFailures != 0 || failing(s) {
+		t.Fatalf("an older agent does not measure it: %+v", s)
 	}
 }
