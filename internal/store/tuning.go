@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/zyvorai/netra/internal/models"
+	"github.com/zyvorai/netra/internal/netdiag"
 	"github.com/zyvorai/netra/internal/tuning"
 )
 
@@ -17,7 +18,7 @@ const (
 )
 
 func (s *Store) appendTuningSampleLocked(r models.AgentReport) {
-	if r.Tuning == nil {
+	if r.Tuning == nil && r.NetDiag == nil {
 		delete(s.tuningSamples, r.Node)
 		return
 	}
@@ -25,6 +26,12 @@ func (s *Store) appendTuningSampleLocked(r models.AgentReport) {
 		s.tuningSamples = map[string][]models.TuningSample{}
 	}
 	x := tuning.Sample(r)
+	// The network diagnostics counters share these windows (internal/netdiag).
+	if r.NetDiag != nil {
+		for k, v := range r.NetDiag.Counters {
+			x.Counters[netdiag.SamplePrefix+k] = v
+		}
+	}
 	items := s.tuningSamples[r.Node]
 	if n := len(items); n > 0 && items[n-1].AgentStartedAt.Equal(x.AgentStartedAt) && x.At.Sub(items[n-1].At) < tuningSampleMinInterval {
 		return

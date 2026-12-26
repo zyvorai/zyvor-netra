@@ -376,6 +376,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/ebpf/kernel-network/sparkline", s.auth(http.HandlerFunc(s.ebpfKernelNetworkSparkline)))
 	mux.Handle("GET /api/v1/ebpf/sysctl-audit", s.auth(http.HandlerFunc(s.ebpfSysctlAudit)))
 	mux.Handle("GET /api/v1/tuning", s.auth(http.HandlerFunc(s.tuningAdvisor)))
+	mux.Handle("GET /api/v1/netdiag", s.auth(http.HandlerFunc(s.networkDiagnostics)))
 	mux.Handle("GET /api/v1/ebpf/dns-findings", s.auth(http.HandlerFunc(s.ebpfDNSFindings)))
 	mux.Handle("GET /api/v1/ebpf/scan-findings", s.auth(http.HandlerFunc(s.ebpfScanFindings)))
 	mux.Handle("GET /api/v1/ebpf/ipv6", s.auth(http.HandlerFunc(s.ebpfIPv6Diagnostics)))

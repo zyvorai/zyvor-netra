@@ -1292,6 +1292,9 @@ type AgentReport struct {
 	// Tuning is the tuning advisor's observe-only snapshot; nil from an agent
 	// that does not collect it. See internal/tuning.
 	Tuning *TuningSnapshot `json:"tuning,omitempty"`
+	// NetDiag is the node's network diagnostics snapshot; nil from an agent
+	// that does not collect it. See internal/netdiag.
+	NetDiag *NetDiagSnapshot `json:"netDiag,omitempty"`
 	// NodeResources is a per-node "top"-like snapshot: host CPU/memory/load
 	// average plus per-workload cgroup v2 CPU/memory usage, attributed via
 	// each WorkloadIdentity's already-known CgroupPath rather than a full

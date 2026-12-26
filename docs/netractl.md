@@ -131,6 +131,14 @@ netractl slo lint slo.yaml                                       # validate an O
 
 See [`incident-bundle.md`](incident-bundle.md), [`incident-changes.md`](incident-changes.md) and [`workload-metrics-slo.md`](workload-metrics-slo.md).
 
+## Network diagnostics
+
+```bash
+netractl netdiag 15m --node worker-1   # findings with evidence and what to do; --json for the raw report
+```
+
+See [`network-diagnostics.md`](network-diagnostics.md).
+
 ## Tuning advisor
 
 ```bash
