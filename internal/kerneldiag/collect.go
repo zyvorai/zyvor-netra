@@ -96,6 +96,13 @@ func Collect(root string) models.KernelNetworkSnapshot {
 		out.Counters = append(out.Counters, parseCounters(filepath.Join(root, rel), "/"+rel)...)
 	}
 	sort.Slice(out.Counters, func(i, j int) bool { return out.Counters[i].Name < out.Counters[j].Name })
+	// The live size of netfilter's table, the only number comparable with
+	// nf_conntrack_max. Netra's own BPF conntrack map is a different table.
+	if b, err := os.ReadFile(filepath.Join(root, "proc/sys/net/netfilter/nf_conntrack_count")); err == nil {
+		if v, err := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64); err == nil {
+			out.ConntrackCount = &v
+		}
+	}
 	return out
 }
 

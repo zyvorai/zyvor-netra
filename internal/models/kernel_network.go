@@ -26,6 +26,8 @@ type KernelNetworkCounter struct {
 type KernelNetworkSnapshot struct {
 	Tunables []KernelTunable        `json:"tunables,omitempty"`
 	Counters []KernelNetworkCounter `json:"counters,omitempty"`
+	// ConntrackCount is netfilter's nf_conntrack_count; nil when unreadable.
+	ConntrackCount *uint64 `json:"conntrackCount,omitempty"`
 }
 
 // KernelNetworkFinding connects observed drop/congestion evidence to the

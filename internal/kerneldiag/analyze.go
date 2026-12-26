@@ -222,8 +222,8 @@ func analyzeNode(a models.AgentStatus, window *models.KernelNetworkWindow) []mod
 			Risk:           "Increasing qdisc limits may create bufferbloat; changing qdisc algorithms can alter fairness and latency.",
 		})
 	}
-	if max, ok := numericTunable(tunables["net.netfilter.nf_conntrack_max"]); ok && max > 0 && a.ConntrackEntries >= 0 {
-		used := uint64(a.ConntrackEntries)
+	if max, ok := numericTunable(tunables["net.netfilter.nf_conntrack_max"]); ok && max > 0 && a.KernelNetwork.ConntrackCount != nil {
+		used := *a.KernelNetwork.ConntrackCount
 		if used*100 >= max*75 {
 			sev := "warning"
 			if used*100 >= max*90 {
@@ -231,7 +231,7 @@ func analyzeNode(a models.AgentStatus, window *models.KernelNetworkWindow) []mod
 			}
 			add(models.KernelNetworkFinding{
 				Severity: sev, Layer: "conntrack", Signal: "conntrack table nearing capacity",
-				Evidence:       []string{fmt.Sprintf("conntrack_entries=%d", used), fmt.Sprintf("nf_conntrack_max=%d", max), fmt.Sprintf("utilization_percent=%d", used*100/max)},
+				Evidence:       []string{fmt.Sprintf("nf_conntrack_count=%d", used), fmt.Sprintf("nf_conntrack_max=%d", max), fmt.Sprintf("utilization_percent=%d", used*100/max)},
 				Explanation:    "New tracked flows may fail when the conntrack table reaches its ceiling, affecting NAT and stateful filtering.",
 				Recommendation: "Investigate flow churn and timeouts first. If the entry count is legitimate and memory is available, canary a larger table ceiling and monitor slab memory/hash performance.",
 				Tunable:        "net.netfilter.nf_conntrack_max", SuggestedValue: strconv.FormatUint(max*2, 10), Risk: "Each conntrack entry consumes kernel memory; a larger table can materially increase host memory pressure.",
