@@ -25,7 +25,7 @@ import (
 // (request signatures). Anything added here is a deliberate decision.
 var openRoutes = map[string]bool{
 	"GET /healthz": true, "GET /livez": true, "GET /readyz": true,
-	"POST /api/v1/session": true, "DELETE /api/v1/session": true,
+	"GET /api/v1/session": true, "POST /api/v1/session": true, "DELETE /api/v1/session": true,
 	"GET /metrics": true, "POST /chatops/slack": true, "POST /chatops/teams": true,
 }
 

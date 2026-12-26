@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { bearerCandidates } from '../auth';
-import { openSession } from '../api';
+import { openSession, rememberDays } from '../api';
 import ThemeMenu from './ThemeMenu';
 import KeyHelp from './KeyHelp';
 
@@ -38,7 +38,19 @@ export default function Login({
   const [password, setPassword] = useState('');
   const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const [days, setDays] = useState(0);
   const host = window.location.host || window.location.hostname;
+
+  useEffect(() => {
+    let cancel = false;
+    rememberDays().then((n) => {
+      if (!cancel) setDays(n);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (initialError) setError(initialError);
@@ -67,7 +79,7 @@ export default function Login({
       for (const bearer of candidates) {
         const result = await probeBearer(bearer);
         if (result === 'ok') {
-          if (!(await openSession(bearer))) {
+          if (!(await openSession(bearer, days > 0 && remember))) {
             setError('Could not start a session. Check the URL and try again.');
             return;
           }
@@ -135,6 +147,17 @@ export default function Login({
         <p className="login-hint">
           The username is <code>admin</code>. The password is the controller’s API key (<code>NETRA_API_KEY</code>).
         </p>
+        {days > 0 ? (
+          <label className="login-remember">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} disabled={busy} />
+            <span>
+              Keep me signed in on this device
+              <small>
+                For {days} {days === 1 ? 'day' : 'days'}, until you sign out. Leave it off on a shared computer.
+              </small>
+            </span>
+          </label>
+        ) : null}
         <KeyHelp />
         {error ? (
           <p className="login-error" role="alert" aria-live="assertive">

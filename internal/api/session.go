@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,7 +18,45 @@ import (
 const (
 	sessionCookie = "netra_session"
 	sessionTTL    = 12 * time.Hour
+
+	// DefaultRememberDays is how long "Keep me signed in on this device"
+	// lasts when NETRA_SESSION_REMEMBER_DAYS is not set.
+	DefaultRememberDays = 30
+	maxRememberDays     = 365
 )
+
+// ParseRememberDays reads NETRA_SESSION_REMEMBER_DAYS: unset means the
+// default, 0 switches "Keep me signed in" off. Anything that is not a whole
+// number of days up to a year is an error, and the returned lifetime is zero.
+func ParseRememberDays(v string) (time.Duration, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return DefaultRememberDays * 24 * time.Hour, nil
+	}
+	days, err := strconv.Atoi(v)
+	if err != nil || days < 0 || days > maxRememberDays {
+		return 0, fmt.Errorf("NETRA_SESSION_REMEMBER_DAYS must be a number of days from 0 (off) to %d, got %q", maxRememberDays, v)
+	}
+	return time.Duration(days) * 24 * time.Hour, nil
+}
+
+// rememberLifetime is how long a remembered sign-in would last for this
+// request, or zero when none is offered: switched off, no API key, a plain
+// HTTP connection (the cookie could not be marked Secure), or no state file
+// (a sign-out would be forgotten at the next restart, and the cookie, still
+// correctly signed, would work again).
+func (s *Server) rememberLifetime(r *http.Request) time.Duration {
+	if s.apiKey == "" || !secureRequest(r) || !s.store.Persistent() {
+		return 0
+	}
+	return s.rememberTTL
+}
+
+// sessionInfo tells the sign-in form, before anyone has signed in, whether to
+// offer "Keep me signed in on this device" and for how long.
+func (s *Server) sessionInfo(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"rememberDays": int(s.rememberLifetime(r) / (24 * time.Hour))})
+}
 
 // sessionCreate exchanges a valid API token for an HttpOnly session cookie.
 // The cookie is an expiry plus an HMAC, not the token itself, so the dashboard
@@ -34,7 +73,8 @@ func (s *Server) sessionCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Token string `json:"token"`
+		Token    string `json:"token"`
+		Remember bool   `json:"remember"`
 	}
 	if err := decodeJSON(r, &body, 1<<16); err != nil {
 		errorJSON(w, http.StatusBadRequest, "invalid JSON")
@@ -46,9 +86,15 @@ func (s *Server) sessionCreate(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, http.StatusUnauthorized, "invalid API token")
 		return
 	}
-	raw := s.mintSession(time.Now().Add(sessionTTL))
-	setSessionCookie(w, r, raw, int(sessionTTL.Seconds()))
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	now := time.Now()
+	ttl, raw, remembered := sessionTTL, "", false
+	if keep := s.rememberLifetime(r); body.Remember && keep > 0 {
+		ttl, raw, remembered = keep, s.mintRememberedSession(now, keep), true
+	} else {
+		raw = s.mintSession(now.Add(sessionTTL))
+	}
+	setSessionCookie(w, r, raw, int(ttl.Seconds()))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "remembered": remembered})
 }
 
 // sessionDelete ends the session on the controller too: clearing the browser's
@@ -69,11 +115,24 @@ func (s *Server) sessionDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 // A session cookie is "expiry.nonce.hmac". The nonce keeps two sign-ins in the
-// same second apart, so signing one out does not end the other.
+// same second apart, so signing one out does not end the other. A remembered
+// one is "expiry.nonce.r<issued>.hmac": the signed issue time lets a lowered or
+// switched-off NETRA_SESSION_REMEMBER_DAYS end cookies handed out before.
 func (s *Server) mintSession(exp time.Time) string {
+	return s.sign(sessionPayload(exp))
+}
+
+func (s *Server) mintRememberedSession(issued time.Time, ttl time.Duration) string {
+	return s.sign(sessionPayload(issued.Add(ttl)) + ".r" + strconv.FormatInt(issued.Unix(), 10))
+}
+
+func sessionPayload(exp time.Time) string {
 	nonce := make([]byte, 16)
 	_, _ = rand.Read(nonce) // never fails since Go 1.24
-	payload := strconv.FormatInt(exp.Unix(), 10) + "." + hex.EncodeToString(nonce)
+	return strconv.FormatInt(exp.Unix(), 10) + "." + hex.EncodeToString(nonce)
+}
+
+func (s *Server) sign(payload string) string {
 	return payload + "." + s.sessionMAC(payload)
 }
 
@@ -101,13 +160,21 @@ func (s *Server) sessionValid(r *http.Request) bool {
 		return false
 	}
 	payload, sig := c.Value[:i], c.Value[i+1:]
-	expStr, nonce, ok := strings.Cut(payload, ".")
-	if !ok || nonce == "" {
+	parts := strings.Split(payload, ".")
+	if len(parts) < 2 || len(parts) > 3 || parts[1] == "" {
 		return false
 	}
-	exp, err := strconv.ParseInt(expStr, 10, 64)
-	if err != nil || time.Now().Unix() > exp {
+	now := time.Now().Unix()
+	exp, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || now > exp {
 		return false
+	}
+	if len(parts) == 3 {
+		v, remembered := strings.CutPrefix(parts[2], "r")
+		issued, err := strconv.ParseInt(v, 10, 64)
+		if !remembered || err != nil || s.rememberTTL <= 0 || now > issued+int64(s.rememberTTL/time.Second) {
+			return false
+		}
 	}
 	return subtleConstantEq(sig, s.sessionMAC(payload)) && !s.store.SessionRevoked(sessionID(c.Value))
 }
@@ -116,14 +183,19 @@ func subtleConstantEq(got, want string) bool {
 	return len(got) == len(want) && hmac.Equal([]byte(got), []byte(want))
 }
 
+// secureRequest reports whether the browser reached the console over HTTPS,
+// here or at a proxy in front.
+func secureRequest(r *http.Request) bool {
+	return r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+}
+
 func setSessionCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
-	secure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    value,
 		Path:     "/",
 		HttpOnly: true,
-		Secure:   secure,
+		Secure:   secureRequest(r),
 		SameSite: http.SameSiteStrictMode,
 		MaxAge:   maxAge,
 	})

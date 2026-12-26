@@ -10,6 +10,7 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- feat(web): **Keep me signed in on this device** on the sign-in page, off by default. Ticked, the session lasts 30 days (`auth.rememberDays` / `NETRA_SESSION_REMEMBER_DAYS`, 0 to 365, 0 removes it) instead of 12 hours. The key is still not stored in the browser. It needs HTTPS and a state file; Sign out or rotating the API key ends it (`docs/dashboard-login.md`).
 - feat(web): a **Network diagnostics** page showing the findings of `GET /api/v1/netdiag` with their evidence, hint and commands.
 - feat(netdiag): services with no ready pod, and DNS failures caused by search-suffix expansion (`ndots`), in `GET /api/v1/netdiag` and `netractl netdiag`. No new RBAC (`docs/network-diagnostics.md`).
 - feat(netdiag): read-only node network findings with evidence, a hint and commands Netra never runs: link flaps, errors and negotiation, bond members, tunnel MTU, fragmentation, TCP retransmits and zero window, reverse-path drops, conntrack insert failures, receive CPU imbalance and clock sync. `GET /api/v1/netdiag` and `netractl netdiag`. Upgrade the controller before agents. Tested with fixtures only (`docs/network-diagnostics.md`).

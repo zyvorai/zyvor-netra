@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 import { describe, expect, it } from 'vitest';
 import { afterEach, vi } from 'vitest';
-import { ApiError, api, errorBody, errorMessage, friendlyError, HUBBLE_OFF_MESSAGE } from './api';
+import { ApiError, api, errorBody, errorMessage, friendlyError, HUBBLE_OFF_MESSAGE, openSession, rememberDays } from './api';
 
 describe('errorMessage', () => {
   it('unwraps the controller {"error": …} envelope', () => {
@@ -100,5 +100,27 @@ describe('api() successful bodies', () => {
   it('resolves undefined for an empty 204 instead of throwing', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
     await expect(api('/api/v1/x', { method: 'DELETE' })).resolves.toBeUndefined();
+  });
+});
+
+describe('keep me signed in', () => {
+  const reply = (body: string, type = 'application/json') =>
+    vi.fn().mockResolvedValue(new Response(body, { headers: { 'content-type': type } }));
+
+  it('asks for a remembered session only when told to', async () => {
+    const f = reply('{"ok":true}');
+    vi.stubGlobal('fetch', f);
+    await openSession('k');
+    await openSession('k', true);
+    expect(f.mock.calls.map((c) => JSON.parse(c[1].body))).toEqual([{ token: 'k' }, { token: 'k', remember: true }]);
+  });
+
+  it('offers it only for a positive number of days from the controller', async () => {
+    vi.stubGlobal('fetch', reply('{"rememberDays":30}'));
+    expect(await rememberDays()).toBe(30);
+    for (const [body, type] of [['{"rememberDays":0}', 'application/json'], ['{}', 'application/json'], ['<html>', 'text/html']]) {
+      vi.stubGlobal('fetch', reply(body, type));
+      expect(await rememberDays()).toBe(0);
+    }
   });
 });

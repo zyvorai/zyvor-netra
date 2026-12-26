@@ -91,6 +91,11 @@ func main() {
 		log.Warn("unauthenticated development mode enabled")
 	}
 
+	if _, err := api.ParseRememberDays(os.Getenv("NETRA_SESSION_REMEMBER_DAYS")); err != nil {
+		log.Error("secure startup refused", "reason", err.Error())
+		os.Exit(1)
+	}
+
 	// Refuse a bad mTLS setting now, before anything starts, not on the first agent.
 	if _, _, err := mtls.FromEnv(tlsConfigured()); err != nil {
 		log.Error("secure startup refused", "reason", err.Error())

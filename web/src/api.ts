@@ -1,13 +1,25 @@
 // The dashboard session is an HttpOnly cookie set by the controller.
 // The bearer is not written to localStorage or sessionStorage: those are
 // readable by any script on the page.
-export async function openSession(token: string): Promise<boolean> {
+export async function openSession(token: string, remember = false): Promise<boolean> {
   const r = await fetch('/api/v1/session', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ token }),
+    body: JSON.stringify(remember ? { token, remember } : { token }),
   });
   return r.ok;
+}
+
+/** Days "Keep me signed in on this device" would last; 0 when the controller does not offer it. */
+export async function rememberDays(): Promise<number> {
+  try {
+    const r = await fetch('/api/v1/session', { headers: { Accept: 'application/json' } });
+    if (!r.ok || !(r.headers.get('content-type') || '').includes('application/json')) return 0;
+    const days = (await r.json())?.rememberDays;
+    return Number.isInteger(days) && days > 0 ? days : 0;
+  } catch {
+    return 0;
+  }
 }
 
 export function clearSession(): void {

@@ -41,6 +41,10 @@ auth:
   # Secret across upgrades. helm template and Argo CD cannot read that Secret, so
   # set both, or existingSecret, there.
   allowUnauthenticated: false
+  # Days that "Keep me signed in on this device" lasts on the sign-in page.
+  # 0 removes the option and ends the sign-ins it already made; at most 365.
+  # Needs persistence.enabled and HTTPS, otherwise it is not offered.
+  rememberDays: 30
   existingSecret: ""
   apiKey: ""
   agentKey: ""
