@@ -107,8 +107,8 @@ jobs:
     - name: server.json validates against the registry schema
       run: |
         curl -fsSL -o mcp-publisher.tar.gz \
-          https://github.com/modelcontextprotocol/registry/releases/download/v1.8.1/mcp-publisher_linux_amd64.tar.gz
-        echo "a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc  mcp-publisher.tar.gz" | sha256sum -c -
+          https://github.com/modelcontextprotocol/registry/releases/download/v1.8.42/mcp-publisher_linux_amd64.tar.gz
+        echo "f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694  mcp-publisher.tar.gz" | sha256sum -c -
         tar xzf mcp-publisher.tar.gz mcp-publisher
         ./mcp-publisher validate server.json
   runtime-image:
@@ -120,7 +120,7 @@ jobs:
     - uses: actions/setup-go@v7
       with: {go-version: '1.27.5', cache: true}
     - uses: actions/setup-node@v7
-      with: {node-version: "24", cache: npm, cache-dependency-path: web/package-lock.json}
+      with: {node-version: "26", cache: npm, cache-dependency-path: web/package-lock.json}
     - name: Prebuild the inputs Dockerfile.runtime copies
       run: |
         mkdir -p bin

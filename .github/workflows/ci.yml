@@ -185,7 +185,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
-      with: {node-version: "24", cache: npm, cache-dependency-path: web/package-lock.json}
+      with: {node-version: "26", cache: npm, cache-dependency-path: web/package-lock.json}
     # `ci`, not `install`: build from the lockfile, exactly as the Dockerfile does.
     - run: npm --prefix web ci
     - run: npm --prefix web run typecheck
@@ -197,7 +197,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
-      with: {node-version: "24", cache: npm, cache-dependency-path: website/package-lock.json}
+      with: {node-version: "26", cache: npm, cache-dependency-path: website/package-lock.json}
     - uses: actions/setup-go@v7
       with: {go-version: '1.27.5', cache: true}
     - run: npm --prefix website ci
@@ -789,7 +789,7 @@ jobs:
     # arm64, and everything BPF here (CO-RE drop attribution, the TCP event layouts,
     # listen queues, the packet-level L7 sampler, the OpenSSL uprobes' register
     # layout) was otherwise only ever run on x86_64.
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 25
     steps:
     - uses: actions/checkout@v7
@@ -825,9 +825,9 @@ jobs:
       with: {fetch-depth: 0}
     - uses: actions/setup-go@v7
       with: {go-version: '1.27.5', cache: true}
-    - uses: golangci/golangci-lint-action@v9
+    - uses: golangci/golangci-lint-action@v10
       with:
-        version: v2.15.0
+        version: v2.16.0
         only-new-issues: true
   security:
     # Known-vulnerable dependencies that the code can actually reach. Pinned so a
@@ -848,7 +848,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-python@v7
-      with: {python-version: "3.14"}
+      with: {python-version: "3.15"}
     - name: Python unit tests (min count)
       # Same command locally: make test-python
       run: |
@@ -979,7 +979,7 @@ jobs:
     - uses: actions/setup-go@v7
       with: {go-version: '1.27.5', cache: true}
     - uses: actions/setup-node@v7
-      with: {node-version: "24", cache: npm, cache-dependency-path: web/package-lock.json}
+      with: {node-version: "26", cache: npm, cache-dependency-path: web/package-lock.json}
     - run: npm --prefix web ci
     - run: npm --prefix web run build
     - run: cd web && npx playwright install --with-deps chromium
@@ -1130,10 +1130,10 @@ jobs:
     - run: pip install pyyaml
     - name: Install promtool (pinned, checksum-verified)
       run: |
-        v=3.5.0
+        v=3.17.0
         f=prometheus-${v}.linux-amd64.tar.gz
         curl -fsSL -o "$f" "https://github.com/prometheus/prometheus/releases/download/v${v}/${f}"
-        echo "e811827af26d822afb09a4f28314f61b618b12cff5369835a67f674d8b46f39a  ${f}" | sha256sum -c -
+        echo "9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427  ${f}" | sha256sum -c -
         tar xzf "$f" --strip-components=1 "prometheus-${v}.linux-amd64/promtool"
         sudo install -m 0755 promtool /usr/local/bin/promtool
         promtool --version
@@ -1152,9 +1152,9 @@ jobs:
       with: {go-version: '1.27.5', cache: true}
     - name: Install Loki (pinned, checksum-verified)
       run: |
-        v=3.7.8
+        v=3.7.11
         curl -fsSL -o loki.zip "https://github.com/grafana/loki/releases/download/v${v}/loki-linux-amd64.zip"
-        echo "62aea42c9cba52cd1642b3666ab37019a0ce4c24ab50b07e85dccc8d812f7d61  loki.zip" | sha256sum -c -
+        echo "85063c20203a7c1f24c2eaab3b057ae088a849118a1ee7828351785ce195af79  loki.zip" | sha256sum -c -
         unzip -q loki.zip
         chmod +x loki-linux-amd64
         echo "LOKI_BIN=$PWD/loki-linux-amd64" >> "$GITHUB_ENV"

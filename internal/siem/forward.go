@@ -236,8 +236,3 @@ func NewSince(events []models.AuditEvent, cutoff time.Time) (fresh []models.Audi
 	}
 	return fresh, newest
 }
-
-// Configured reports whether a forwarder would start from env-style fields.
-func (c ForwardConfig) Enabled() bool {
-	return strings.TrimSpace(c.Addr) != ""
-}

@@ -1,4 +1,4 @@
-FROM node:26-bookworm-slim AS web
+FROM node:26-trixie-slim AS web
 WORKDIR /src
 # The lockfile is copied and `npm ci` used so the build resolves exactly what CI
 # tested: an unlocked `npm install` floats @novnc/novnc to a release whose
@@ -10,7 +10,7 @@ COPY web/src ./web/src
 COPY web/public ./web/public
 RUN cd web && npm ci && npm run build
 
-FROM golang:1.27-bookworm AS go
+FROM golang:1.27-trixie AS go
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

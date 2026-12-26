@@ -1,7 +1,7 @@
 # netra-mcp: the stdio MCP server, packaged for the MCP Registry (server.json).
 # Stdlib-only static binary; it talks to a Netra controller over HTTPS and
 # holds no state. Mutating tools stay off unless NETRA_MCP_ALLOW_MUTATIONS=true.
-FROM golang:1.27-bookworm AS go
+FROM golang:1.27-trixie AS go
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

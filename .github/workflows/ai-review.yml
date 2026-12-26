@@ -41,9 +41,10 @@ jobs:
             NOTE="_Note: the diff was truncated to 120 KB; later files were not reviewed._"
           fi
           jq -n --rawfile d diff.txt '{
-            model: "claude-sonnet-5-5",
-            max_tokens: 1500,
-            thinking: {type: "between_tools"},
+            model: "claude-sonnet-5-6",
+            max_tokens: 8000,
+            thinking: {type: "adaptive"},
+            output_config: {effort: "low"},
             messages: [{role: "user", content: ("Review this pull request diff. List only concrete bugs, security issues, and missing tests, citing file and line. Be brief; say \"No issues found\" if clean.\n\n" + $d)}]
           }' > req.json
           curl -sS --fail-with-body https://api.anthropic.com/v1/messages \

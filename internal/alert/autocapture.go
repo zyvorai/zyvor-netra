@@ -116,11 +116,6 @@ func (a *AutoCapture) WithStage(stage StageContextFunc) *AutoCapture {
 	return a
 }
 
-// Enabled reports whether auto-capture is configured on.
-func (a *AutoCapture) Enabled() bool {
-	return a != nil && a.cfg.Enabled
-}
-
 // ShouldTrigger reports whether ev is a critical drop/congestion signal
 // that may start an auto-capture.
 func ShouldTrigger(ev notify.Event) bool {

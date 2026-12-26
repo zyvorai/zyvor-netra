@@ -14,7 +14,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-VERSION=v1.7.0
+VERSION=v1.11.0
 IGNORE_FILE=scripts/govulncheck-ignore.txt
 
 command -v jq >/dev/null || { echo "ci-govulncheck: jq is required" >&2; exit 2; }

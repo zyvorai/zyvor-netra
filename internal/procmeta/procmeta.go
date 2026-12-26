@@ -156,19 +156,6 @@ func (m *Meta) ContainerPID() int {
 	return m.NSpid[len(m.NSpid)-1]
 }
 
-// IsPrivileged reports whether the process holds any capability commonly
-// used to bypass, alter, or observe network policy.
-func (m *Meta) IsPrivileged() bool {
-	return m.Caps.HasAny(
-		"CAP_NET_ADMIN",
-		"CAP_NET_RAW",
-		"CAP_SYS_ADMIN",
-		"CAP_BPF",
-		"CAP_SYS_MODULE",
-		"CAP_SYS_PTRACE",
-	)
-}
-
 // Read loads metadata for pid. Returns ErrNoProcess if the process is gone.
 // Other errors indicate a malformed or unreadable /proc entry.
 //
