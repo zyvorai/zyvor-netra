@@ -186,11 +186,11 @@ func TestRules(t *testing.T) {
 		direction     string
 	}{
 		{"softnet drops", quiet().with("proc/net/softnet_stat", "0000ff 00000064 00000000\n"), "netdev-max-backlog", "2000", "increase"},
-		{"time squeeze", quiet().with("proc/net/softnet_stat", "0000ff 00000000 00000200\n"), "netdev-budget", "600", "increase"},
+		{"time squeeze", quiet().with("proc/net/softnet_stat", "0000ff 00000000 00000800\n"), "netdev-budget", "600", "increase"},
 		{"udp receive", quiet().with("proc/net/snmp", snmp(50, 0, 0, 0)), "rmem-max", "4194304", "increase"},
 		{"udp send", quiet().with("proc/net/snmp", snmp(0, 50, 0, 0)), "wmem-max", "4194304", "increase"},
 		{"udp memory", quiet().with("proc/net/snmp", snmp(0, 0, 9, 0)), "udp-mem", "15000 30000 45000", "increase"},
-		{"tcp prune", quiet().with("proc/net/netstat", netstat(map[string]int{"PruneCalled": 20})), "tcp-rmem", "4096 131072 12582912", "increase"},
+		{"tcp prune", quiet().with("proc/net/netstat", netstat(map[string]int{"RcvPruned": 20})), "tcp-rmem", "4096 131072 12582912", "increase"},
 		{"tcp memory", quiet().with("proc/net/netstat", netstat(map[string]int{"TCPMemoryPressures": 2})), "tcp-mem", "15000 30000 45000", "increase"},
 		{"time wait", quiet().with("proc/net/netstat", netstat(map[string]int{"TCPTimeWaitOverflow": 2})), "tcp-max-tw-buckets", "262144", "increase"},
 		{"listen overflow", quiet().with("proc/net/netstat", netstat(map[string]int{"ListenOverflows": 30, "ListenDrops": 30})), "somaxconn", "8192", "increase"},
@@ -241,6 +241,47 @@ func TestSynCookiesOff(t *testing.T) {
 	r := eval(t, off(), off().with("proc/net/netstat", netstat(map[string]int{"TCPReqQFullDrop": 5})))
 	if !slices.Contains(ids(r), "tcp-syncookies") {
 		t.Fatalf("got %v", ids(r))
+	}
+}
+
+// Counter patterns seen under real load (docs/tuning-advisor.md) that must not
+// turn into the wrong advice.
+func TestCountersThatLoseNothingSuggestNothing(t *testing.T) {
+	for name, after := range map[string]host{
+		"prune and collapse without drops": quiet().with("proc/net/netstat", netstat(map[string]int{"PruneCalled": 1000, "TCPRcvCollapsed": 1000})),
+		"time_squeeze at 7/s":              quiet().with("proc/net/softnet_stat", "0000ff 00000000 000002bc\n"),
+		"ListenDrops with cookies on":      quiet().with("proc/net/netstat", netstat(map[string]int{"ListenDrops": 2000})),
+	} {
+		if got := ids(eval(t, quiet(), after)); len(got) != 0 {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+func TestSendErrorsFromFullNeighbourTableAreNotABufferProblem(t *testing.T) {
+	r := eval(t, quiet(), quiet().with("proc/net/snmp", snmp(0, 184, 0, 0),
+		"proc/net/stat/arp_cache", statTable("entries table_fulls", "00000400 000000b8")))
+	if got := ids(r); !slices.Equal(got, []string{"neigh-gc-thresh"}) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestSynSeverityAndSilentDrops(t *testing.T) {
+	// Every request was answered with a cookie: worth a look, nothing lost.
+	r := eval(t, quiet(), quiet().with("proc/net/netstat", netstat(map[string]int{"TCPReqQFullDoCookies": 5000})))
+	if len(r.Suggestions) != 1 || r.Suggestions[0].Severity != SeverityWarning {
+		t.Fatalf("cookies: %+v", r.Suggestions)
+	}
+	// Cookies off: the kernel counts these only as ListenDrops.
+	off := func() host { return quiet().with("proc/sys/net/ipv4/tcp_syncookies", "0") }
+	r = eval(t, off(), off().with("proc/net/netstat", netstat(map[string]int{"ListenDrops": 2000})))
+	if got := ids(r); !slices.Equal(got, []string{"tcp-max-syn-backlog", "tcp-syncookies"}) {
+		t.Fatalf("cookies off: %v", got)
+	}
+	// Accept-queue overflows count in both counters and are not SYN drops.
+	r = eval(t, off(), off().with("proc/net/netstat", netstat(map[string]int{"ListenDrops": 2000, "ListenOverflows": 2000})))
+	if got := ids(r); !slices.Equal(got, []string{"somaxconn"}) {
+		t.Fatalf("overflow: %v", got)
 	}
 }
 
