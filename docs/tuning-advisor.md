@@ -36,14 +36,14 @@ reports it is `warming` and only current-level (gauge) rules apply.
 | Evidence | Suggestion |
 |---|---|
 | `softnet_stat` dropped rising | raise `net.core.netdev_max_backlog` |
-| `softnet_stat` time_squeeze at 1/s or more | raise `netdev_budget` and `netdev_budget_usecs` |
+| `softnet_stat` time_squeeze at 10/s or more | raise `netdev_budget` and `netdev_budget_usecs` |
 | NIC `rx_missed_errors` / `rx_fifo_errors` rising | raise the RX ring with `ethtool -G` (only up to the hardware maximum) |
-| `Udp.RcvbufErrors` / `SndbufErrors` rising | raise `net.core.rmem_max` / `wmem_max` |
+| `Udp.RcvbufErrors` / `SndbufErrors` rising | raise `net.core.rmem_max` / `wmem_max` (not `wmem_max` while the neighbour table is full, which fails sends the same way) |
 | `Udp.MemErrors`; TCP memory pressure | raise `udp_mem` / `tcp_mem`, only if the new maximum stays within a quarter of RAM |
-| TCP pruned, collapsed or backlog drops (no memory pressure) | raise the maximum of `tcp_rmem` |
+| TCP pruned data or backlog drops (no memory pressure); `PruneCalled` and `TCPRcvCollapsed` alone lose nothing | raise the maximum of `tcp_rmem` |
 | `TCPTimeWaitOverflow` rising | raise `tcp_max_tw_buckets` |
 | `ListenOverflows` rising | raise `somaxconn`, or, if the [listen-queue sampler](listen-queues.md) saw a full listener with a smaller backlog, the application's `listen()` backlog |
-| `TCPReqQFullDrop` / `ReqQFullDoCookies` rising | raise `tcp_max_syn_backlog`; turn `tcp_syncookies` on if it is off |
+| `TCPReqQFullDrop` / `ReqQFullDoCookies` rising (cookies only: warning), or `tcp_syncookies` off and `ListenDrops` beyond `ListenOverflows` | raise `tcp_max_syn_backlog`; turn `tcp_syncookies` on if it is off |
 | conntrack 80% full | raise `nf_conntrack_max`; **lower** `nf_conntrack_tcp_timeout_established` if it is above one day |
 | neighbour `table_fulls` rising, or 90% of `gc_thresh3` | raise the three `gc_thresh` values |
 | `file-nr` 80% of `file-max` | raise `fs.file-max` |
@@ -96,13 +96,27 @@ TCP socket table and `/proc/<pid>/fd` at most every 30 seconds (up to 8192
 processes). The controller keeps up to an hour of counters per node in memory; a
 restart starts again. Upgrade the controller before the agents.
 
-## Not yet validated
+## What has been load-tested
 
-Tested with fixture `/proc` trees and synthetic reports only. It has **not** been run
-on a loaded Linux host. Still to check there: that each counter rises under the load
-it names (softnet drops, listen overflow, conntrack and neighbour table full, ring
-misses), the ethtool ring read on real NIC drivers, the cost of the fd and socket walk
-on a busy node, and whether the thresholds are sensible.
+The collector and rules (`internal/tuning`, not the agent, controller or console)
+were run in a QEMU VM: Linux 7.3 (Alpine `linux-virt`), arm64, 4 vCPUs, traffic
+over loopback, dummy and veth devices, two samples per scenario.
+
+- Rose under the load it names: listen overflow, SYN queue (cookies on and off),
+  UDP receive buffer errors, softnet drops (with RPS on loopback; lowering
+  `netdev_max_backlog` alone produced none), `time_squeeze`, TIME_WAIT overflow,
+  neighbour table full. The conntrack and ephemeral-port gauges were checked at or
+  near their limits.
+- Changed as a result: healthy bulk TCP raised `PruneCalled` about 10/s and
+  `time_squeeze` up to 7/s with no loss, a full neighbour table raised
+  `Udp.SndbufErrors`, and SYN drops with cookies off raised only `ListenDrops`.
+
+**Still unverified:** `SndbufErrors` from a genuinely full send buffer, TCP
+pruned and backlog drops, TCP memory pressure, the open-file gauges,
+`nf.drop`/`nf.early_drop` (that kernel has no `/proc/net/stat/nf_conntrack`), NIC
+ring misses and the ethtool ring read, real NICs, x86_64, the cost of the scan on a
+busy node, and whether the suggested values help a real workload. The thresholds
+come from one small VM, not a fleet.
 
 Meanings of the sysctls were checked against the kernel's
 [`net.rst`](https://docs.kernel.org/admin-guide/sysctl/net.html),

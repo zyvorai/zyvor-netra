@@ -3,7 +3,11 @@
 ## Unreleased
 
 
+- fix(tuning): thresholds corrected after load-testing the counters in a VM (`docs/tuning-advisor.md`): `PruneCalled`/`TCPRcvCollapsed` alone no longer suggest a larger `tcp_rmem`; the `time_squeeze` threshold is 10/s (was 1/s); no `wmem_max` advice while the neighbour table is full; SYN cookies being sent is a warning, not critical; and SYN drops with cookies off, counted only in `ListenDrops`, are now reported.
+
+
 - feat(helm): `agent.hostPID` (default `false`) gives the agent the host PID namespace on its own, so the tuning advisor can check open-file limits and name the network namespace it read. It widens what the privileged agent can see (`docs/tuning-advisor.md`); the advisor page says how to enable it when those checks read unknown.
+
 
 - fix(kernel diagnostics): the "conntrack table nearing capacity" finding compared the size of Netra's own BPF connection map with netfilter's `nf_conntrack_max`. It now uses `nf_conntrack_count`, and says nothing when that cannot be read (including reports from agents older than this fix).
 

@@ -22,8 +22,12 @@ const (
 	// ranks a counter-based finding critical. A heuristic, not a kernel limit.
 	criticalRate = 10.0
 	// squeezeRate is the time_squeeze rate below which the softirq budget is
-	// left alone: an occasional squeeze is normal under bursts.
-	squeezeRate = 1.0
+	// left alone: squeezes are normal under load. A healthy loopback transfer
+	// with no drops reached 7/s on an idle 4-vCPU VM.
+	squeezeRate = 10.0
+	// synDropRate is the rate of otherwise unexplained ListenDrops that, with
+	// SYN cookies off, points at the SYN queue.
+	synDropRate = 1.0
 
 	gaugeWarnPercent     = 80.0
 	gaugeCriticalPercent = 90.0
@@ -703,7 +707,10 @@ func (n *node) sockets() {
 			Tradeoff: "Each socket may then hold more kernel memory, and a slow reader is noticed later. Restart or reconfigure the application so it requests the larger buffer."},
 			rate, 4<<20, 64<<20, "nstat -az UdpRcvbufErrors  # should stop rising")
 	}
-	if ev, rate := n.rising("Udp.SndbufErrors", "Udp6.SndbufErrors"); len(ev) > 0 {
+	// A full neighbour table fails sends with the same ENOBUFS, so the counter
+	// says nothing about the send buffer then; neighbour() covers the cause.
+	full, _ := n.rising("arp.table_fulls", "ndisc.table_fulls")
+	if ev, rate := n.rising("Udp.SndbufErrors", "Udp6.SndbufErrors"); len(ev) > 0 && len(full) == 0 {
 		n.scalar(Suggestion{ID: "wmem-max", Severity: severityFor(rate), Stage: "egress", Tunable: "net.core.wmem_max",
 			Title: "UDP send buffers are filling", Evidence: ev,
 			Why:      "wmem_max caps what an application can request with SO_SNDBUF. A sender outpacing the egress queue will fill any buffer, so check qdisc drops too.",
@@ -731,10 +738,14 @@ func (n *node) sockets() {
 			Why: "udp_mem limits, in pages, what all UDP sockets may queue.", Tradeoff: "More unswappable kernel memory."}, rate)
 	}
 
-	ev, rate := n.rising("TcpExt.TCPBacklogDrop", "TcpExt.TCPRcvQDrop", "TcpExt.RcvPruned", "TcpExt.OfoPruned", "TcpExt.PruneCalled", "TcpExt.TCPRcvCollapsed")
+	// Only discarded data justifies a change. PruneCalled and TCPRcvCollapsed
+	// also rise in healthy bulk transfers that lose nothing, so they are shown
+	// as context and neither trigger nor rank the suggestion.
+	ev, rate := n.rising("TcpExt.TCPBacklogDrop", "TcpExt.TCPRcvQDrop", "TcpExt.RcvPruned", "TcpExt.OfoPruned")
 	// Under memory pressure larger buffers make things worse.
 	if len(ev) > 0 && len(pressureEv) == 0 {
-		n.tcpRmem(ev, rate)
+		context, _ := n.rising("TcpExt.PruneCalled", "TcpExt.TCPRcvCollapsed")
+		n.tcpRmem(append(ev, context...), rate)
 	}
 
 	if ev, rate := n.rising("TcpExt.TCPTimeWaitOverflow"); len(ev) > 0 {
@@ -770,18 +781,36 @@ func (n *node) listen() {
 		overflow2, _ := n.rising("TcpExt.ListenDrops")
 		n.acceptQueue(append(overflow, overflow2...), rate)
 	}
-	syn, synRate := n.rising("TcpExt.TCPReqQFullDrop", "TcpExt.TCPReqQFullDoCookies")
+	// A cookie answers the request, so only drops can make this critical.
+	syn, _ := n.rising("TcpExt.TCPReqQFullDrop", "TcpExt.TCPReqQFullDoCookies")
+	_, synRate := n.rising("TcpExt.TCPReqQFullDrop")
+	cookies, cookiesOK := n.sysctl("net.ipv4.tcp_syncookies")
+	cookiesOff := cookiesOK && cookies == 0
+	title := "Half-open (SYN) queue is full"
+	why := "tcp_max_syn_backlog limits, per listener, connection requests not yet acknowledged by the client. somaxconn and the application's backlog cap it too. A SYN flood produces the same counters."
+	// With cookies off the kernel also refuses new peers once the SYN queue is
+	// three quarters full, counting only ListenDrops.
+	if cookiesOff && n.seconds > 0 && n.d["TcpExt.ListenDrops"] > n.d["TcpExt.ListenOverflows"] {
+		extra := float64(n.d["TcpExt.ListenDrops"]-n.d["TcpExt.ListenOverflows"]) / n.seconds
+		if extra >= synDropRate {
+			if len(syn) == 0 {
+				title = "Connection requests are dropped with SYN cookies off"
+				why += " With SYN cookies off, a filling SYN queue drops requests that only ListenDrops counts; other causes of ListenDrops are possible."
+			}
+			syn = append(syn, n.counter("TcpExt.ListenDrops"))
+			synRate += extra
+		}
+	}
 	if len(syn) == 0 {
 		return
 	}
 	n.scalar(Suggestion{ID: "tcp-max-syn-backlog", Severity: severityFor(synRate), Stage: "accept", Tunable: "net.ipv4.tcp_max_syn_backlog",
-		Title: "Half-open (SYN) queue is full", Evidence: syn,
-		Why:      "tcp_max_syn_backlog limits, per listener, connection requests not yet acknowledged by the client. somaxconn and the application's backlog cap it too. A SYN flood produces the same counters.",
+		Title: title, Evidence: syn, Why: why,
 		Tradeoff: "Each request holds memory, and a larger queue does not stop a flood."},
-		synRate, 4096, 65536, "nstat -az TcpExtTCPReqQFullDrop TcpExtTCPReqQFullDoCookies")
-	if v, ok := n.sysctl("net.ipv4.tcp_syncookies"); ok && v == 0 {
+		synRate, 4096, 65536, "nstat -az TcpExtListenDrops TcpExtTCPReqQFullDrop TcpExtTCPReqQFullDoCookies")
+	if cookiesOff {
 		key := "net.ipv4.tcp_syncookies"
-		n.add(Suggestion{ID: "tcp-syncookies", Severity: SeverityWarning, Stage: "accept", Kind: "sysctl", Tunable: key, Scope: ScopeNetNS,
+		n.add(Suggestion{ID: "tcp-syncookies", Severity: SeverityWarning, Stage: "accept", Kind: "sysctl", Tunable: key, Scope: scopeOfSysctl(key),
 			Title: "SYN cookies are off while the SYN queue overflows", Current: "0", Suggested: "1", Direction: "increase", Evidence: syn,
 			Why:      "With cookies the kernel can still answer when the SYN queue is full.",
 			Tradeoff: "A fallback, not capacity: connections made through cookies can lose TCP options.",
