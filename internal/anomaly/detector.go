@@ -379,3 +379,12 @@ func (d *Detector) Run(ctx context.Context, db *tsdb.DB) {
 		}
 	}
 }
+
+// Stats returns detector counters.
+func (d *Detector) Stats() Stats {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	st := d.stats
+	st.Models = len(d.models)
+	return st
+}
