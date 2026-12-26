@@ -6,7 +6,7 @@ import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import Sparkline from '../components/Sparkline';
 import ErrorNote from '../components/ui/ErrorNote';
-import { evidenceText, gaugeTone, stageState, type Suggestion, type TuningNode, type TuningReport } from '../lib/tuning';
+import { evidenceText, gaugeTone, needsHostPID, stageState, type Suggestion, type TuningNode, type TuningReport } from '../lib/tuning';
 import '../styles/tuning.css';
 
 const WINDOWS = ['5m', '15m', '1h'];
@@ -115,6 +115,13 @@ function NodeView({ n }: { n: TuningNode }) {
             </div>
           ))}
         </div>
+        {needsHostPID(n) && (
+          <p className="kit-caption" role="note">
+            Open-file limits and the network namespace check are unknown because the agent does not run in the host PID namespace. To enable them with Helm:{' '}
+            <code>helm upgrade netra ./helm/netra --reuse-values --set agent.hostPID=true</code>. This lets the privileged agent see every process on the node,
+            including their environment variables; read docs/tuning-advisor.md first.
+          </p>
+        )}
       </section>
 
       <section className="card span3">
