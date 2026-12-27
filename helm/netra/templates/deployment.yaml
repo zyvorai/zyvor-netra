@@ -299,6 +299,10 @@ spec:
           value: {{ .Values.ai.baseURL | quote }}
         - name: NETRA_AI_MODEL
           value: {{ .Values.ai.model | quote }}
+        {{- if .Values.ai.explainFaults }}
+        - name: NETRA_AI_EXPLAIN_FAULTS
+          value: "true"
+        {{- end }}
         {{- if .Values.ai.existingSecret }}
         - name: NETRA_AI_API_KEY
           valueFrom:

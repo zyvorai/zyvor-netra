@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PagePulse from '../components/kit/PagePulse';
 import ErrorNote from '../components/ui/ErrorNote';
+import ExplainFaults from '../components/ExplainFaults';
 import { allFindings, headline, type NetDiagFinding, type NetDiagReport } from '../lib/netdiag';
 import '../styles/tuning.css';
 
@@ -116,6 +117,7 @@ export default function NetDiag() {
           </select>
         </label>
       </div>
+      <ExplainFaults window={window} />
       {data && (data.cluster.length > 0 || data.clusterUnknown.length > 0) && (
         <section className="card span3">
           <p className="eyebrow">CLUSTER</p>

@@ -243,6 +243,12 @@ It does **not** contain:
 The provider system prompt repeats those boundaries and forbids
 inventing counters or recommending unbounded enforce mode.
 
+## Network fault overview
+
+`GET /api/v1/netdiag/explain?rewrite=true` can use the same provider, but only when
+`NETRA_AI_EXPLAIN_FAULTS=true` is also set. It sends redacted findings, not the
+snapshot above. See [network diagnostics](network-diagnostics.md#optional-ai-overview).
+
 ## Safety
 
 - Observe-first: briefs never flip `mode=enforce`.

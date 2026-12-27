@@ -19,27 +19,43 @@ import (
 // the commands in the answer are text for the operator
 // (docs/network-diagnostics.md).
 func (s *Server) networkDiagnostics(w http.ResponseWriter, r *http.Request) {
+	window, ok := diagnosticsWindow(w, r)
+	if !ok {
+		return
+	}
+	report, _ := s.netDiagReport(r, window)
+	writeJSON(w, http.StatusOK, report)
+}
+
+// diagnosticsWindow reads ?window=, answering 400 itself when it is invalid.
+func diagnosticsWindow(w http.ResponseWriter, r *http.Request) (time.Duration, bool) {
 	window := 5 * time.Minute
 	if raw := strings.TrimSpace(r.URL.Query().Get("window")); raw != "" {
 		parsed, err := time.ParseDuration(raw)
 		if err != nil || parsed < 30*time.Second || parsed > time.Hour {
 			errorJSON(w, http.StatusBadRequest, "window must be a duration from 30s to 1h")
-			return
+			return 0, false
 		}
 		window = parsed
 	}
+	return window, true
+}
+
+// netDiagReport also returns the agents it evaluated, narrowed by ?node=.
+func (s *Server) netDiagReport(r *http.Request, window time.Duration) (netdiag.Report, []models.AgentStatus) {
 	agents := s.store.AgentStatuses(time.Now(), s.agentStaleAfter)
-	if node := r.URL.Query().Get("node"); node != "" {
+	node := r.URL.Query().Get("node")
+	if node != "" {
 		agents = slices.DeleteFunc(agents, func(a models.AgentStatus) bool { return a.Node != node })
 	}
 	report := netdiag.Build(agents, func(node string) []models.TuningSample {
 		return s.store.TuningSamples(node, window)
 	})
 	// Cluster-wide checks are left out when one node was asked for.
-	if r.URL.Query().Get("node") == "" {
+	if node == "" {
 		s.clusterDiagnostics(r.Context(), &report)
 	}
-	writeJSON(w, http.StatusOK, report)
+	return report, agents
 }
 
 func (s *Server) clusterDiagnostics(ctx context.Context, report *netdiag.Report) {
