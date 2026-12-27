@@ -135,6 +135,7 @@ See [`incident-bundle.md`](incident-bundle.md), [`incident-changes.md`](incident
 
 ```bash
 netractl netdiag 15m --node worker-1   # findings with evidence and what to do; --json for the raw report
+netractl netdiag explain              # the same faults in plain words: cause, what to try, verify, undo
 ```
 
 See [`network-diagnostics.md`](network-diagnostics.md).

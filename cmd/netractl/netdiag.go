@@ -19,6 +19,9 @@ import (
 // netdiagCmd is `netractl netdiag [WINDOW] [--node NAME] [--json]`. It only
 // reads: the commands it prints are for the operator to run.
 func netdiagCmd(args []string) error {
+	if len(args) > 0 && args[0] == "explain" {
+		return netdiagExplainCmd(args[1:])
+	}
 	q := url.Values{}
 	asJSON := false
 	for i := 0; i < len(args); i++ {

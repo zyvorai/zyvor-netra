@@ -53,6 +53,64 @@ The DNS check assumes the cluster domain `cluster.local`. Its counters are cumul
 not windowed, and it sees only the lookups Netra captures (plain UDP). A name of a pod
 behind a headless service in another namespace can match it too.
 
+## Faults in plain words
+
+```bash
+netractl netdiag explain                      # 5 minute window, every node
+netractl netdiag explain 15m --node worker-1  # 30s to 1h
+netractl netdiag explain --json
+```
+
+`GET /api/v1/netdiag/explain?window=5m&node=worker-1`, or **Explain the faults** on
+the Network diagnostics page. It adds no collector: it explains what these checks,
+the [tuning advisor](tuning-advisor.md) and [drop attribution](drop-info.md) already
+measure. It needs no model. Scoped principals are refused.
+
+Each explanation has what is wrong, how we know (the measurement), the likely cause
+with a confidence, a check, a command or setting to try, how to verify and how to
+undo. Where the evidence does not identify a change, none is offered and the text
+says so. Where there is no undo command, it says that too.
+
+| Confidence | Meaning for the likely cause |
+|---|---|
+| `high` | the measurement itself identifies it |
+| `medium` | the usual cause of this measurement; others are possible |
+| `low` | only a symptom was measured |
+
+| Timing | Meaning |
+|---|---|
+| `window` | a counter rose during the window |
+| `current` | a value in the latest report |
+| `since-start` | a running total (the DNS check): it may no longer be happening |
+
+**Drop reasons** are explained only from their change between the first and last
+report in the window. The sensor's totals run since it attached, so a large total
+that did not move produces nothing, and nothing is said until a node has two
+reports with drop counts. A reason needs at least 10 drops in the window (a
+heuristic). Explained: netfilter, no socket, checksum, neighbour, packet too big,
+no route, reverse path and packet-filter drops. Other reasons that rose are named
+under `notChecked`. Example connections shown with a reason are from the running
+total and are labelled so. TCP connect-failure counters are not used.
+
+`notChecked` lists stale agents, warming windows, unreadable sources and sensors
+that are off. An empty list of explanations is not a statement that the network is
+healthy.
+
+### Optional AI overview
+
+Off by default, and a provider key set for [Ask Netra](ai.md) does not turn it on.
+It needs both `NETRA_AI_API_KEY` and `NETRA_AI_EXPLAIN_FAULTS=true` on the
+controller (Helm: `ai.enabled=true` and `ai.explainFaults=true`), and then a request
+with `rewrite=true` (`netractl netdiag explain --rewrite`, or the button on the
+page). It uses the same OpenAI-compatible provider and settings.
+
+The model is sent, for at most 20 explanations: the check ID, severity, confidence,
+timing, a sentence written by Netra, and counter names with how much they rose. It
+is never sent node, interface, service, workload, process or DNS names, addresses,
+ports, evidence text or commands, and there is no setting to add them. Its answer is
+shown beside the explanations, marked unverified, and nothing is parsed from it or
+run. If it fails, the explanations are unchanged.
+
 ## What is covered elsewhere
 
 | Question | Where |

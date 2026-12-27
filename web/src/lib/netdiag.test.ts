@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allFindings, headline, type NetDiagNode, type NetDiagReport } from './netdiag';
+import { allFindings, explainHeadline, headline, type ExplainReport, type NetDiagNode, type NetDiagReport } from './netdiag';
 
 const node = (over: Partial<NetDiagNode> = {}): NetDiagNode => ({ node: 'n', warming: false, windowSeconds: 300, findings: [], unknown: [], ...over });
 const report = (over: Partial<NetDiagReport> = {}): NetDiagReport => ({ nodes: [node()], cluster: [], clusterUnknown: [], limitations: [], ...over });
@@ -16,5 +16,13 @@ describe('netdiag helpers', () => {
     expect(headline(report({ nodes: [node({ warming: true })] }))).toMatch(/Warming/);
     expect(headline(report({ nodes: [node({ unknown: ['softnet_stat'] })] }))).toMatch(/could be read/);
     expect(headline(report())).toMatch(/No network problem/);
+  });
+});
+
+describe('explainHeadline', () => {
+  const report = (over: Partial<ExplainReport> = {}): ExplainReport => ({ windowSeconds: 300, explanations: [], notChecked: [], limitations: [], rewriteAvailable: false, ...over });
+  it('does not call an unchecked network healthy', () => {
+    expect(explainHeadline(report({ notChecked: ['n1: stale'] }))).toBe('No fault to explain in what could be read.');
+    expect(explainHeadline(report())).toBe('No fault found by these checks.');
   });
 });

@@ -81,6 +81,9 @@ ai:
   # Existing secret (keys: api-key) — never commit the key into values.
   existingSecret: ""
   apiKey: ""
+  # Also let GET /api/v1/netdiag/explain?rewrite=true send redacted fault
+  # findings (no addresses or names) to the provider. Needs enabled and a key.
+  explainFaults: false
 # Optional OTLP/HTTP push to an OpenTelemetry collector. Off by default.
 # Pushes metrics (the same series /metrics serves), audit events as logs, and
 # block/deny events as spans. Leader-only in HA. `endpoint` is the collector's

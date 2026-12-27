@@ -64,6 +64,7 @@ func helpSections() []helpSection {
 				{"security beacons [--window 24h --min-score 0.8]", "Pod-to-peer egress that repeats at a steady interval in flow history"},
 				{"tuning [WINDOW] [--node NAME] [--json]", "Kernel tuning suggestions from drop evidence (never applied)"},
 				{"netdiag [WINDOW] [--node NAME] [--json]", "Node network findings with evidence and what to do (read-only)"},
+				{"netdiag explain [WINDOW] [--node NAME] [--rewrite] [--json]", "Network faults in plain words: cause, confidence, what to try, verify, undo"},
 				{"capacity forecast [--window 1h]", "Conntrack and ephemeral-port exhaustion forecast per node"},
 				{"intel history|rollback REVISION", "Inspect or restore a retained threat-feed revision"},
 				{"ebpf sysctl-audit | dns-findings | scan-findings", "Hardening + detectors"},
