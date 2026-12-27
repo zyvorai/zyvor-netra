@@ -52,6 +52,10 @@ func TestDNSSearchExpansion(t *testing.T) {
 		"kubernetes.default.svc.cluster.local":  false,
 		"web.other.svc.shop.svc.cluster.local":  false,
 		"api.github.com":                        false,
+		// Already in-cluster names with another suffix appended.
+		"kubernetes.default.svc.other.svc.cluster.local":           false,
+		"hubble-relay.kube-system.svc.cluster.local.cluster.local": false,
+		"web.other.svc.cluster.local.shop.svc.cluster.local":       false,
 	} {
 		if got := expandedName(name, "shop"); got != want {
 			t.Errorf("%s: %v", name, got)

@@ -96,10 +96,22 @@ func expandedName(name, namespace string) bool {
 	suffixes = append(suffixes, ".svc.cluster.local", ".cluster.local")
 	for _, s := range suffixes {
 		if rest, ok := strings.CutSuffix(name, s); ok {
-			return strings.Count(rest, ".") >= 2 && !strings.HasSuffix(rest, ".svc")
+			return strings.Count(rest, ".") >= 2 && !clusterName(rest)
 		}
 	}
 	return false
+}
+
+// clusterName reports whether rest, what is left after removing a search
+// suffix, was already an in-cluster name. It may still end in the querying
+// pod's namespace, which is unknown when the lookup is unattributed.
+func clusterName(rest string) bool {
+	inside := func(n string) bool { return strings.HasSuffix(n, ".svc") || strings.HasSuffix(n, ".cluster.local") }
+	if inside(rest) {
+		return true
+	}
+	i := strings.LastIndexByte(rest, '.')
+	return i > 0 && inside(rest[:i])
 }
 
 // dnsFindings reports workloads whose failed lookups are search-suffix
