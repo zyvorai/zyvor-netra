@@ -13,5 +13,6 @@ Every claim on the social card is one the [product brochure](../sales/brochure/R
 Licence wording follows `LICENSE`: the Zyvor Production Licence v2.0; a commercial license is required beyond the free grants of the [Free Use Addendum](https://github.com/zyvorai/zyvor-netra/blob/main/FREE-USE-ADDENDUM.md) for production use.
 
 The dark hero (`netra-hero-dark.html` / `.jpg`) carries a dedication to Kerala and Thiruvananthapuram (English and Malayalam), a gold kasavu border along the bottom edge, and Malayalam letters mixed into the code rain.
+The README's animated hero (`netra-hero.gif`) is the same page with `hero-motion.js` moving every part in a 4-second loop: `./docs/social/build-hero-gif.sh` (Google Chrome and ffmpeg).
 The hero eye is drawn Kerala style: heavy kohl with a winged tail, a gold-ringed iris with a ring of hex all the way round, a bindi, and a gold line-art backwater scene (palms and a kettuvallam houseboat) along the left.
 The 16:9 card and the three README cards share the Kerala backwater scene (sunset, palms, a lit kettuvallam and its reflection) from `kerala-scene.js`, which draws it from a fixed seed. The README cards render 142 px taller than before to make room for it.
