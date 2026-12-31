@@ -43,6 +43,10 @@ A start for a node no agent has reported is refused with 404 (`no agent has repo
 
 `maxPps` is capped at 100000 (larger values are refused with 400), and at most 25 sessions can be active cluster-wide; the limit is enforced atomically, so simultaneous starts cannot exceed it.
 
+## Which interfaces are captured
+
+A capture listens on `agent.interfaces` (`NETRA_INTERFACES`). When that is empty, the default, it listens on the node's default-route uplinks. Traffic that does not cross them, such as between two pods on one node, is not recorded, and behind an overlay CNI the uplink sees pod traffic only inside the tunnel. The start response lists the interfaces in `interfaces`. If there is none to use (no default route, or the eBPF programs did not attach), the request is refused with 409.
+
 ## Failure behavior
 
 When a session explicitly requests a backend the node can't provide (an AF_PACKET `CAP_NET_RAW` probe failure, or an eBPF `capture_spec` map that isn't attached), the agent does not silently fall back to the other backend or do nothing — it records the failure and surfaces it the same way a missing fast-path map is already surfaced: folded into `AgentReport.MissingMaps` (e.g. `"afpacket:CAP_NET_RAW"`, `"ebpf:capture_spec map unavailable"`), visible on the node's health data. This reuses the existing node-health channel rather than adding a second one for what's fundamentally the same "requested capability unavailable on this node" category.

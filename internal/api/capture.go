@@ -290,12 +290,24 @@ func (s *Server) captureStart(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, http.StatusNotFound, "no agent has reported for node "+node)
 		return
 	}
+	ifs := s.store.CaptureInterfaces(node, spec.Backend)
+	if len(ifs) == 0 {
+		errorJSON(w, http.StatusConflict, models.NoCaptureInterface(node, spec.Backend))
+		return
+	}
 	spec, ok := s.store.TrySetCapture(spec, actor(r), maxConcurrentCaptures)
 	if !ok {
 		errorJSON(w, http.StatusTooManyRequests, "too many concurrent captures already active cluster-wide")
 		return
 	}
-	writeJSON(w, 200, spec)
+	writeJSON(w, 200, startedCapture{spec, ifs})
+}
+
+// startedCapture tells the caller which interfaces the capture listens on:
+// traffic that does not cross them is not recorded.
+type startedCapture struct {
+	models.CaptureSpec
+	Interfaces []string `json:"interfaces"`
 }
 
 // captureBulkStart handles POST /api/v1/capture/bulk — start the same
@@ -319,10 +331,11 @@ func (s *Server) captureBulkStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	type nodeResult struct {
-		Node  string              `json:"node"`
-		OK    bool                `json:"ok"`
-		Spec  *models.CaptureSpec `json:"spec,omitempty"`
-		Error string              `json:"error,omitempty"`
+		Node       string              `json:"node"`
+		OK         bool                `json:"ok"`
+		Spec       *models.CaptureSpec `json:"spec,omitempty"`
+		Interfaces []string            `json:"interfaces,omitempty"`
+		Error      string              `json:"error,omitempty"`
 	}
 	results := make([]nodeResult, 0, len(x.Nodes))
 	for _, node := range x.Nodes {
@@ -339,12 +352,17 @@ func (s *Server) captureBulkStart(w http.ResponseWriter, r *http.Request) {
 			results = append(results, nodeResult{Node: node, Error: "no agent has reported for node " + node})
 			continue
 		}
+		ifs := s.store.CaptureInterfaces(node, spec.Backend)
+		if len(ifs) == 0 {
+			results = append(results, nodeResult{Node: node, Error: models.NoCaptureInterface(node, spec.Backend)})
+			continue
+		}
 		started, ok := s.store.TrySetCapture(spec, actor(r), maxConcurrentCaptures)
 		if !ok {
 			results = append(results, nodeResult{Node: node, Error: "too many concurrent captures already active cluster-wide"})
 			continue
 		}
-		results = append(results, nodeResult{Node: node, OK: true, Spec: &started})
+		results = append(results, nodeResult{Node: node, OK: true, Spec: &started, Interfaces: ifs})
 	}
 	writeJSON(w, 200, map[string]any{"results": results})
 }

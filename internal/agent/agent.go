@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -100,7 +101,9 @@ type Agent struct {
 	// session (nil/nil when none): activeCapture lets applyCapture no-op on
 	// an unchanged desired spec instead of restarting the stream every
 	// tick, and captureCancel stops the streaming goroutine on change/stop.
-	captureObject     string
+	captureObject string
+	// captureAttached lists the interfaces the eBPF capture programs are on.
+	captureAttached   []string
 	captureCollection *ebpf.Collection
 	// tlsfpObject/tlsfpCollection are the standalone ClientHello sampler
 	// (bpf/netra_tlsfp.c) — own verifier budget so JA3 works even when
@@ -912,6 +915,9 @@ func (a *Agent) attachCapture(ifs []string) error {
 		return nil
 	}
 	a.captureCollection = coll
+	// With no TC interfaces configured (the default beside a CNI), capture on
+	// the uplinks: these programs only observe.
+	ifs = a.captureInterfaces()
 	for _, name := range captureMapNames {
 		if m := coll.Maps[name]; m != nil {
 			p := filepath.Join(a.pinPath, name)
@@ -954,9 +960,23 @@ func (a *Agent) attachCapture(ifs []string) error {
 			}
 			a.links = append(a.links, lnk)
 			a.hooks = append(a.hooks, h.name+":"+name)
+			if !slices.Contains(a.captureAttached, name) {
+				a.captureAttached = append(a.captureAttached, name)
+			}
 		}
 	}
 	return nil
+}
+
+// captureInterfaces is where a capture listens: the agent interfaces, else the
+// default-route uplinks.
+func (a *Agent) captureInterfaces() []string {
+	if len(a.interfaces) > 0 {
+		return a.interfaces
+	}
+	route4, _ := os.ReadFile("/proc/net/route")
+	route6, _ := os.ReadFile("/proc/net/ipv6_route")
+	return defaultRouteInterfaces(string(route4), string(route6))
 }
 
 var tlsfpMapNames = []string{"tls_hello_events", "tls_hello_rate"}
@@ -1334,7 +1354,7 @@ func (a *Agent) syncAndReport(ctx context.Context) error {
 	netlinkReport, commitNetlink := a.readNetlink()
 	bpfAttachReport, commitBPFAttach := a.readBPFAttach(time.Now().UTC())
 	rep := models.AgentReport{
-		Node: a.node, Mode: cfg.Mode, Interfaces: a.interfaces, XDPInterfaces: a.xdpInterfaces,
+		Node: a.node, Mode: cfg.Mode, Interfaces: a.interfaces, Capture: &models.CaptureTargets{Interfaces: a.captureInterfaces(), EBPFInterfaces: a.captureAttached}, XDPInterfaces: a.xdpInterfaces,
 		Hooks: append([]string(nil), a.hooks...), CgroupPath: a.cgroupPath, Standalone: true,
 		Stats: stats, TCPHealth: tcpHealth, TCPPressure: tcpPressure, ConnectLatency: connectLatency,
 		TCPSignals: tcpSignals, DNSHealth: dnsHealth, TLSMetadata: tlsMeta, TLSFingerprints: a.drainTLSFingerprints(200), HTTPMetadata: httpMeta, HTTPStatus: httpStatus,
@@ -3636,7 +3656,7 @@ func (a *Agent) startCaptureStream(parentCtx context.Context, desired models.Cap
 			a.captureBackendErr = "afpacket:CAP_NET_RAW"
 			return fmt.Errorf("AF_PACKET capture unavailable on this node (CAP_NET_RAW probe failed)")
 		}
-		sess, err := afcapture.Open(ctx, a.interfaces, value)
+		sess, err := afcapture.Open(ctx, a.captureInterfaces(), value)
 		if err != nil {
 			cancel()
 			a.captureBackendErr = "afpacket:" + err.Error()
@@ -3649,6 +3669,11 @@ func (a *Agent) startCaptureStream(parentCtx context.Context, desired models.Cap
 			cancel()
 			a.captureBackendErr = "ebpf:capture_events map unavailable"
 			return fmt.Errorf("capture_events map unavailable (packet-capture engine not attached on this node)")
+		}
+		if len(a.captureAttached) == 0 {
+			cancel()
+			a.captureBackendErr = "ebpf:no interface attached"
+			return fmt.Errorf("packet capture is not attached to any interface on this node")
 		}
 		rb, err := newRingbufCaptureBackend(m, a.log)
 		if err != nil {

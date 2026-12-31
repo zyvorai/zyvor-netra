@@ -1179,6 +1179,7 @@ type AgentReport struct {
 	Node               string                  `json:"node"`
 	Mode               string                  `json:"mode"`
 	Interfaces         []string                `json:"interfaces"`
+	Capture            *CaptureTargets         `json:"capture,omitempty"`
 	XDPInterfaces      []string                `json:"xdpInterfaces,omitempty"`
 	Hooks              []string                `json:"hooks,omitempty"`
 	CgroupPath         string                  `json:"cgroupPath,omitempty"`
