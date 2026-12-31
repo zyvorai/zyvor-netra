@@ -3,22 +3,37 @@
 Operator CLI details (PATH install, self-signed TLS, `~/.netra`):
 [`docs/netractl.md`](docs/netractl.md).
 
-## Path A — Helm on an existing Cilium cluster
+## Path A — Helm on an existing cluster
+
+Any CNI; Cilium is not needed. You need `git`, `kubectl`, Helm 3.14 or newer and
+a kubeconfig; the [README](README.md#quickstart) shows how to install Helm and
+how to point it at K3s.
+
+```bash
+git clone --branch v0.35.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
+helm upgrade --install netra ./helm/netra \
+  --namespace netra-system --create-namespace
+kubectl -n netra-system rollout status deploy/netra --timeout=5m
+kubectl -n netra-system port-forward svc/netra 30870:30870
+```
+
+The chart generates the keys on the first install and keeps them when you run it
+again. On a headless server, reach the port-forward with
+`ssh -L 30870:127.0.0.1:30870 user@server` from your own machine, or see the
+[README](README.md#quickstart) for a NodePort.
+
+In a second terminal, `curl -skf https://127.0.0.1:30870/livez` checks the
+controller. For the CLI, build `netractl` from source (releases carry no
+binaries; this needs Go, see [Install](docs/install.md#dependencies)):
 
 ```bash
 make install   # netractl → /usr/local/bin
-
-netractl install --namespace netra-system
-# or:
-helm upgrade --install netra ./helm/netra \
-  --namespace netra-system --create-namespace \
-  --set auth.apiKey="$(openssl rand -hex 32)" \
-  --set auth.agentKey="$(openssl rand -hex 32)"
-
-kubectl -n netra-system port-forward svc/netra 30870:30870
-curl -skf https://127.0.0.1:30870/livez
+export NETRA_API_KEY="$(kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d)"
 netractl status
 ```
+
+With netractl 0.35.0, run `netractl install` only for the first install: running
+it again replaces the keys.
 
 Open the UI at `https://127.0.0.1:30870` (self-signed TLS by default) and sign in as `admin` with this install's API key as the password (`kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo`). Nav: **Overview**, **Pods**, **VMs**, **Network Health**, **Path Diagnostics**, **Drop Diagnostics**, **L7 Metadata**, **Surfaces**, **Features**, **Insights**, **Policies**, **Live flows**, **eBPF**, **Audit**.
 
@@ -31,12 +46,12 @@ Open the UI at `https://127.0.0.1:30870` (self-signed TLS by default) and sign i
 - **Live flows** — Hubble stream plus `flows/summary` aggregates (verdicts, top destinations).
 - **eBPF** — observe/enforce lease, scope, deny rules, workloads, topology.
 
-## Path B — Remote full stack (K3s + Cilium + Netra)
+## Path B — Remote full stack (K3s + Netra)
 
-SSH host gets K3s (or uses existing), Cilium with Hubble Relay, then Netra via Helm. Also installs `netractl` on PATH and writes `~/.netra/env` for self-signed NodePort access:
+A host with no cluster gets K3s and Cilium with Hubble Relay, then Netra via Helm. A K3s that already runs another CNI keeps it, and Netra is installed without the Cilium integration. The images are built from your checkout. Also installs `netractl` on PATH and writes `~/.netra/env` for self-signed NodePort access:
 
 ```bash
-./scripts/deploy-remote.sh HOST USER --k8s
+./scripts/deploy-remote.sh HOST USER          # --k8s: only deploy to the K3s already there
 # on the host:
 netractl status
 # if the pod did not pick up a same-tag image rebuild:

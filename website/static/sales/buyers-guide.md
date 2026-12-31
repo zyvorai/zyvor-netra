@@ -11,7 +11,7 @@ deck and brochure in this folder.
 | This guide | Evaluation narrative + P0–P5 feature map |
 | Technical catalog | [`../p0-p5-surfaces.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/p0-p5-surfaces.md) |
 
-Web downloads: https://zyvorai.github.io/netra/resources
+Web downloads: https://zyvorai.github.io/zyvor-netra/resources
 
 ---
 
@@ -159,6 +159,6 @@ Same cluster is allowed; do not dual-own long-lived deny. Details:
 
 - Sales: sales@zyvor.dev  
 - Product site: https://zyvor.dev/netra  
-- Docs / downloads: https://zyvorai.github.io/netra/resources  
+- Docs / downloads: https://zyvorai.github.io/zyvor-netra/resources  
 
 © 2026 Zyvor · Zyvor Production Licence v2.0

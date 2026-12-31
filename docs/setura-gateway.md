@@ -12,49 +12,90 @@ goes through Setura.
 
 ## Install the gateway
 
-The cluster needs the Gateway API CRDs and the Setura controller (GatewayClass
-`setura`, controller `zyvor.dev/setura-gateway`):
+The cluster needs the Gateway API CRDs (1.4 or later, which serve
+`BackendTLSPolicy` as `v1`) and the Setura controller (GatewayClass `setura`,
+controller `zyvor.dev/setura-gateway`). If the CRDs are not there yet:
 
 ```bash
-setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.7.0 \
+kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.0/standard-install.yaml
+```
+
+Then, with the
+[`setura` CLI](https://github.com/zyvorai/zyvor-setura-gateway):
+
+```bash
+setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.10.0 \
   --namespace setura-system | kubectl apply -f -
 ```
 
-Then create a `Gateway` of class `setura` with an HTTPS listener (your TLS
-Secret) for the hostname you want to serve. Add `--expose-gateway-ports` to the
-install if the listener uses a port other than 80 or 443.
+Then create a `Gateway` of class `setura` with an HTTPS listener for the hostname
+you want to serve. The Gateway below is in `default` and Netra is in
+`netra-system`, so the listener has to admit routes from another namespace:
+`allowedRoutes` defaults to the Gateway's own namespace, and Netra's route would
+not be accepted. `netra-example-com` is your own TLS Secret in `default`.
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: setura
+  namespace: default
+spec:
+  gatewayClassName: setura
+  listeners:
+  - name: https
+    protocol: HTTPS
+    port: 443
+    hostname: netra.example.com
+    tls:
+      certificateRefs: [{name: netra-example-com}]
+    allowedRoutes:
+      namespaces: {from: All}   # or a Selector that matches netra-system
+```
+
+Add `--expose-gateway-ports` to the install if the listener uses a port other
+than 80 or 443.
 
 ## Enable
 
+The controller serves HTTPS by default, so the gateway has to verify the pod
+certificate. Install Netra first, then give the gateway the certificate to trust
+as a ConfigMap. The chart keeps its self-signed certificate in the Secret
+`netra-tls` and reuses it across restarts and upgrades:
+
 ```bash
-helm upgrade --install netra ./helm/netra -n netra-system \
-  --set gateway.enabled=true \
-  --set 'gateway.parentRefs[0].name=setura' \
-  --set 'gateway.parentRefs[0].namespace=default' \
-  --set 'gateway.hostnames[0]=netra.example.com'
+kubectl -n netra-system get secret netra-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > netra-ca.crt
+kubectl -n netra-system create configmap netra-ca --from-file=ca.crt=netra-ca.crt
 ```
 
-`gateway.parentRefs` is required when the gateway is enabled; the chart fails
-fast without it.
+With your own certificate (`tls.existingSecret`), put the CA that signed it in
+`ca.crt` instead. It has to be valid for `netra.netra-system.svc`. Recreate the
+ConfigMap whenever that certificate is replaced.
 
-## Backend TLS
-
-The controller serves HTTPS by default, so the gateway has to verify the pod
-certificate. Use a stable certificate (`tls.existingSecret`) and give the
-gateway its CA:
+Then save this as `netra-gateway.yaml`:
 
 ```yaml
 gateway:
   enabled: true
   parentRefs: [{name: setura, namespace: default}]
+  hostnames: [netra.example.com]
   backendTLS:
+    apiVersion: gateway.networking.k8s.io/v1   # chart 0.35.0 defaults to v1alpha3
     caCertificateRefs:
-      - {group: "", kind: ConfigMap, name: netra-ca}
+    - {group: "", kind: ConfigMap, name: netra-ca}
 ```
 
-The chart renders a `BackendTLSPolicy` for the `netra` Service. If a trusted
-gateway terminates TLS and the hop to the pod is plain HTTP, set
-`tls.enabled=false` and `gateway.backendTLS.enabled=false` instead.
+```bash
+helm upgrade netra ./helm/netra -n netra-system --reset-then-reuse-values -f netra-gateway.yaml
+```
+
+`--reset-then-reuse-values` (Helm 3.14 or later) keeps the values you installed
+with. `gateway.parentRefs` is required when the gateway is enabled; the chart
+fails fast without it.
+
+The chart renders an `HTTPRoute` and a `BackendTLSPolicy` for the `netra`
+Service. If a trusted gateway terminates TLS and the hop to the pod is plain
+HTTP, set `tls.enabled=false` and `gateway.backendTLS.enabled=false` instead.
 
 ## WebSockets over backend TLS
 

@@ -270,7 +270,9 @@ gateway:
   # Point caCertificateRefs at a ConfigMap holding the CA of tls.existingSecret.
   backendTLS:
     enabled: true
-    apiVersion: gateway.networking.k8s.io/v1alpha3
+    # BackendTLSPolicy version. Gateway API 1.4 and later serve v1 only; set
+    # gateway.networking.k8s.io/v1alpha3 for older CRDs.
+    apiVersion: gateway.networking.k8s.io/v1
     hostname: ""
     caCertificateRefs: []
     # e.g. [{group: "", kind: ConfigMap, name: netra-ca}]

@@ -11,6 +11,8 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: netra-agent
+      annotations:
+        checksum/auth: {{ include "netra.agentKeyChecksum" . }}
     spec:
       serviceAccountName: netra-agent
       {{- with .Values.imagePullSecrets }}

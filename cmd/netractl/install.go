@@ -4,8 +4,6 @@
 package main
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
@@ -170,20 +168,14 @@ func helmLifecycle(verb string, args []string) error {
 		)
 	}
 
-	if verb == "install" || !reuse {
-		if apiKey == "" {
-			apiKey = randHex(32)
-		}
-		if agentKey == "" {
-			agentKey = randHex(32)
-		}
-		helmArgs = append(helmArgs,
-			"--set", "auth.apiKey="+apiKey,
-			"--set", "auth.agentKey="+agentKey,
-		)
-		fmt.Fprintf(os.Stderr, "Generated auth.apiKey / auth.agentKey (save them; shown once):\n")
-		fmt.Fprintf(os.Stderr, "  export NETRA_API_KEY=%s\n", apiKey)
-		fmt.Fprintf(os.Stderr, "  # agent-key is in the netra auth Secret\n")
+	// Without --api-key / --agent-key the chart generates the keys on the first
+	// install and keeps them after that. Passing new ones here would change the
+	// dashboard password every time this is run again.
+	if apiKey != "" {
+		helmArgs = append(helmArgs, "--set", "auth.apiKey="+apiKey)
+	}
+	if agentKey != "" {
+		helmArgs = append(helmArgs, "--set", "auth.agentKey="+agentKey)
 	}
 
 	for _, s := range extraSet {
@@ -201,6 +193,9 @@ func helmLifecycle(verb string, args []string) error {
 		maybeInstallCLIAfterHelm(skipCLI, cliPrefix)
 	}
 	fmt.Println("Done. Next: netractl status  (export NETRA_URL / NETRA_API_KEY / NETRA_TLS_INSECURE as needed)")
+	if !dryRun {
+		fmt.Printf("The API key (also the password for user admin):\n  kubectl -n %s get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo\n", ns)
+	}
 	return nil
 }
 
@@ -218,14 +213,6 @@ func chartPath() string {
 		}
 	}
 	return "./helm/netra"
-}
-
-func randHex(n int) string {
-	b := make([]byte, n)
-	if _, err := rand.Read(b); err != nil {
-		return fmt.Sprintf("netra-%d", os.Getpid())
-	}
-	return hex.EncodeToString(b)
 }
 
 func redactHelmArgs(args []string) []string {

@@ -90,8 +90,14 @@ netractl upgrade
 netractl uninstall --yes
 ```
 
-Defaults on install: `agent.enabled=true`, `tls.enabled=true`, generated
-`auth.apiKey` / `auth.agentKey`, CLI installed onto PATH. Flags:
+Defaults on install: `agent.enabled=true`, `tls.enabled=true`, CLI installed onto
+PATH. The chart generates `auth.apiKey` / `auth.agentKey` on the first install
+and keeps them when you run it again (netractl 0.35.0 and earlier replaced them
+on every `install`). Read the API key with
+`kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo`.
+
+`netractl` is built from source (`make install`); releases carry no binaries.
+Flags:
 `--chart`, `--node-port`, `--api-key`, `--agent-key`, `--cli-prefix`,
 `--skip-cli`, `--set k=v`.
 

@@ -260,6 +260,7 @@ jobs:
           --set 'gateway.backendTLS.caCertificateRefs[0].kind=ConfigMap' --set 'gateway.backendTLS.caCertificateRefs[0].name=netra-ca' >/tmp/netra-gw.yaml
         grep -q 'kind: HTTPRoute' /tmp/netra-gw.yaml
         grep -q 'kind: BackendTLSPolicy' /tmp/netra-gw.yaml
+        grep -B1 'kind: BackendTLSPolicy' /tmp/netra-gw.yaml | grep -qx 'apiVersion: gateway.networking.k8s.io/v1'
         grep -q 'hostname: "netra.netra-system.svc"' /tmp/netra-gw.yaml
         grep -q 'netra.example.test' /tmp/netra-gw.yaml
         # Serving HTTPS from the pod without backend TLS must fail; plain HTTP behind a trusted gateway is the supported way to drop it.

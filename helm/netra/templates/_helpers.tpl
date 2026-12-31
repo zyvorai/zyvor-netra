@@ -10,6 +10,47 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 netra-auth
 {{- end -}}
 {{- end -}}
+{{/* The keys of the netra-auth Secret, decided once per render so the Secret and the pods' checksum annotations agree: the value if set, else what the Secret already holds, else generated. The API key is also the dashboard password, so it is 16 characters; the agent key is a machine credential and stays 64. */}}
+{{- define "netra.authKeys" -}}
+{{- if not (hasKey .Values "_authKeys") -}}
+{{- $apiKey := .Values.auth.apiKey | default "" | toString -}}
+{{- $agentKey := .Values.auth.agentKey | default "" | toString -}}
+{{- if not .Values.auth.allowUnauthenticated -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace "netra-auth" -}}
+{{- $data := dict -}}
+{{- if and $existing $existing.data -}}{{- $data = $existing.data -}}{{- end -}}
+{{- if not $apiKey -}}
+{{- $apiKey = ternary (index $data "api-key" | default "" | b64dec) (randAlphaNum 16) (hasKey $data "api-key") -}}
+{{- end -}}
+{{- if not $agentKey -}}
+{{- $agentKey = ternary (index $data "agent-key" | default "" | b64dec) (randAlphaNum 64) (hasKey $data "agent-key") -}}
+{{- end -}}
+{{- end -}}
+{{- $_ := set .Values "_authKeys" (dict "apiKey" $apiKey "agentKey" $agentKey) -}}
+{{- end -}}
+{{- end -}}
+{{/* Pod annotations that change when a key changes, because the keys reach the pods as environment variables, which only a restart re-reads. With auth.existingSecret the Secret is looked up, so the next helm upgrade after a rotation restarts the pods. The controller's hash covers all the keys together, so the random agent key also protects a short, hand-chosen API key from being guessed from the hash. */}}
+{{- define "netra.controllerKeysChecksum" -}}
+{{- if .Values.auth.existingSecret -}}
+{{- $s := lookup "v1" "Secret" .Release.Namespace .Values.auth.existingSecret -}}
+{{- if $s -}}{{- toJson $s.data | sha256sum -}}{{- else -}}{{- "" | sha256sum -}}{{- end -}}
+{{- else -}}
+{{- include "netra.authKeys" . -}}
+{{- $k := index .Values "_authKeys" -}}
+{{- printf "%s\n%s\n%s" $k.apiKey $k.agentKey (.Values.auth.metricsToken | default "" | toString) | sha256sum -}}
+{{- end -}}
+{{- end -}}
+{{- define "netra.agentKeyChecksum" -}}
+{{- if .Values.auth.existingSecret -}}
+{{- $s := lookup "v1" "Secret" .Release.Namespace .Values.auth.existingSecret -}}
+{{- $d := dict -}}
+{{- if and $s $s.data -}}{{- $d = $s.data -}}{{- end -}}
+{{- index $d "agent-key" | default "" | sha256sum -}}
+{{- else -}}
+{{- include "netra.authKeys" . -}}
+{{- (index .Values "_authKeys").agentKey | sha256sum -}}
+{{- end -}}
+{{- end -}}
 {{- define "netra.lokiLabels" -}}
 {{- $pairs := list -}}
 {{- range $k, $v := .Values.loki.labels -}}

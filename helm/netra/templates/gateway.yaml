@@ -44,7 +44,7 @@ spec:
       port: {{ .Values.service.port }}
 {{- if $needBackendTLS }}
 ---
-apiVersion: {{ default "gateway.networking.k8s.io/v1alpha3" $bt.apiVersion }}
+apiVersion: {{ default "gateway.networking.k8s.io/v1" $bt.apiVersion }}
 kind: BackendTLSPolicy
 metadata:
   name: netra

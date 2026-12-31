@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs what building and installing Netra needs on Debian or Ubuntu, in one run:
-# apt packages, plus Go, Helm, kubectl. Tools already present and new enough are left alone.
+# apt packages, plus Go, Node, Helm, kubectl. Tools already present and new enough are left alone.
 # Downloads come from each project's official site and are checked against its published SHA-256.
 set -euo pipefail
 
@@ -48,6 +48,24 @@ install_go() {
   $SUDO ln -sf /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
 }
 install_go
+
+install_node() {
+  local need=26 have base file sum
+  have="$(command -v node >/dev/null && node --version | sed 's/^v//' || true)"
+  if [ -n "$have" ] && at_least "$have" "$need" && command -v npm >/dev/null; then say "Node $have present"; return; fi
+  base="https://nodejs.org/dist/latest-v$need.x"
+  fetch "$base/SHASUMS256.txt" "$TMP/node.sha"
+  file="$(awk -v s="-linux-$NODE_ARCH.tar.xz" '$2 ~ /^node-v/ && substr($2, length($2) - length(s) + 1) == s {print $2}' "$TMP/node.sha")"
+  [ -n "$file" ] || die "no Node $need release found for $NODE_ARCH"
+  sum="$(awk -v f="$file" '$2 == f {print $1}' "$TMP/node.sha")"
+  say "installing $file to /usr/local/lib/nodejs"
+  fetch "$base/$file" "$TMP/$file"; verify "$sum" "$TMP/$file"
+  $SUDO rm -rf /usr/local/lib/nodejs
+  $SUDO mkdir -p /usr/local/lib/nodejs /usr/local/bin
+  $SUDO tar -C /usr/local/lib/nodejs --strip-components=1 --no-same-owner -xJf "$TMP/$file"
+  for bin in node npm npx; do $SUDO ln -sf "/usr/local/lib/nodejs/bin/$bin" "/usr/local/bin/$bin"; done
+}
+install_node
 
 install_helm() {
   local v file

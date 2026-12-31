@@ -32,9 +32,8 @@ def pause(ms):
 
 
 SCRIPT = [
-    cmd("git clone https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra"),
-    cmd("helm upgrade --install netra ./helm/netra --namespace netra-system --create-namespace \\"),
-    cmd('  --set auth.apiKey="$(openssl rand -hex 32)" --set auth.agentKey="$(openssl rand -hex 32)"'),
+    cmd("git clone --branch v0.35.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra"),
+    cmd("helm upgrade --install netra ./helm/netra --namespace netra-system --create-namespace"),
     out('Release "netra" does not exist. Installing it now.', DIM),
     out("NAME: netra"),
     out("NAMESPACE: netra-system"),

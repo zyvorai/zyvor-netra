@@ -17,8 +17,7 @@ Technical depth for the same features: [`../p0-p5-surfaces.md`](../p0-p5-surface
 
 Same binary files are published on GitHub Pages:
 
-- https://zyvorai.github.io/netra/resources
-- https://zyvorai.github.io/netra/sales/
+- https://zyvorai.github.io/zyvor-netra/resources
 
 (The Pages copies live under `website/static/sales/` so URLs stay under `/sales/`.)
 
