@@ -13,7 +13,7 @@ import { captureFilterFromScope } from '../lib/investigation';
 import { decodeDetailed, decodeL3L4, hexDump, layerClass } from '../lib/packetDecode';
 import { buildIPIndex, labelForIP } from '../lib/workloadAttribution';
 import { bucketRates, toCSV, type ExportRow } from '../lib/captureExport';
-import { captureLimits } from '../lib/captureSpec';
+import { captureLimits, captureScope } from '../lib/captureSpec';
 import { runOnce } from '../lib/runOnce';
 import { loadPresets, savePresets, upsertPreset, removePreset, type CapturePreset } from '../lib/capturePresets';
 import ErrorNote from '../components/ui/ErrorNote';
@@ -35,7 +35,7 @@ type CaptureSpec = {
   expiresAt?: string;
 };
 type CaptureStatus = { active?: CaptureSpec[] };
-type BulkResult = { node: string; ok: boolean; error?: string };
+type BulkResult = { node: string; ok: boolean; error?: string; interfaces?: string[] };
 
 type Frame = { seq?: number; observedAtUnixNano: bigint; origLen: number; direction: number; family: number; protocol: number; data: Uint8Array<ArrayBuffer> };
 
@@ -95,6 +95,7 @@ export default function Capture() {
   const [port, setPort] = useState('');
   const [duration, setDuration] = useState('60s');
   const [err, setErr] = useState('');
+  const [listening, setListening] = useState('');
   const [live, setLive] = useState(false);
   const [watching, setWatching] = useState('');
   const [rows, setRows] = useState<Frame[]>([]);
@@ -215,10 +216,12 @@ export default function Capture() {
     if (backend) body.backend = backend;
     if (protocol) body.protocol = protocol;
     if (host) body.host = host;
+    setListening('');
     try {
       if (selectedNodes.length === 1) {
-        await api(`/api/v1/vms/${encodeURIComponent(selectedNodes[0])}/capture`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const started = await api<{ interfaces?: string[] }>(`/api/v1/vms/${encodeURIComponent(selectedNodes[0])}/capture`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         setErr('');
+        setListening(captureScope([{ node: selectedNodes[0], interfaces: started.interfaces }]));
         await loadStatus();
         watch(selectedNodes[0]);
       } else {
@@ -227,6 +230,7 @@ export default function Capture() {
         const failed = results.filter((r) => !r.ok);
         setErr(failed.length ? `${failed.length} of ${selectedNodes.length} node(s) failed to start: ${failed.map((f) => `${f.node} (${f.error})`).join('; ')}` : '');
         await loadStatus();
+        setListening(captureScope(results.filter((r) => r.ok)));
         const firstOK = results.find((r) => r.ok);
         if (firstOK) watch(firstOK.node);
       }
@@ -374,6 +378,7 @@ export default function Capture() {
         ]}
       />
       {err && <section className="card span3"><ErrorNote error={err} /></section>}
+      {listening && <section className="card span3"><p>{listening}</p></section>}
       {active.length > 0 && (
         <section className="card span3">
           <p className="warning">Capturing full packet bytes on {active.length} node{active.length === 1 ? '' : 's'} — captured traffic may contain sensitive application data (auth headers, tokens, cookies).</p>

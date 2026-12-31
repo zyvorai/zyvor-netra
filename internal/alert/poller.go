@@ -250,7 +250,7 @@ func (p *Poller) dropSpikeEvents(now time.Time, agents []models.AgentStatus) []n
 			}
 			name := d.ReasonName
 			if name == "" {
-				name = dropreason.Name(d.Reason)
+				name = dropreason.Number(d.Reason)
 			}
 			ev := notify.Event{
 				Source: "dropdiag-baseline", Kind: "kernel-drop-spike", Severity: spikeSeverity(delta, p.cfg.DropSpikeMinAbsolute),

@@ -1139,6 +1139,10 @@ func (s *Server) flowSummary(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if !s.hubble.Enabled() {
+		errorJSON(w, http.StatusServiceUnavailable, "Hubble is not enabled, so there is no flow summary; Netra's own flows are at /api/v1/flows/history")
+		return
+	}
 	collector := flowstats.New()
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()

@@ -74,6 +74,16 @@ func equivAgent(t *testing.T, fill map[string]int, tieBuckets int) *Agent {
 					k[j] = 0
 				}
 			}
+			// Service ports only, so the flow sums have nothing to fold and
+			// stay comparable with the legacy per-connection rows.
+			switch s.name {
+			case "workload_flow_stats":
+				k[12] &= 0x7f
+				k[14] &= 0x7f
+			case "flow_stats":
+				k[4] &= 0x7f
+				k[6] &= 0x7f
+			}
 			if s.name == "flow_stats" {
 				k[0] = []byte{4, 6, 4}[r.Intn(3)]
 				k[2] = byte(r.Intn(3)) // hook: 2 is excluded from the report

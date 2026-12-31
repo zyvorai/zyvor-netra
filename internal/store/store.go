@@ -1832,6 +1832,14 @@ func (s *Store) SetNetPolDefaultDeny(selector models.EBPFWorkloadScope, enabled 
 	return cloneConfig(s.config), nil
 }
 
+// CaptureInterfaces returns the interfaces node's agent last said a capture on
+// backend would use.
+func (s *Store) CaptureInterfaces(node, backend string) []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return append([]string(nil), s.agents[node].CaptureInterfaces(backend)...)
+}
+
 // HasAgent reports whether an agent has ever reported for node. It is a plain
 // map lookup, so callers that only need to know whether a node exists do not
 // pay for AgentStatuses, which copies every agent's full report.

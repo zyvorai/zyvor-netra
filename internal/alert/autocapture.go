@@ -162,6 +162,11 @@ func (a *AutoCapture) MaybeStart(now time.Time, ev notify.Event, agents []models
 		return
 	}
 
+	if ag := agentForNode(node, agents); ag.Capture != nil && len(ag.CaptureInterfaces(a.cfg.Backend)) == 0 {
+		a.log.Warn("auto-capture skipped", "node", node, "reason", models.NoCaptureInterface(node, a.cfg.Backend))
+		return
+	}
+
 	proto, host, port := a.cfg.Protocol, "", uint16(0)
 	if ev.Source == "dropdiag-baseline" && ev.Kind == "policy-drop-spike" {
 		if p, h, po, ok := enrichFromPolicyDrops(node, strings.TrimPrefix(ev.Subject, node+"/"), agents); ok {

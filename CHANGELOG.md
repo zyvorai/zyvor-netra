@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- fix(health): DNS lookups that fail only because the resolver tries the pod's search suffixes no longer raise `dns-failure`, when the same workload did resolve the name.
+- fix(api): `/api/v1/flows/summary` answers 503 with the reason when Hubble is disabled, not 502.
+- fix(topology): ingress flows were drawn as a pod talking to itself, and flow history, export and drift recorded the pod's own address as the peer. The peer of an ingress row is now its source. Topology edges carry `direction` and, for ingress, `localPort`. History recorded before the upgrade is unchanged, so drift may list ingress peers as new once.
+- fix(flows): a node with many short connections reported only a sliver of them. The agent keyed its top 1 000 flows by the client's ephemeral port; it now sums connections without that port before the cap, so those rows carry port `0` on the client side. When both ports are 32768 or higher, neither is dropped. This costs the agent memory in proportion to the flow table.
+- fix(path): a socket still in the handshake no longer raises `cwnd-pressure` or counts as a congested flow.
+- fix(coverage): with no interface configured, `netra_ingress` and `netra_egress` are no longer counted as detached programs, so the scorecard is not marked down for a default install.
+- fix(capture): with `agent.interfaces` empty (the default) a capture returned 200 and recorded nothing. It now listens on the default-route uplinks, lists the interfaces in the response and dashboard, and is refused with 409 when there is none. The eBPF capture programs, which only observe, are now attached to the uplinks at agent start. Upgrade agents with the controller: an older agent with no interfaces is refused.
+- fix(agent): kernel drop reasons are named from the running kernel's own table (the `kfree_skb` format, else BTF). The built-in table did not match current kernels, so drops were mislabelled. Names that were wrong before will change; a value the kernel cannot name is shown as `reason #n`.
 - fix(helm): a changed API, agent or metrics key now restarts the pods that read it (`checksum/auth` pod annotation). Upgrading to this chart restarts them once.
 - fix(netractl): `install` (and `upgrade --no-reuse-values`) no longer generates new keys on each run; the chart generates them once and keeps them.
 - fix(deploy): `deploy-remote.sh` and `deploy-container.sh` no longer install Cilium on a cluster that already has a CNI, no longer upgrade a healthy Cilium, turn the Cilium and Hubble integration on only where Cilium is, and no longer stop on a host that has no K3s yet.

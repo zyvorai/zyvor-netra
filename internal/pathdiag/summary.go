@@ -34,7 +34,7 @@ func Build(agents []models.AgentStatus, topN int) models.PathDiagnosticsResponse
 			if p.PacketsOut > 0 || p.RetransOut > 0 || p.LostOut > 0 {
 				out.Summary.PressureFlows++
 			}
-			if p.SendCWND > 0 && p.PacketsOut*100 >= p.SendCWND*80 {
+			if cwndMeaningful(p) && p.PacketsOut*100 >= p.SendCWND*80 {
 				out.Summary.CongestedFlows++
 			}
 		}
@@ -97,6 +97,26 @@ func avgConnect(c models.ConnectLatencyStat) uint64 {
 	return c.TotalLatencyUS / c.Established
 }
 
+// Linux TCP states, as sockops reports them.
+const (
+	tcpSynSent    = 2
+	tcpSynRecv    = 3
+	tcpListen     = 10
+	tcpNewSynRecv = 12
+)
+
+// cwndMeaningful reports whether packets_out against snd_cwnd says anything.
+// Before the handshake completes the window is the initial one and the SYN is
+// outstanding, so a connect to a silent peer looked like a full window. State 0
+// is a report that did not carry one.
+func cwndMeaningful(p models.TCPPressureStat) bool {
+	switch p.TCPState {
+	case tcpSynSent, tcpSynRecv, tcpListen, tcpNewSynRecv:
+		return false
+	}
+	return p.SendCWND > 0
+}
+
 func pressureScore(p models.TCPPressureStat) uint64 {
 	score := p.LostOut*1_000_000 + p.RetransOut*100_000 + p.TotalRetrans*1_000
 	if p.SendCWND > 0 {
@@ -126,7 +146,7 @@ func anomalies(pressure []models.TCPPressureStat, connect []models.ConnectLatenc
 		if p.RetransOut > 0 {
 			out = append(out, models.NetworkHealthAnomaly{Severity: "warning", Kind: "tcp-retransmit-outstanding", Subject: sub, Message: fmt.Sprintf("%d retransmitted TCP segments are currently outstanding", p.RetransOut), Value: float64(p.RetransOut)})
 		}
-		if p.SendCWND > 0 && p.PacketsOut*100 >= p.SendCWND*90 {
+		if cwndMeaningful(p) && p.PacketsOut*100 >= p.SendCWND*90 {
 			out = append(out, models.NetworkHealthAnomaly{Severity: "warning", Kind: "cwnd-pressure", Subject: sub, Message: fmt.Sprintf("packets_out=%d is at least 90%% of snd_cwnd=%d", p.PacketsOut, p.SendCWND), Value: float64(p.PacketsOut) * 100 / float64(p.SendCWND)})
 		}
 		if p.TotalRetrans >= 50 {

@@ -87,6 +87,9 @@ func NewFromEnvironment() (*Client, error) {
 	return &Client{addr: addr, dial: []grpc.DialOption{grpc.WithTransportCredentials(creds)}, enabled: true}, nil
 }
 
+// Enabled reports whether a Hubble Relay is configured (NETRA_HUBBLE_ENABLED).
+func (c *Client) Enabled() bool { return c.enabled }
+
 func (c *Client) connect(ctx context.Context) (*grpc.ClientConn, observerpb.ObserverClient, error) {
 	if !c.enabled {
 		return nil, nil, fmt.Errorf("Hubble integration is disabled; Netra standalone eBPF remains available")

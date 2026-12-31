@@ -1,86 +1,78 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-// Package dropreason gives a best-effort human-readable name to the raw
-// SKB_DROP_REASON_* enum values netra_kfree_skb (bpf/netra_tc.c) captures
-// from the kernel's kfree_skb raw tracepoint.
+// Package dropreason names the raw SKB_DROP_REASON_* values netra_kfree_skb
+// (bpf/netra_tc.c) captures from the kernel's kfree_skb raw tracepoint.
 //
-// The enum is not a stable kernel ABI — its numeric values have shifted and
-// grown across releases since it was introduced (5.17+, see
-// include/net/dropreason-core.h upstream). This table is seeded from the
-// low-numbered, longstanding values shared across recent LTS kernels
-// (5.15 through 6.x) and is deliberately not exhaustive: unknown values
-// fall back to a numeric label rather than guessing.
+// The enum is not a stable kernel ABI: its numbering differs between releases,
+// so there is deliberately no built-in table. Names come from the running
+// kernel (the tracepoint's format file, else BTF); a value that kernel cannot
+// name is reported by number.
 package dropreason
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
 
-var names = map[uint32]string{
-	0:  "not-specified",
-	2:  "no-socket",
-	3:  "pkt-too-small",
-	4:  "tcp-csum",
-	5:  "socket-filter",
-	6:  "udp-csum",
-	7:  "netfilter-drop",
-	8:  "otherhost",
-	9:  "ip-csum",
-	10: "ip-inhdr",
-	11: "ip-rpfilter",
-	12: "unicast-in-l2-multicast",
-	13: "xfrm-policy",
-	14: "ip-noproto",
-	15: "socket-rcvbuff",
-	16: "proto-mem",
-	17: "tcp-md5-notfound",
-	18: "tcp-md5-unexpected",
-	19: "tcp-md5-failure",
-	20: "socket-backlog",
-	21: "tcp-flags",
-	22: "tcp-zerowindow",
-	23: "tcp-old-data",
-	24: "tcp-overwindow",
-	25: "tcp-ofomerge",
-	26: "tcp-rfc7323-paws",
-	27: "tcp-old-ack",
-	28: "tcp-too-old-ack",
-	29: "tcp-ack-unsent-data",
-	30: "tcp-offset-out-of-range",
-	31: "tcp-closed",
-	32: "tcp-fastopen",
-	33: "tcp-min-ttl",
-	34: "ip-outnoroutes",
-	35: "ip-tunnel-over-limit",
-	36: "no-route",
-	37: "ip-tunnel-error",
-	38: "unhandled-proto",
-	39: "empty-skb",
-	40: "csum-complete-check",
-	41: "no-write-space",
-	42: "no-buffer-space",
-	43: "no-mem",
-	44: "duplicate-fragment",
-	45: "fragment-reassembly-timeout",
-	46: "fragment-too-large",
-	47: "invalid-fragment",
-	48: "queue-purge",
-	49: "tap-filter",
-	50: "tap-txfilter",
-	51: "icmp-csum",
-	52: "invalid-proto",
-	53: "ip-invalid-source",
-	54: "ip-invalid-dest",
-	55: "pkt-too-big",
-	56: "duplicate-segment",
-}
+	"github.com/cilium/ebpf/btf"
 
-// Name returns the best-effort mainline-kernel name for a raw
-// skb_drop_reason enum value, e.g. "no-socket", "netfilter-drop". Falls
-// back to "reason #<n>" for values not in the table, since the enum shifts
-// across kernel versions and this table is not exhaustive.
-func Name(reason uint32) string {
-	if n, ok := names[reason]; ok {
-		return n
+	"github.com/zyvorai/netra/internal/tpformat"
+)
+
+// Table maps one kernel's drop reason values to names. The zero value and nil
+// are usable and name every reason by number.
+type Table struct{ names map[int]string }
+
+// Load reads the running kernel's table. Call it on the node that captured the
+// values, never on the controller.
+func Load() (*Table, error) {
+	f, ferr := tpformat.Read("skb", "kfree_skb")
+	if ferr == nil {
+		if t := FromFormat(f); t != nil {
+			return t, nil
+		}
 	}
-	return fmt.Sprintf("reason #%d", reason)
+	spec, err := btf.LoadKernelSpec()
+	if err != nil {
+		return nil, fmt.Errorf("drop reason names: no kfree_skb format table (%v) and no kernel BTF: %w", ferr, err)
+	}
+	var e *btf.Enum
+	if err := spec.TypeByName("skb_drop_reason", &e); err != nil {
+		return nil, fmt.Errorf("drop reason names: %w", err)
+	}
+	names := make(map[int]string, len(e.Values))
+	for _, v := range e.Values {
+		names[int(v.Value)] = label(strings.TrimPrefix(v.Name, "SKB_DROP_REASON_"))
+	}
+	return &Table{names: names}, nil
 }
+
+// FromFormat takes the table from a parsed kfree_skb format, or returns nil
+// when the format gives none.
+func FromFormat(f *tpformat.Format) *Table {
+	sym := f.Symbols("reason")
+	if sym == nil {
+		return nil
+	}
+	names := make(map[int]string, len(sym))
+	for v, n := range sym {
+		names[v] = label(n)
+	}
+	return &Table{names: names}
+}
+
+// label turns NO_SOCKET into no-socket.
+func label(s string) string { return strings.ReplaceAll(strings.ToLower(s), "_", "-") }
+
+// Name returns the kernel's name for reason, e.g. "no-socket", or "reason #<n>".
+func (t *Table) Name(reason uint32) string {
+	if t != nil {
+		if n, ok := t.names[int(reason)]; ok {
+			return n
+		}
+	}
+	return Number(reason)
+}
+
+// Number is the label for a value whose kernel is not known.
+func Number(reason uint32) string { return fmt.Sprintf("reason #%d", reason) }

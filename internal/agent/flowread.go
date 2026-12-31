@@ -33,10 +33,8 @@ const (
 	quicValSize       = 24
 )
 
-func packets(_, v []byte) (uint64, bool) { return native.Uint64(v[0:8]), true }
-
 func (a *Agent) readStats() ([]models.DestinationStat, error) {
-	rows, err := a.topRows("workload_flow_stats", models.ReportCapFlows, workloadFlowKeySize, flowValSize, packets)
+	rows, err := a.topFlows("workload_flow_stats", &a.workloadFlows, models.ReportCapFlows, workloadFlowKeySize, 11, 12, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -60,12 +58,8 @@ func (a *Agent) readStats() ([]models.DestinationStat, error) {
 	// Preserve interface-level TCX/XDP counters as unattributed rows. Cgroup rows
 	// come from workload_flow_stats so we do not double count them.
 	if a.collection.Maps["flow_stats"] != nil {
-		grows, err := a.topRows("flow_stats", models.ReportCapFlows, globalFlowKeySize, flowValSize, func(k, v []byte) (uint64, bool) {
-			if k[2] == 2 {
-				return 0, false
-			}
-			return native.Uint64(v[0:8]), true
-		})
+		grows, err := a.topFlows("flow_stats", &a.globalFlows, models.ReportCapFlows, globalFlowKeySize, 3, 4,
+			func(k []byte) bool { return k[2] == 2 })
 		if err != nil {
 			return nil, err
 		}

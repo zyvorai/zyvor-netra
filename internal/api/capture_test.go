@@ -112,7 +112,7 @@ func TestCaptureStart_AFPacketBackendRecorded(t *testing.T) {
 }
 
 func registerCaptureNode(s *Server, node string) {
-	s.store.Report(models.AgentReport{Node: node, ObservedAt: time.Now().UTC()})
+	s.store.Report(models.AgentReport{Node: node, Interfaces: []string{"eth0"}, ObservedAt: time.Now().UTC()})
 }
 
 // A capture for a node no agent has reported used to answer 200 as if it had

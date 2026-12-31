@@ -13,20 +13,27 @@ func Topology(agents []models.AgentStatus, limit int) []models.NetworkEdge {
 	if limit <= 0 {
 		limit = 100
 	}
-	type key struct{ node, ns, pod, kind, workload, dest, proto string }
+	type key struct {
+		node, ns, pod, kind, workload, dest, proto, dir string
+		local                                           uint16
+	}
 	m := map[key]models.NetworkEdge{}
 	for _, a := range agents {
 		for _, st := range a.Stats {
 			if st.Namespace == "" && st.Pod == "" {
 				continue
 			}
-			dest := st.DestinationIP
-			if st.Port != 0 {
-				dest += ":" + strconv.Itoa(int(st.Port))
+			dest, port := st.Peer()
+			if port != 0 {
+				dest += ":" + strconv.Itoa(int(port))
 			}
-			k := key{a.Node, st.Namespace, st.Pod, st.WorkloadKind, st.WorkloadName, dest, st.Protocol}
+			k := key{node: a.Node, ns: st.Namespace, pod: st.Pod, kind: st.WorkloadKind, workload: st.WorkloadName, dest: dest, proto: st.Protocol, dir: st.Direction}
+			if st.Direction == "ingress" {
+				k.local = st.Port
+			}
 			e := m[k]
 			e.Node, e.Namespace, e.Pod, e.WorkloadKind, e.WorkloadName, e.Destination, e.Protocol = k.node, k.ns, k.pod, k.kind, k.workload, k.dest, k.proto
+			e.Direction, e.LocalPort = k.dir, k.local
 			e.Packets += st.Packets
 			e.Bytes += st.Bytes
 			e.Blocked += st.Blocked
@@ -54,7 +61,10 @@ func Topology(agents []models.AgentStatus, limit int) []models.NetworkEdge {
 				return ka[n] < kb[n]
 			}
 		}
-		return false
+		if a.Direction != b.Direction {
+			return a.Direction < b.Direction
+		}
+		return a.LocalPort < b.LocalPort
 	})
 	if len(out) > limit {
 		out = out[:limit]

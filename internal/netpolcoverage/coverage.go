@@ -397,6 +397,12 @@ func Build(pods []Pod, policies []Policy, recs []flowlog.Record, o Options) Repo
 			r.egPeers[rec.Peer] = true
 			r.w.PublicEgress.Bytes += rec.Bytes
 		case "ingress":
+			// Port 0 on TCP or UDP is a reply to a connection the workload
+			// opened (its own port was the ephemeral one), which ingress
+			// policy does not judge.
+			if rec.Port == 0 && (rec.Protocol == "tcp" || rec.Protocol == "udp") {
+				continue
+			}
 			r.inPeers[rec.Peer] = true
 			r.w.PublicIn.Bytes += rec.Bytes
 		}

@@ -1179,6 +1179,7 @@ type AgentReport struct {
 	Node               string                  `json:"node"`
 	Mode               string                  `json:"mode"`
 	Interfaces         []string                `json:"interfaces"`
+	Capture            *CaptureTargets         `json:"capture,omitempty"`
 	XDPInterfaces      []string                `json:"xdpInterfaces,omitempty"`
 	Hooks              []string                `json:"hooks,omitempty"`
 	CgroupPath         string                  `json:"cgroupPath,omitempty"`
@@ -1395,7 +1396,9 @@ type NetworkEdge struct {
 	Pod          string `json:"pod,omitempty"`
 	WorkloadKind string `json:"workloadKind,omitempty"`
 	WorkloadName string `json:"workloadName,omitempty"`
-	Destination  string `json:"destination"`
+	Destination  string `json:"destination"` // the far end, whichever side opened the traffic
+	Direction    string `json:"direction,omitempty"`
+	LocalPort    uint16 `json:"localPort,omitempty"` // the workload's own port, ingress only
 	Protocol     string `json:"protocol"`
 	Packets      uint64 `json:"packets"`
 	Bytes        uint64 `json:"bytes"`
@@ -1854,4 +1857,14 @@ type TCPEventFlow struct {
 	RSTSent     uint64 `json:"rstSent,omitempty"`
 	RSTReceived uint64 `json:"rstReceived,omitempty"`
 	LastSeenNS  uint64 `json:"lastSeenNs,omitempty"`
+}
+
+// Peer is the far end of a flow row as the workload sees it. A row's source and
+// destination are the packet's, so on ingress the destination is the workload
+// itself and the peer is the source.
+func (s DestinationStat) Peer() (ip string, port uint16) {
+	if s.Direction == "ingress" {
+		return s.SourceIP, s.SourcePort
+	}
+	return s.DestinationIP, s.Port
 }

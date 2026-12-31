@@ -50,7 +50,7 @@ func TestBuildDropContext(t *testing.T) {
 				{Interface: "eth1", Kind: "mq", Drops: 20},
 			},
 			KernelDrops: []models.KernelDropStat{
-				{Reason: 2, Count: 9},
+				{Reason: 3, ReasonName: "no-socket", Count: 9}, // named by the agent's kernel
 				{Reason: 99, Count: 1},
 			},
 		},

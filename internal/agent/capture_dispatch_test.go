@@ -31,7 +31,9 @@ func TestApplyCapture_AFPacketDoesNotRequireEBPFObject(t *testing.T) {
 	}
 	err := a.applyCapture(context.Background(), desired)
 	if err == nil {
-		t.Fatal("expected an error on this dev machine (no CAP_NET_RAW), but it must be the AF_PACKET-specific one below, not a false success")
+		// Root with a default route: the session really opened, on the uplink.
+		a.stopCaptureStream()
+		return
 	}
 	// The real assertion: never the eBPF-path error message, regardless of
 	// whether the AF_PACKET probe itself succeeds or fails on the machine
