@@ -121,6 +121,37 @@ func handshakes(c models.ConnectionAttemptStat) (attempted, completed uint64, ok
 	return attempted, min(*c.Established, attempted), true
 }
 
+// answeredNames lists, per workload, the DNS names that got at least one
+// successful answer.
+func answeredNames(rows []models.DNSHealthStat) map[uint64][]string {
+	out := map[uint64][]string{}
+	for _, d := range rows {
+		if d.Responses > d.Failures {
+			out[d.CgroupID] = append(out[d.CgroupID], strings.TrimSuffix(strings.ToLower(d.Name), "."))
+		}
+	}
+	return out
+}
+
+// searchPathMiss reports a name that only failed because the resolver tried the
+// pod's search suffixes first: it never succeeded, and it is a longer form of a
+// name the same workload did resolve (google.com.ns.svc.cluster.local beside
+// google.com).
+func searchPathMiss(d models.DNSHealthStat, answered []string) bool {
+	if d.Failures < d.Responses {
+		return false
+	}
+	name := strings.TrimSuffix(strings.ToLower(d.Name), ".")
+	for _, ok := range answered {
+		// ok is the name asked for itself, or its own expansion by another suffix.
+		asked, _, _ := strings.Cut(ok, ".svc.cluster.local")
+		if asked != "" && strings.HasPrefix(name, asked+".") && name != ok && strings.HasSuffix(name, ".cluster.local") {
+			return true
+		}
+	}
+	return false
+}
+
 func tcpScore(t models.TCPHealthStat) uint64 {
 	return t.RTOs*1_000_000 + t.Retransmissions*10_000 + t.SRTTUS
 }
@@ -226,10 +257,11 @@ func anomalies(agents []models.AgentStatus) []models.NetworkHealthAnomaly {
 				out = append(out, models.NetworkHealthAnomaly{Severity: "warning", Kind: "tcp-reset", Subject: subject(sig.Namespace, sig.Pod, "", "", 0), SourceKey: sourceKeyFor(sig.Namespace, sig.Pod, sig.WorkloadKind, sig.WorkloadName, sig.CgroupID, a.Node), Message: fmt.Sprintf("RST flags are %.1f%% of observed TCP packets", float64(sig.RST)*100/float64(sig.Packets)), Value: float64(sig.RST)})
 			}
 		}
+		answered := answeredNames(a.DNSHealth)
 		for _, d := range a.DNSHealth {
 			sub := subject(d.Namespace, d.Pod, "", d.Name, 53)
 			key := sourceKeyFor(d.Namespace, d.Pod, d.WorkloadKind, d.WorkloadName, d.CgroupID, a.Node)
-			if d.Responses >= 5 && d.Failures*100 >= d.Responses*10 {
+			if d.Responses >= 5 && d.Failures*100 >= d.Responses*10 && !searchPathMiss(d, answered[d.CgroupID]) {
 				out = append(out, models.NetworkHealthAnomaly{Severity: "warning", Kind: "dns-failure", Subject: sub, SourceKey: key, Message: fmt.Sprintf("DNS error responses are %.1f%% of matched responses", float64(d.Failures)*100/float64(d.Responses)), Value: float64(d.Failures)})
 			}
 			avg := uint64(0)

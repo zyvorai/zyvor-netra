@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix(health): DNS lookups that fail only because the resolver tries the pod's search suffixes no longer raise `dns-failure`, when the same workload did resolve the name.
+- fix(api): `/api/v1/flows/summary` answers 503 with the reason when Hubble is disabled, not 502.
 - fix(topology): ingress flows were drawn as a pod talking to itself, and flow history, export and drift recorded the pod's own address as the peer. The peer of an ingress row is now its source. Topology edges carry `direction` and, for ingress, `localPort`. History recorded before the upgrade is unchanged, so drift may list ingress peers as new once.
 - fix(flows): a node with many short connections reported only a sliver of them. The agent keyed its top 1 000 flows by the client's ephemeral port; it now sums connections without that port before the cap, so those rows carry port `0` on the client side. When both ports are 32768 or higher, neither is dropped. This costs the agent memory in proportion to the flow table.
 - fix(path): a socket still in the handshake no longer raises `cwnd-pressure` or counts as a congested flow.
