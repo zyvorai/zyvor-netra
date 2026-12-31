@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   go:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@v7
@@ -180,7 +180,7 @@ jobs:
         GOOS=linux GOARCH=arm64 go vet -tags 'linux bpfintegration' ./bpf/...
     - run: go build ./cmd/netrad ./cmd/netractl ./cmd/netra-agent ./cmd/netra-doctor ./cmd/netra-mcp
   web:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -192,7 +192,7 @@ jobs:
     - run: npm --prefix web test
     - run: npm --prefix web run build
   website:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -211,7 +211,7 @@ jobs:
         git diff --exit-code -- website/docs website/src/data
     - run: npm --prefix website run build
   helm:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -675,7 +675,7 @@ jobs:
         grep -q 'NETRA_HA_ENABLED' /tmp/netra-ha.yaml
         grep -q 'path: /readyz' /tmp/netra-ha.yaml
   ebpf:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 25
     steps:
     - uses: actions/checkout@v7
@@ -709,7 +709,7 @@ jobs:
     # the sibling drop-incident context JSON (node, CPU/memory hot, live
     # iperf3 pid/comm). Softnet trigger is synthetic (≥1000) so CI does not
     # depend on flaky real softnet counters under GitHub-hosted load.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -724,7 +724,7 @@ jobs:
     # join, inferred traces, /proc stack profiles, the workload-events
     # contract, and the unlabeled flowlog gauge. iperf3 TCP on a veth;
     # reports carry that interface's RX counters. No eBPF agent.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -739,7 +739,7 @@ jobs:
     # collectors, anomaly detector and stream sender feed a real netrad; iperf3
     # load on a veth must move net.net and TCP series, get flagged as anomalous
     # after a quiet training phase, and fire a mounted metric alert rule. No eBPF.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -755,7 +755,7 @@ jobs:
     # veth address/route/neighbor/MTU/carrier changes are recorded, and a route
     # storm that overflows the kernel receive buffer (ENOBUFS) is counted, the
     # subscription is re-established and later changes are seen. No eBPF.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -769,7 +769,7 @@ jobs:
     # Privileged Linux smoke for cleartext HTTP/1 status. The SNI/Host scan
     # programs may fail the verifier; the status programs must still attach
     # and count an HTTP/1.1 503 whose status line starts the packet.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -783,7 +783,7 @@ jobs:
     # Privileged Linux smoke for always-on JA3/JA4: compile netra_tlsfp.o,
     # BPF_PROG_TEST_RUN sampler tests, then live agent + openssl ClientHello
     # (+ iperf3 TCP background) → uniqueJa3 > 0 on the controller API.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -813,7 +813,7 @@ jobs:
     # server and client, real TLS: exact per-role method/status counts in the API and
     # /metrics, and secrets planted in the path, query string, a cookie and a bearer
     # token that must appear nowhere the agent or controller exposes.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -827,7 +827,7 @@ jobs:
   lint:
     # Bug-finding linters only (.golangci.yml), reporting only issues a change
     # introduces, so the existing backlog does not block unrelated work.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
     - uses: actions/checkout@v7
@@ -841,7 +841,7 @@ jobs:
   security:
     # Known-vulnerable dependencies that the code can actually reach. Pinned so a
     # new scanner release cannot turn CI red by itself; bump deliberately.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
     - uses: actions/checkout@v7
@@ -852,7 +852,7 @@ jobs:
       run: ./scripts/ci-govulncheck.sh
   python:
     # The LangGraph companion (python/netra_langgraph) had tests nothing ran.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
     - uses: actions/checkout@v7
@@ -870,7 +870,7 @@ jobs:
     # by default, every mutating tool present only when enabled (names read from the
     # source), a real deny rule added and removed through MCP with the MCP actor in
     # the audit log, malformed input and a wrong key handled.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
     - uses: actions/checkout@v7
@@ -883,7 +883,7 @@ jobs:
     # State survives kill -9 and restarts, an enforcement lease is never resurrected,
     # a second controller and a corrupt state file are refused, a damaged flow sidecar
     # is set aside, and without a state file nothing persists.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
     - uses: actions/checkout@v7
@@ -896,7 +896,7 @@ jobs:
     # Webhook, Slack, Teams, HTTP bridge, SMTP, OTLP and syslog (UDP and TCP)
     # delivered for real to loopback receivers: format, exactly-once, severity filter,
     # retry, HMAC signatures, and no secret in any body, log line or API response.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
     - uses: actions/checkout@v7
@@ -908,7 +908,7 @@ jobs:
   doctor-live:
     # netra-doctor on the runner itself (the agent's kernel, cgroup, bpffs, BTF and
     # tracefs requirements) and on an empty root (must fail loudly with remediation).
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
     - uses: actions/checkout@v7
@@ -923,7 +923,7 @@ jobs:
     # A real agent on a veth: deny/allow/CIDR/port rules drop exactly what they name in
     # enforce mode and never in observe, ingress vs egress, IPv6, the drop is recorded, a
     # lease expires on its own, and the agent fails open when the controller dies.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 25
     steps:
     - uses: actions/checkout@v7
@@ -937,7 +937,7 @@ jobs:
   capture-live:
     # Manual packet capture on both backends (eBPF, AF_PACKET) through the API and the
     # WebSocket, saved as a pcap that tcpdump reads: filter, both directions, stop, history.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -952,7 +952,7 @@ jobs:
     # The previous release installs and takes state; helm upgrade --reset-then-reuse-values to
     # this checkout with the agent DaemonSet; a pod restart; helm rollback. State and the API
     # key survive every step.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
     - uses: actions/checkout@v7
@@ -968,7 +968,7 @@ jobs:
   manifests-kind:
     # The plain manifests an operator applies with kubectl (no Helm): controller, state volume,
     # agent DaemonSet, API auth.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@v7
@@ -981,7 +981,7 @@ jobs:
     # A real browser against a real controller serving the built UI, no interception:
     # login (refused, accepted, sign-out), every page, seeded data on screen, and a deny
     # rule and the enforcement lease through the Firewall page.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 25
     steps:
     - uses: actions/checkout@v7
@@ -1004,7 +1004,7 @@ jobs:
     # The real netrad (every unsafe mTLS setting refused at startup; required mode
     # enforcing certificate, issuer and key usage) and the real agent, with and
     # without a client certificate, and with the certificate renewed under it.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -1020,7 +1020,7 @@ jobs:
     # PostgreSQL servers on loopback, real traffic: exact per-role operation counts
     # in the API and /metrics, the kernel's eligible/emitted counters, and a
     # planted secret that must appear nowhere the agent or controller exposes.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -1038,7 +1038,7 @@ jobs:
     # unit test, and ships an agent that quietly never loads it.
     # Hosted for now: org zyvor-build runners can stick busy with no assigned job and
     # block main forever. Revisit self-hosted once the runner pool is healthy.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
       IMAGE_TAG: netra-agent:ci-image-gate-${{ github.run_id }}-${{ github.run_attempt }}
@@ -1055,7 +1055,7 @@ jobs:
     # probes and auth enforcement — things `helm template` cannot catch. The
     # agent is off here because it needs privileged BPF; the veth jobs above
     # cover the datapath.
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@v7
@@ -1104,7 +1104,7 @@ jobs:
     # outage/recovery, audit attribution a header cannot spoof, /metrics gate.
     # No root, cluster, or real IdP. Same command locally:
     # ./scripts/ci-oidc-live.sh
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -1118,7 +1118,7 @@ jobs:
     # workload, an SLO burn that pages and is audited, and monotonic counters
     # throughout. No root, cluster or agent. Same command locally:
     # ./scripts/ci-workload-obs-live.sh
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -1131,7 +1131,7 @@ jobs:
     # `check rules`, then `test rules` with synthetic series asserting when each
     # alert does and does not fire. Same command locally (promtool on PATH):
     # ./scripts/ci-prometheus-rules.sh
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -1153,7 +1153,7 @@ jobs:
     # Loki's own API: audit and block events, `| json`, bounded labels, tenancy,
     # and events made during a Loki outage arriving after it returns.
     # Same command locally: LOKI_BIN=/path/to/loki ./scripts/ci-loki-live.sh
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 25
     steps:
     - uses: actions/checkout@v7
@@ -1171,7 +1171,7 @@ jobs:
       run: ./scripts/ci-loki-live.sh
   # The README's Quickstart, run as written on a kind cluster.
   readme-quickstart:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@v7
@@ -1192,7 +1192,7 @@ jobs:
   gate:
     if: always()
     needs: [go, web, website, helm, ebpf, auto-capture-veth, flow-observe-veth, metrics-veth-smoke, netlink-veth-smoke, http-status-smoke, tlsfp-smoke, ebpf-arm64, tlssample-smoke, lint, security, python, mcp-live, persistence-live, sinks-live, doctor-live, enforce-veth, capture-live, kind-lifecycle, manifests-kind, web-e2e, mtls-smoke, l7sample-smoke, agent-image, kind-e2e, oidc-live, workload-obs-live, prometheus-rules, loki-live, readme-quickstart]
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
     - name: Every needed job succeeded
