@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix(path): a socket still in the handshake no longer raises `cwnd-pressure` or counts as a congested flow.
 - fix(coverage): with no interface configured, `netra_ingress` and `netra_egress` are no longer counted as detached programs, so the scorecard is not marked down for a default install.
 - fix(capture): with `agent.interfaces` empty (the default) a capture returned 200 and recorded nothing. It now listens on the default-route uplinks, lists the interfaces in the response and dashboard, and is refused with 409 when there is none. The eBPF capture programs, which only observe, are now attached to the uplinks at agent start. Upgrade agents with the controller: an older agent with no interfaces is refused.
 - fix(agent): kernel drop reasons are named from the running kernel's own table (the `kfree_skb` format, else BTF). The built-in table did not match current kernels, so drops were mislabelled. Names that were wrong before will change; a value the kernel cannot name is shown as `reason #n`.
