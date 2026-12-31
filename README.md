@@ -18,6 +18,8 @@
 Netra is eBPF network observability and leased emergency network control for Linux and Kubernetes. It loads its own programs, so it works on any CNI; [Cilium and Hubble are optional](docs/install.md#optional-cilium--hubble).
 
 > **Mac App Store:** *Netra Network Console* has been submitted to Apple and is awaiting review, so it is not available there yet. The store edition has its own [privacy policy](https://zyvorai.github.io/zyvor-netra/privacy-mac.html).
+>
+> **Coming in the next version** of the Mac app (not released; not in the version awaiting review): pinned pages, open alerts in the menu bar, alert filters and search, copy from tables and alerts, a warning when the controller stops answering, and optional notifications. [Details](docs/mac-app.md#coming-in-the-next-version).
 
 ## From clone to console
 
