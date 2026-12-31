@@ -176,6 +176,8 @@ type Agent struct {
 	scans         map[string]models.MapScanStat
 	activeCapture *models.CaptureSpec
 	captureCancel context.CancelFunc
+	// dropReasons names kfree_skb reasons with this kernel's own numbering.
+	dropReasons *dropreason.Table
 	// captureDone closes when the running stream goroutine exits, so applyCapture
 	// can restart a stream that died (dial/write failure) under an unchanged spec.
 	captureDone chan struct{}
@@ -567,6 +569,9 @@ func (a *Agent) loadAndAttach() error {
 		if !kfreeDropReasonAvailable() {
 			a.log.Warn("kernel drop reason tracepoint unavailable; using stack counters only", "tracepoint", "kfree_skb")
 		} else {
+			if a.dropReasons, err = dropreason.Load(); err != nil {
+				a.log.Warn("kernel drop reasons are reported by number", "error", err)
+			}
 			lnk, err := link.AttachRawTracepoint(link.RawTracepointOptions{Name: "kfree_skb", Program: p})
 			if err != nil {
 				a.log.Warn("kernel drop raw tracepoint unavailable", "tracepoint", "kfree_skb", "error", err)
@@ -2640,7 +2645,7 @@ func (a *Agent) readKernelDrops() ([]models.KernelDropStat, error) {
 	out := make([]models.KernelDropStat, 0, 128)
 	it := m.Iterate()
 	for it.Next(&k, &v) {
-		out = append(out, models.KernelDropStat{Reason: k.Reason, ReasonName: dropreason.Name(k.Reason), Count: v.Count, LastSeenNS: v.LastNS})
+		out = append(out, models.KernelDropStat{Reason: k.Reason, ReasonName: a.dropReasons.Name(k.Reason), Count: v.Count, LastSeenNS: v.LastNS})
 		if len(out) >= 4096 {
 			break
 		}

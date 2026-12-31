@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix(agent): kernel drop reasons are named from the running kernel's own table (the `kfree_skb` format, else BTF). The built-in table did not match current kernels, so drops were mislabelled. Names that were wrong before will change; a value the kernel cannot name is shown as `reason #n`.
 - fix(helm): a changed API, agent or metrics key now restarts the pods that read it (`checksum/auth` pod annotation). Upgrading to this chart restarts them once.
 - fix(netractl): `install` (and `upgrade --no-reuse-values`) no longer generates new keys on each run; the chart generates them once and keeps them.
 - fix(deploy): `deploy-remote.sh` and `deploy-container.sh` no longer install Cilium on a cluster that already has a CNI, no longer upgrade a healthy Cilium, turn the Cilium and Hubble integration on only where Cilium is, and no longer stop on a host that has no K3s yet.

@@ -136,7 +136,7 @@ func topKernelDrops(in []models.KernelDropStat, n int) []models.KernelDropStat {
 	}
 	for i := range cp {
 		if cp[i].ReasonName == "" {
-			cp[i].ReasonName = dropreason.Name(cp[i].Reason)
+			cp[i].ReasonName = dropreason.Number(cp[i].Reason)
 		}
 	}
 	return cp
