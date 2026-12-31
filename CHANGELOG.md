@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix(flows): a node with many short connections reported only a sliver of them. The agent keyed its top 1 000 flows by the client's ephemeral port; it now sums connections without that port before the cap, so those rows carry port `0` on the client side. When both ports are 32768 or higher, neither is dropped. This costs the agent memory in proportion to the flow table.
 - fix(path): a socket still in the handshake no longer raises `cwnd-pressure` or counts as a congested flow.
 - fix(coverage): with no interface configured, `netra_ingress` and `netra_egress` are no longer counted as detached programs, so the scorecard is not marked down for a default install.
 - fix(capture): with `agent.interfaces` empty (the default) a capture returned 200 and recorded nothing. It now listens on the default-route uplinks, lists the interfaces in the response and dashboard, and is refused with 409 when there is none. The eBPF capture programs, which only observe, are now attached to the uplinks at agent start. Upgrade agents with the controller: an older agent with no interfaces is refused.

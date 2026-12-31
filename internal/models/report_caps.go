@@ -12,7 +12,8 @@ package models
 // internal/workloadobs detects truncation against them. The ordering is part of
 // the contract:
 //
-//	flows              by cumulative packets, descending
+//	flows              by cumulative packets, descending, after summing
+//	                   connections that differ only in the client port
 //	connection sources by cumulative attempts, descending
 //	DNS names          (see readDNSHealth)
 //	HTTP status        (see readHTTPStatus)

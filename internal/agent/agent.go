@@ -179,6 +179,8 @@ type Agent struct {
 	scans         map[string]models.MapScanStat
 	activeCapture *models.CaptureSpec
 	captureCancel context.CancelFunc
+	// workloadFlows and globalFlows carry the flow sums between reads.
+	workloadFlows, globalFlows flowAggregator
 	// dropReasons names kfree_skb reasons with this kernel's own numbering.
 	dropReasons *dropreason.Table
 	// captureDone closes when the running stream goroutine exits, so applyCapture

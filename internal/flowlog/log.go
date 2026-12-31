@@ -123,9 +123,10 @@ type Log struct {
 	retain   time.Duration
 	max      int
 	recs     []Record
-	prev     map[string]prevStat // per connection (connKey)
-	prevTCP  map[string]prevTCP  // per flow (flowKey)
-	cutoff   map[string]uint64   // node -> most packets a row left out of its last report can have had
+	prev     map[string]prevStat  // per connection (connKey)
+	prevTCP  map[string]prevTCP   // per flow (flowKey)
+	cutoff   map[string]uint64    // node -> most packets a row left out of its last report can have had
+	started  map[string]time.Time // node -> when its agent started
 	dirty    bool
 	gen      uint64
 	lastSave time.Time
@@ -218,6 +219,14 @@ func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 	exporter := l.exporter
 	cutoff, reported := l.cutoff[r.Node]
 	l.cutoff[r.Node] = reportCutoff(r.Stats)
+	// A restarted agent sums its flows afresh, so a row can come back smaller
+	// although nothing was counted anew.
+	was, known := l.started[r.Node]
+	restarted := known && !was.Equal(r.AgentStartedAt)
+	if l.started == nil {
+		l.started = map[string]time.Time{}
+	}
+	l.started[r.Node] = r.AgentStartedAt
 	var flows []Record
 	index := map[string]int{}
 	for _, st := range r.Stats {
@@ -261,6 +270,9 @@ func (l *Log) Ingest(now time.Time, r models.AgentReport) {
 					rec.Comm = join.comm
 				}
 			}
+		}
+		if restarted && seen && st.Packets < old.packets {
+			continue
 		}
 		if seen || (reported && st.Packets > cutoff) {
 			flows[i].Packets += delta(st.Packets, old.packets)
