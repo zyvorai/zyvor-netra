@@ -2,8 +2,9 @@
 # Netra — remote deploy (SSH + rsync + optional K3s/Cilium/Hubble + Helm)
 #
 # Profiles:
-#   default / --k3s   Bootstrap K3s + Cilium 1.20 + Hubble Relay if needed, then Helm
-#   --k8s             Helm on an existing kubeconfig (cluster already has Cilium)
+#   default / --k3s   Install K3s + Cilium 1.20 + Hubble Relay on a host with no
+#                     cluster, then Helm. A K3s that has another CNI keeps it.
+#   --k8s             Deploy to the K3s already on the host, with or without Cilium
 #   --quick           Sync + Helm only (images must already exist on the host)
 #
 # Usage:
@@ -26,7 +27,7 @@
 # (NETRA_DEPLOY_READY_TIMEOUT, default 600 s) instead of trusting helm; a Ready pod is
 # not enough, because right after the restart the old pod is still Ready.
 #
-# Netra runs on top of Cilium; it does not replace the CNI.
+# Netra does not replace the CNI, and does not need Cilium.
 # UI/API default NodePort/host access: :30870
 set -euo pipefail
 
@@ -50,7 +51,7 @@ POSITIONAL=()
 SSH_OPTS=(-o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30)
 
 usage() {
-  sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
   exit 0
 }
 
@@ -154,7 +155,9 @@ export PATH="/usr/local/bin:\$HOME/go/bin:/usr/bin:\$PATH"
 PROFILE="${PROFILE}"
 
 mkdir -p "\$HOME/.kube"
-if [[ ! -r "\$HOME/.kube/netra-k3s.yaml" ]] || [[ /etc/rancher/k3s/k3s.yaml -nt "\$HOME/.kube/netra-k3s.yaml" ]]; then
+# A host with no K3s yet has nothing to copy: ensure-cilium-k3s.sh installs it and
+# writes this file.
+if [[ -f /etc/rancher/k3s/k3s.yaml ]] && { [[ ! -r "\$HOME/.kube/netra-k3s.yaml" ]] || [[ /etc/rancher/k3s/k3s.yaml -nt "\$HOME/.kube/netra-k3s.yaml" ]]; }; then
   sudo cat /etc/rancher/k3s/k3s.yaml > "\$HOME/.kube/netra-k3s.yaml"
   chmod 600 "\$HOME/.kube/netra-k3s.yaml"
 fi
@@ -172,7 +175,21 @@ deploy_disk_guard /
 if [[ "\$PROFILE" == "k3s" ]]; then
   bash scripts/lib/ensure-cilium-k3s.sh
 fi
-bash scripts/lib/ensure-hubble-relay.sh
+# Netra works on any CNI. The Cilium and Hubble integration is turned on only
+# where Cilium is, and Hubble only if its relay comes up.
+CILIUM_ENABLED=false
+HUBBLE_ENABLED=false
+cilium_ds="\$(kubectl -n kube-system get daemonset cilium --ignore-not-found -o name)"
+if [[ -n "\$cilium_ds" ]]; then
+  CILIUM_ENABLED=true
+  if bash scripts/lib/ensure-hubble-relay.sh; then
+    HUBBLE_ENABLED=true
+  else
+    echo "Hubble Relay is not available; installing Netra without live Hubble flows." >&2
+  fi
+else
+  echo "No Cilium on this cluster; installing Netra without the Cilium and Hubble integration."
+fi
 
 ALLOW_UNAUTH="${ALLOW_UNAUTH_LOCAL}"
 API_KEY="${API_KEY_LOCAL}"
@@ -348,8 +365,8 @@ helm upgrade --install netra ./helm/netra \
   --set service.type=NodePort \
   --set service.port=30870 \
   --set service.nodePort=30870 \
-  --set cilium.enabled=true \
-  --set hubble.enabled=true \
+  --set cilium.enabled=\$CILIUM_ENABLED \
+  --set hubble.enabled=\$HUBBLE_ENABLED \
   --wait --timeout 300s
 
 # image.tag is a fixed value ("${IMAGE_TAG}"), not a per-build digest/tag, so the
@@ -376,7 +393,7 @@ if [[ "\$AGENT_ENABLED" == "true" ]]; then
 fi
 echo "API_KEY=\$API_KEY"
 echo "NETRA_URL=https://\$(hostname -I | awk '{print \$1}'):30870"
-echo "NETRA ready (Hubble Relay + Cilium, HTTPS)"
+echo "NETRA ready (HTTPS; Cilium: \$CILIUM_ENABLED, Hubble: \$HUBBLE_ENABLED)"
 curl -skf "https://127.0.0.1:30870/healthz" || curl -skf "https://\$(hostname -I | awk '{print \$1}'):30870/healthz"
 EOF
 )

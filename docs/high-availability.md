@@ -72,8 +72,6 @@ A successful policy plan persists its body-bound receipt before returning it. Ap
 ```bash
 helm upgrade --install netra ./helm/netra \
   --namespace netra-system --create-namespace \
-  --set auth.apiKey="$(openssl rand -hex 32)" \
-  --set auth.agentKey="$(openssl rand -hex 32)" \
   --set ha.enabled=true \
   --set replicaCount=3 \
   --set 'persistence.accessModes[0]=ReadWriteMany' \

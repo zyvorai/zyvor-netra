@@ -10,6 +10,12 @@ The latest 20 entries. The full history is in [CHANGELOG.md](https://github.com/
 
 ## Unreleased
 
+- fix(helm): a changed API, agent or metrics key now restarts the pods that read it (`checksum/auth` pod annotation). Upgrading to this chart restarts them once.
+- fix(netractl): `install` (and `upgrade --no-reuse-values`) no longer generates new keys on each run; the chart generates them once and keeps them.
+- fix(deploy): `deploy-remote.sh` and `deploy-container.sh` no longer install Cilium on a cluster that already has a CNI, no longer upgrade a healthy Cilium, turn the Cilium and Hubble integration on only where Cilium is, and no longer stop on a host that has no K3s yet.
+- fix(helm): the `BackendTLSPolicy` default is `gateway.networking.k8s.io/v1`; Gateway API 1.4 and later do not serve `v1alpha3`. For older CRDs set `gateway.backendTLS.apiVersion`.
+- fix(scripts): `install-deps.sh` installs Node, which `make build` needs.
+- docs: install from the release tag without passing keys; Helm, K3s and headless-server steps; the Setura gateway guide creates the CA ConfigMap and admits the route; no Mac download is claimed.
 - fix(netdiag): in-cluster names with an extra search suffix (for example `kubernetes.default.svc.<namespace>.svc.cluster.local`) are no longer reported as failed lookups of outside names.
 - feat(netdiag): network faults in plain words. `GET /api/v1/netdiag/explain`, `netractl netdiag explain` and **Explain the faults** on the Network diagnostics page say, for each finding of the network diagnostics, tuning advisor and drop attribution, what is wrong, how we know, the likely cause and how sure that is, what to try, how to verify and how to undo. It needs no model and runs nothing. Drop reasons are explained only from their change over the window, never from running totals. An optional model overview (`rewrite=true`) is off unless `NETRA_AI_EXPLAIN_FAULTS=true` and `NETRA_AI_API_KEY` are set (`ai.explainFaults` in the chart); it is sent no addresses or names. Tested with fixtures only (`docs/network-diagnostics.md`).
 - fix(ebpf): a connected UDP socket is no longer recorded as a TCP connection attempt. The connect hooks run for UDP too, so every resolver `connect()` inflated the TCP attempt counts and the estimated connect failures. In enforce mode these sockets are now judged as UDP: UDP port and NetworkPolicy rules match them, and TCP port rules and the TCP connection-rate cap no longer do.

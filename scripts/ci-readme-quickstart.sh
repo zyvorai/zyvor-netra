@@ -35,14 +35,14 @@ replace() {
   script="${script%%"$1"*}$2${rest}"
 }
 
-replace 'git clone https://github.com/zyvorai/zyvor-netra.git' "git clone -q '$ROOT' zyvor-netra"
+version="$(sed -n 's/^appVersion: "\(.*\)"$/\1/p' "$ROOT/helm/netra/Chart.yaml")"
+replace "git clone --branch v${version} https://github.com/zyvorai/zyvor-netra.git" "git clone -q '$ROOT' zyvor-netra"
 # shellcheck disable=SC2016 # expanded when the generated script runs
 replace 'kubectl -n netra-system port-forward svc/netra 30870:30870' \
   'kubectl -n netra-system port-forward svc/netra 30870:30870 >port-forward.log 2>&1 &
 pf=$!; trap '\''kill "$pf" 2>/dev/null'\'' EXIT
 for _ in $(seq 1 30); do curl -ksf -o /dev/null https://127.0.0.1:30870/healthz && break; sleep 1; done'
 
-version="$(sed -n 's/^appVersion: "\(.*\)"$/\1/p' "$ROOT/helm/netra/Chart.yaml")"
 for spec in netra:Dockerfile netra-agent:Dockerfile.agent; do
   image="ghcr.io/zyvorai/${spec%%:*}:${version}"
   if ! docker manifest inspect "$image" >/dev/null 2>&1; then

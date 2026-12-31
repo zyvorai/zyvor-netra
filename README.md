@@ -86,7 +86,20 @@ A node agent loads Netra's own eBPF programs and maps; the `netrad` controller s
 
 ## Quickstart
 
-You need a Kubernetes cluster with Linux nodes (cgroup v2 and bpffs, kernel 5.8 or newer), `helm` and a kubeconfig.
+You need a Kubernetes cluster with Linux nodes (cgroup v2 and bpffs, kernel 5.8 or newer), `git`, `kubectl`, [Helm](https://helm.sh/docs/intro/install/) 3.14 or newer and a kubeconfig.
+
+No Helm yet:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+```
+
+On K3s the kubeconfig is readable by root only, and Helm does not find it by itself. On the server:
+
+```sh
+mkdir -p ~/.kube && sudo cat /etc/rancher/k3s/k3s.yaml > ~/.kube/k3s.yaml && chmod 600 ~/.kube/k3s.yaml
+export KUBECONFIG=~/.kube/k3s.yaml
+```
 
 The agent needs bpffs mounted at `/sys/fs/bpf` on every node. A node booted with systemd normally has it already; a [kind](https://kind.sigs.k8s.io/) node may not, and there `netra-agent` crash-loops with `mkdir /sys/fs/bpf/netra: no such file or directory`. On kind, mount it if it is missing, before installing and again after a node restarts:
 
@@ -95,9 +108,8 @@ for node in $(kind get nodes); do docker exec "$node" sh -c 'mountpoint -q /sys/
 ```
 
 ```bash
-git clone https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
-helm upgrade --install netra ./helm/netra --namespace netra-system --create-namespace \
-  --set auth.apiKey="$(openssl rand -hex 32)" --set auth.agentKey="$(openssl rand -hex 32)"
+git clone --branch v0.35.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
+helm upgrade --install netra ./helm/netra --namespace netra-system --create-namespace
 kubectl -n netra-system rollout status deploy/netra --timeout=5m
 kubectl -n netra-system port-forward svc/netra 30870:30870
 ```
@@ -107,6 +119,17 @@ Open <https://127.0.0.1:30870> and accept the self-signed certificate. Sign in a
 ```bash
 kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo
 ```
+
+The clone is the latest release, so the chart and the published images match. The chart generates the keys on the first install and keeps them when you run the command again. If you do change a key with chart 0.35.0, restart the pods so they read it: `kubectl -n netra-system rollout restart deploy/netra daemonset/netra-agent`.
+
+**Headless server.** The port-forward listens on the server's loopback only. Either tunnel to it from your own machine (`ssh -L 30870:127.0.0.1:30870 user@server`, then open the same URL there), or publish a NodePort and open `https://<node-ip>:30870`:
+
+```sh
+helm upgrade netra ./helm/netra -n netra-system --reset-then-reuse-values \
+  --set service.type=NodePort --set service.nodePort=30870
+```
+
+A NodePort is reachable by anyone who can reach the node, so limit it with a firewall.
 
 Netra starts in **observe** mode. Note that [auto-capture](docs/capture.md) is on by default and can save packets, including cleartext, when it sees critical drops; add `--set alerting.autoCapture.enabled=false` to turn it off.
 

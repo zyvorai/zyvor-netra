@@ -28,8 +28,9 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: netra
-      {{- if and .Values.metrics.enabled .Values.metrics.prometheusAnnotations }}
       annotations:
+        checksum/auth: {{ include "netra.controllerKeysChecksum" . }}
+      {{- if and .Values.metrics.enabled .Values.metrics.prometheusAnnotations }}
         prometheus.io/scrape: "true"
         prometheus.io/path: /metrics
         prometheus.io/port: "30870"

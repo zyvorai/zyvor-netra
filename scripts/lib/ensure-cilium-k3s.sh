@@ -1,11 +1,23 @@
 #!/usr/bin/env bash
 # Bootstrap K3s (CNI-less) + Cilium 1.20 with Hubble Relay for Netra.
 # Idempotent. Pattern mirrors PacketWolf remote K3s bootstrap.
+#
+# Cilium is installed only on a cluster that has no CNI: the K3s this script
+# installs, or one left without a CNI by an earlier run. A cluster that already
+# has another CNI (a stock K3s runs flannel) is left as it is; Netra does not
+# need Cilium.
 set -euo pipefail
 
 export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
+had_k3s=true
 if ! command -v k3s >/dev/null 2>&1; then
+  had_k3s=false
+  if [[ -e "${NETRA_KUBELET_CONF:-/etc/kubernetes/kubelet.conf}" ]]; then
+    echo "This host already belongs to a Kubernetes cluster that is not K3s; not installing K3s beside it." >&2
+    echo "Install Netra there with Helm (docs/install.md)." >&2
+    exit 1
+  fi
   echo "Installing K3s without flannel/kube-proxy (Cilium will own networking)..."
   curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--disable=traefik --flannel-backend=none --disable-network-policy --disable-kube-proxy" sh -
 fi
@@ -56,7 +68,39 @@ CILIUM_API_SETS=(
   --set k8sServicePort=6443
 )
 
-if ! kubectl_bin get daemonset -n kube-system cilium &>/dev/null; then
+# Says why this cluster must not be given a CNI, or nothing when it has none.
+existing_cni() {
+  local nodes conf
+  if ! nodes="$(kubectl_bin get nodes -o 'jsonpath={range .items[*]}{.status.conditions[?(@.type=="Ready")].status}{" "}{.metadata.annotations.flannel\.alpha\.coreos\.com/backend-type}{"\n"}{end}')"; then
+    echo "its nodes cannot be listed"
+    return 0
+  fi
+  if grep -q '^True' <<<"$nodes"; then
+    echo "a node is Ready, so a CNI is already running"
+    return 0
+  fi
+  if grep -Eq '^[A-Za-z]* +[^ ]' <<<"$nodes"; then
+    echo "its nodes carry flannel annotations"
+    return 0
+  fi
+  # shellcheck disable=SC2086 # a list of directories
+  conf="$(sudo find ${NETRA_CNI_CONF_DIRS:-/etc/cni/net.d /var/lib/rancher/k3s/agent/etc/cni/net.d} \
+    -maxdepth 1 \( -name '*.conf' -o -name '*.conflist' \) 2>/dev/null || true)"
+  if [[ -n "$conf" ]]; then
+    echo "it has a CNI configuration: ${conf%%$'\n'*}"
+  fi
+}
+
+cilium_ds="$(kubectl_bin get daemonset -n kube-system cilium --ignore-not-found -o name)"
+if [[ -z "$cilium_ds" ]]; then
+  if $had_k3s; then
+    why="$(existing_cni)"
+    if [[ -n "$why" ]]; then
+      echo "Not installing Cilium: this cluster was here before and ${why}."
+      echo "Leaving its networking alone; Netra works on any CNI."
+      exit 0
+    fi
+  fi
   echo "Installing Cilium 1.20.0 with Hubble Relay..."
   helm repo add cilium https://helm.cilium.io/ 2>/dev/null || true
   helm repo update cilium 2>/dev/null || true
@@ -72,7 +116,9 @@ if ! kubectl_bin get daemonset -n kube-system cilium &>/dev/null; then
 else
   # Repair installs that landed without host API (chicken-and-egg / route leak).
   cur_host="$(kubectl_bin -n kube-system get cm cilium-config -o jsonpath='{.data.k8s-service-host}' 2>/dev/null || true)"
-  if [[ -z "$cur_host" || "$cur_host" == "10.43.0.1" ]]; then
+  # Only a Cilium that is not coming up: a healthy one is not ours to upgrade.
+  if [[ -z "$cur_host" || "$cur_host" == "10.43.0.1" ]] &&
+    ! kubectl_bin -n kube-system rollout status ds/cilium --timeout=30s >/dev/null 2>&1; then
     echo "Updating Cilium to use host apiserver ${HOST_IP}:6443..."
     helm repo add cilium https://helm.cilium.io/ 2>/dev/null || true
     helm upgrade cilium cilium/cilium --version 1.20.0 --namespace kube-system \

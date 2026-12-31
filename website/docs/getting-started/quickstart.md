@@ -24,21 +24,22 @@ for the digests and the `cosign verify` command.
 :::
 
 ```bash
-make install   # netractl → /usr/local/bin (or PREFIX=$HOME/.local)
-
-# Preferred — Cilium-style wrapper (agent+TLS on, installs CLI):
-netractl install --namespace netra-system
-
-# or classic Helm:
+git clone --branch v0.35.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
 helm upgrade --install netra ./helm/netra \
-  --namespace netra-system --create-namespace \
-  --set auth.apiKey="$(openssl rand -hex 32)" \
-  --set auth.agentKey="$(openssl rand -hex 32)"
+  --namespace netra-system --create-namespace
 
 kubectl -n netra-system port-forward svc/netra 30870:30870
 curl -skf https://127.0.0.1:30870/livez
-netractl status    # loopback skips self-signed verify automatically
 ```
+
+The chart generates the keys on the first install and keeps them when you run it
+again. Read the API key with
+`kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo`.
+On a headless server, run `ssh -L 30870:127.0.0.1:30870 user@server` on your own
+machine to reach the port-forward.
+
+The CLI is built from source (releases carry no binaries): `make install`, then
+`export NETRA_API_KEY=...` and `netractl status`.
 
 Open `https://127.0.0.1:30870` (self-signed TLS by default, so expect a browser warning). Sign in as `admin` with the controller API key as the password (`deploy-remote.sh` writes it to `~/.netra/api-key` on the host). The nav bar: **Overview**, **Pods**, **VMs**, **Network Health**, **Path Diagnostics**, **Drop Diagnostics**, **L7 Metadata**, **Surfaces**, **Features**, **Insights**, **Firewall**, **Live flows**, **Policies**, **Audit**.
 
@@ -62,17 +63,15 @@ Controller-only (no privileged node agent):
 ```bash
 helm upgrade --install netra ./helm/netra \
   --namespace netra-system --create-namespace \
-  --set auth.apiKey="$(openssl rand -hex 32)" \
-  --set auth.agentKey="$(openssl rand -hex 32)" \
   --set agent.enabled=false
 ```
 
 ## Path B — Remote full-stack script (K3s + Cilium + Netra)
 
-For a fresh host with nothing installed yet: `scripts/deploy-remote.sh` bootstraps K3s, Cilium with Hubble Relay, then deploys Netra via Helm over SSH. The node agent is built and enabled by default on k3s/k8s profiles. The script also installs `netractl` onto PATH and writes `~/.netra/env` + `~/.netra/api-key` so bare `netractl status` works against the NodePort (self-signed TLS).
+For a fresh host with nothing installed yet: `scripts/deploy-remote.sh` bootstraps K3s, Cilium with Hubble Relay, then deploys Netra via Helm over SSH. A K3s that already runs another CNI keeps it. The node agent is built and enabled by default on k3s/k8s profiles. The script also installs `netractl` onto PATH and writes `~/.netra/env` + `~/.netra/api-key` so bare `netractl status` works against the NodePort (self-signed TLS).
 
 ```bash
-./scripts/deploy-remote.sh user@HOST --k8s
+./scripts/deploy-remote.sh user@HOST   # --k8s: only deploy to the K3s already there
 # on the host:
 netractl status
 ```

@@ -53,11 +53,12 @@ git clone https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
 ./scripts/install-deps.sh
 ```
 
-It installs git, openssl, `make`, clang/LLVM with the kernel headers, Go, Helm and kubectl; tools that are already new enough are left alone, and downloads are checked against their published SHA-256. It does not create a Kubernetes cluster. Installing more than one Zyvor product? See [Install the whole stack](https://github.com/zyvorai/zyvor-kairon/blob/main/docs/guides/install-the-stack.md).
+It installs git, openssl, `make`, clang/LLVM with the kernel headers, Go, Node, Helm and kubectl; tools that are already new enough are left alone, and downloads are checked against their published SHA-256. It does not create a Kubernetes cluster. Installing more than one Zyvor product? See [Install the whole stack](https://github.com/zyvorai/zyvor-kairon/blob/main/docs/guides/install-the-stack.md).
 
 ## Standalone Helm install
 
-Generate independent API and agent credentials. The privileged **node agent
+The chart generates independent API and agent credentials on the first install
+and keeps them in the `netra-auth` Secret. The privileged **node agent
 DaemonSet is on by default** (one pod per node, `tolerations: Exists` — same
 coverage idea as a CNI agent). Opt out with `--set agent.enabled=false` for a
 controller-only install. The agent pods request 25m CPU and 64Mi memory so the
@@ -65,17 +66,31 @@ kubelet does not treat them as BestEffort; there is no default limit, because
 an OOM kill or CPU throttle changes what a privileged datapath agent enforces.
 Set `agent.resources.limits` if your policy requires one.
 
+Install from the release tag, whose chart matches the published images (from
+`main` between releases they can differ):
+
 ```bash
-# Install netractl onto PATH, then install the cluster:
-make install                          # → /usr/local/bin/netractl (or PREFIX=$HOME/.local)
-netractl install --namespace netra-system
-# netractl install also copies itself onto PATH (use --skip-cli to opt out).
-# or classic Helm:
+git clone --branch v0.35.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
 helm upgrade --install netra ./helm/netra \
-  --namespace netra-system --create-namespace \
-  --set auth.apiKey="$(openssl rand -hex 32)" \
-  --set auth.agentKey="$(openssl rand -hex 32)"
+  --namespace netra-system --create-namespace
 ```
+
+Helm needs a kubeconfig; on K3s see the [README](https://github.com/zyvorai/zyvor-netra/blob/main/README.md#quickstart). Read
+the API key (the dashboard password for `admin`) with
+`kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo`.
+Under Argo CD or `helm template`, which cannot read the Secret, set
+`auth.apiKey` and `auth.agentKey`, or `auth.existingSecret`.
+
+The CLI is built from source (releases carry no `netractl` binaries):
+
+```bash
+make install                          # → /usr/local/bin/netractl (or PREFIX=$HOME/.local)
+netractl install --namespace netra-system   # instead of the helm command above
+# netractl install also copies itself onto PATH (use --skip-cli to opt out).
+```
+
+With netractl 0.35.0, `netractl install` replaces the keys every time it runs;
+use it for the first install only.
 
 Then:
 

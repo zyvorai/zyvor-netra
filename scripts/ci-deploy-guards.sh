@@ -183,6 +183,17 @@ check "the agent is waited for until its rollout completes too" \
   grep -q 'deploy_wait_ready daemonset/netra-agent "app.kubernetes.io/name=netra-agent" "$AGENT_IMAGE"' "$rendered"
 check "the fragile 180 s rollout status command is gone" bash -c '! grep -q "kubectl .*rollout status" "$0"' "$rendered"
 
+check "a host with no K3s yet is not stopped by the kubeconfig copy" \
+  grep -q '^if \[\[ -f /etc/rancher/k3s/k3s.yaml \]\] && ' "$rendered"
+
+for profile in k8s quick; do
+  "$ROOT/scripts/deploy-remote.sh" testuser@testhost --$profile --dry-run 2>/dev/null | sed '1d' >"$STUB/$profile.sh"
+  check "--$profile: Cilium and Hubble are not turned on unconditionally" \
+    bash -c 'grep -q "cilium.enabled=\$CILIUM_ENABLED" "$0" && ! grep -qE "(cilium|hubble)\.enabled=true" "$0"' "$STUB/$profile.sh"
+  check "--$profile: the Hubble relay step runs only where Cilium is" \
+    bash -c 'grep -q "  if bash scripts/lib/ensure-hubble-relay.sh" "$0" && ! grep -q "^bash scripts/lib/ensure-hubble-relay.sh" "$0"' "$STUB/$profile.sh"
+done
+
 # Free-text values go to helm with --set-string: --set splits on commas ("eth0,eth1"
 # fails with `key "eth1" has no value`) and turns "1e3" or "true" into a number or bool.
 check "interface lists and keys are passed with --set-string" bash -c '
@@ -234,6 +245,60 @@ for sh in /bin/bash bash; do
 done
 dc_out="$(/bin/bash "$STUB/dc/deploy-container.sh" --skip-e2e user@h 2>&1 || true)"
 check "deploy-container.sh forwards the target" bash -c 'grep -q "remote-args: user@h --k3s" <<<"$0"' "$dc_out"
+
+# --- an existing cluster's CNI is left alone --------------------------------------
+# ensure-cilium-k3s.sh sets its own PATH; drop that line so the stubs are used.
+mkdir -p "$STUB/cni/bin" "$STUB/cni/conf"
+sed '/^export PATH=/d' "$ROOT/scripts/lib/ensure-cilium-k3s.sh" >"$STUB/cni/ensure.sh"
+cat >"$STUB/cni/bin/kubectl" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  *"get daemonset"*) cat "$STUB/cni/ds" 2>/dev/null || true ;;
+  *"get nodes"*) cat "$STUB/cni/nodes" ;;
+  *"get cm cilium-config"*) cat "$STUB/cni/host" 2>/dev/null || true ;;
+  *"rollout status"*) exit "$(cat "$STUB/cni/rollout" 2>/dev/null || echo 0)" ;;
+esac
+EOF
+cat >"$STUB/cni/bin/helm" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >>"$STUB/cni/helm.log"
+EOF
+printf '#!/usr/bin/env bash\nexit 0\n' >"$STUB/cni/bin/systemctl"
+printf '#!/usr/bin/env bash\necho 192.0.2.10\n' >"$STUB/cni/bin/hostname"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$STUB/cni/bin/k3s"
+chmod +x "$STUB"/cni/bin/*
+cni() { # cni <node lines>   one run against a K3s that was already there
+  rm -f "$STUB/cni/helm.log" "$STUB/cni/out"
+  printf '%b' "$1" >"$STUB/cni/nodes"
+  env PATH="$STUB/cni/bin:$PATH" KUBECONFIG="$STUB/cni/nodes" NETRA_CNI_CONF_DIRS="$STUB/cni/conf" \
+    bash "$STUB/cni/ensure.sh" >"$STUB/cni/out" 2>&1
+}
+installed() { grep -q '^install cilium' "$STUB/cni/helm.log" 2>/dev/null; }
+not_installed() { ! installed; }
+upgraded() { grep -q '^upgrade cilium' "$STUB/cni/helm.log" 2>/dev/null; }
+not_upgraded() { ! upgraded; }
+
+if cni 'True vxlan\n'; then rc=0; else rc=1; fi
+check "K3s with flannel: succeeds" test "$rc" -eq 0
+check "K3s with flannel: Cilium is not installed" not_installed
+check "K3s with flannel: says why" grep -q "Not installing Cilium" "$STUB/cni/out"
+cni 'True \n'
+check "a Ready node with some other CNI: Cilium is not installed" not_installed
+cni 'False host-gw\n'
+check "flannel annotations on a NotReady node: Cilium is not installed" not_installed
+: >"$STUB/cni/conf/10-calico.conflist"
+cni 'False \n'
+check "a CNI config on disk: Cilium is not installed" not_installed
+rm -f "$STUB/cni/conf/10-calico.conflist"
+cni 'False \n'
+check "a K3s with no CNI (an interrupted first run): Cilium is installed" installed
+
+echo daemonset.apps/cilium >"$STUB/cni/ds"
+cni 'True \n'
+check "a healthy Cilium is not upgraded" not_upgraded
+echo 1 >"$STUB/cni/rollout"
+cni 'False \n'
+check "a Cilium that is not coming up gets the apiserver repair" upgraded
 
 echo
 echo "deploy guards: ${pass} passed, ${fail} failed"

@@ -54,6 +54,12 @@ each "compose agent tag"           deploy/compose/compose.yaml 's#.*image: ghcr.
 each "quadlet controller tag"      deploy/quadlet/netra-controller.container 's#^Image=ghcr.io/zyvorai/netra:\(.*\)$#\1#p'
 each "quadlet agent tag"           deploy/quadlet/netra-agent.container 's#^Image=ghcr.io/zyvorai/netra-agent:\(.*\)$#\1#p'
 
+# The install docs clone the release tag whose images the chart pulls.
+for doc in README.md QUICKSTART.md docs/install.md deploy/README.md \
+  website/docs/getting-started/quickstart.md docs/social/build-terminal-gif.py; do
+  each "$doc clone tag" "$doc" 's#.*git clone --branch v\([0-9.]*\) https://github.com/zyvorai/zyvor-netra.*#\1#p'
+done
+
 # MCP Registry metadata (server.json) and the image that carries the ownership label.
 each "cmd/netra-mcp/main.go"       cmd/netra-mcp/main.go       's/^const version = "\(.*\)"$/\1/p'
 each "server.json version"         server.json                 's/^  "version": "\([^"]*\)".*/\1/p'

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Netra — container-oriented remote deploy (one command)
-# Bootstraps K3s + Cilium + Hubble when needed, builds images, Helm-installs Netra.
+# Bootstraps K3s + Cilium + Hubble on a host with no cluster (an existing CNI is
+# left alone), builds images, Helm-installs Netra.
 #
 #   ./scripts/deploy-container.sh user@10.0.1.5
 #   ./scripts/deploy-container.sh --skip-e2e user@10.0.1.5
@@ -27,6 +28,6 @@ if ! $SKIP_E2E; then
   TARGET="${ARGS[0]:-}"
   if [[ -n "$TARGET" ]]; then
     ssh -o StrictHostKeyChecking=accept-new "$TARGET" \
-      'kubectl -n kube-system get ds cilium && kubectl -n kube-system get deploy hubble-relay && kubectl -n netra-system get deploy netra'
+      'KUBECONFIG="$HOME/.kube/netra-k3s.yaml" kubectl -n netra-system get deploy netra'
   fi
 fi
