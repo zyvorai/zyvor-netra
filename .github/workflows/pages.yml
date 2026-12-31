@@ -14,7 +14,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
@@ -28,7 +28,7 @@ jobs:
       with: {path: website/build}
   deploy:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
     environment: {name: github-pages, url: "${{ steps.deployment.outputs.page_url }}"}
     permissions: {pages: write, id-token: write}
     steps:
