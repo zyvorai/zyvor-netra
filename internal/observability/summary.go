@@ -29,9 +29,9 @@ func Summarize(agents []models.AgentStatus, topN int) models.EBPFObservabilitySu
 			if st.Hook != "" {
 				s.Hooks[st.Hook] += st.Packets
 			}
-			key := st.DestinationIP
-			if st.Port != 0 {
-				key += ":" + utoa(uint64(st.Port))
+			key, port := st.Peer()
+			if port != 0 {
+				key += ":" + utoa(uint64(port))
 			}
 			if key != "" {
 				dests[key] += st.Packets

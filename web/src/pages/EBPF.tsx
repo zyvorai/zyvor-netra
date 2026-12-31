@@ -690,7 +690,7 @@ export default function EBPF() {
         <div className="datahead obs"><span>WORKLOAD</span><span>NODE</span><span>DESTINATION</span><span>PROTO</span><span>PACKETS / BYTES / BLOCKED</span></div>
         {topology.map((e:any, i:number) => {
           const who = `${e.namespace}/${e.pod}${e.workloadName ? ` · ${e.workloadKind}/${e.workloadName}` : ''}`;
-          return <div className="datarow obs" key={i}><span className="truncate" title={who} aria-label={who}>{who}</span><span>{e.node}</span><span>{e.destination}</span><span>{e.protocol}</span><span className={e.blocked ? 'blocked' : ''}>{e.packets} / {e.bytes} / {e.blocked}</span></div>;
+          return <div className="datarow obs" key={i}><span className="truncate" title={who} aria-label={who}>{who}</span><span>{e.node}</span><span>{e.direction === 'ingress' ? `from ${e.destination}${e.localPort ? ` to port ${e.localPort}` : ''}` : e.destination}</span><span>{e.protocol}</span><span className={e.blocked ? 'blocked' : ''}>{e.packets} / {e.bytes} / {e.blocked}</span></div>;
         })}
       </div>}
     </section>
