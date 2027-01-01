@@ -35,16 +35,16 @@ netractl status
 With netractl 0.35.0, run `netractl install` only for the first install: running
 it again replaces the keys.
 
-Open the UI at `https://127.0.0.1:30870` (self-signed TLS by default) and sign in as `admin` with this install's API key as the password (`kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo`). Nav: **Overview**, **Pods**, **VMs**, **Network Health**, **Path Diagnostics**, **Drop Diagnostics**, **L7 Metadata**, **Surfaces**, **Features**, **Insights**, **Policies**, **Live flows**, **eBPF**, **Audit**.
+Open the UI at `https://127.0.0.1:30870` (self-signed TLS by default) and sign in as `admin` with this install's API key as the password (`kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo`). Nav: **Overview**, **Pods**, **VMs**, **Health**, **Connect latency**, **Drops**, **HTTP & SNI**, **Threat boards**, **Features**, **Insights**, **Policies**, **Hubble stream**, **Firewall**, **Audit**.
 
-- **Overview** — agents/datapath pulse plus Network Health score, L7 metadata, and Insights summary.
+- **Overview** — agents/datapath pulse plus health score, L7 metadata, and Insights summary.
 - **Pods / VMs** — pick a workload for scoped live flows, create/delete CNP rules, lock down / unlock.
-- **Network Health** — TCP/DNS sockops health, anomalies, health score.
-- **L7 Metadata** — TLS SNI / HTTP Host observation and leased SNI deny.
+- **Health** — TCP/DNS sockops health, anomalies, health score.
+- **HTTP & SNI** — TLS SNI / HTTP Host observation and leased SNI deny.
 - **Insights** — dependency graph, behavior/rate baselines, drift, exposure scoring, review-only CNP drafts and remediations.
 - **Policies** — guided builder + JSON workbench with preflight receipts.
-- **Live flows** — Hubble stream plus `flows/summary` aggregates (verdicts, top destinations).
-- **eBPF** — observe/enforce lease, scope, deny rules, workloads, topology.
+- **Hubble stream** — live flows and verdicts, plus `flows/summary` aggregates (verdicts, top destinations).
+- **Firewall** — observe/enforce lease, scope, deny rules, workloads, topology.
 
 ## Path B — Remote full stack (K3s + Netra)
 

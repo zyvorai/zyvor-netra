@@ -19,4 +19,4 @@ netractl compliance
 
 Not a certified CIS assessor.
 
-See [competitive-quantum.md](research/competitive-quantum.md), [buyers guide](sales/buyers-guide.md).
+See [buyers guide](sales/buyers-guide.md).

@@ -6,8 +6,8 @@ deck and brochure in this folder.
 
 | Asset | Use |
 |---|---|
-| [Product Perspective](Zyvor-Netra-Product-Perspective.pdf) (PPTX too) | Short exec briefing |
-| [Product Brochure](Zyvor-Netra-Product-Brochure.pdf) (DOCX too) | Capability depth + suite placement |
+| [Product Perspective](../../website/static/sales/Zyvor-Netra-Product-Perspective.pdf) (PPTX too) | Short exec briefing |
+| [Product Brochure](../../website/static/sales/Zyvor-Netra-Product-Brochure.pdf) | Capability depth + suite placement |
 | This guide | Evaluation narrative + P0–P5 feature map |
 | Technical catalog | [`../p0-p5-surfaces.md`](../p0-p5-surfaces.md) |
 
@@ -79,7 +79,7 @@ risk — without decrypt?”* Netra answers with observe-only surfaces.
 
 ### Console
 
-All of the above are wired into the Netra dashboard **Surfaces** page
+All of the above are wired into the Netra dashboard **Threat boards** page
 (Diagnostics + Security), with summaries on **L7**, **Fleet**, and **Report**.
 
 Full technical map: [`../p0-p5-surfaces.md`](../p0-p5-surfaces.md).
@@ -126,18 +126,13 @@ netrad (API · UI · HA) → operators (dashboard, CLI, MCP, ChatOps, SIEM)
 | Microseg | Workload ZT | Zone policy | Drafts + PacketWolf for durable |
 | Remote users | ZTNA | VPN / SD-WAN | Out of scope |
 
-Internal strategy docs: SSE and NGFW comparisons avoid brand names
-([`../competitive-sse.md`](../research/competitive-sse.md), [`../competitive-quantum.md`](../research/competitive-quantum.md)).
-Peer eBPF observability gaps, which do name those products:
-[`../competitive-observability.md`](../research/competitive-observability.md).
-
 ---
 
 ## Evaluation checklist
 
 1. Run `netra-doctor` — cgroup v2, bpffs, BTF baselines.  
 2. Deploy Helm observe-only — Overview, Path, Drop, Congestion Map.  
-3. Open **Surfaces** — confirm JA3 (after TLS traffic), encrypted DNS, shadow SaaS (set `NETRA_SANCTIONED_HOSTS`).  
+3. Open **Threat boards** — confirm JA3 (after TLS traffic), encrypted DNS, shadow SaaS (set `NETRA_SANCTIONED_HOSTS`).  
 4. Load a small intel feed — see hits; do **not** apply until a lease drill.  
 5. Exercise capture (and optionally auto-capture) on a non-prod signal.  
 6. Pilot a **leased** deny with blast-radius preview; confirm auto-revert.  

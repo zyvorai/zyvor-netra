@@ -30,5 +30,4 @@ netractl fleet-tenants
 
 Helm: `fleet.clusterName`, `fleet.clusterTenant`, `fleet.peers`.
 
-See [fleet-clusters.md](fleet-clusters.md), [competitive-sse.md](research/competitive-sse.md),
-[buyers guide](sales/buyers-guide.md).
+See [fleet-clusters.md](fleet-clusters.md), [buyers guide](sales/buyers-guide.md).

@@ -39,7 +39,3 @@ When there is no forecast the entry says why (`insufficient history`, `flat or f
 - It never changes a sysctl. Raising `nf_conntrack_max` or widening the port range is an operator decision with a memory or collision cost (see [`sysctl-audit.md`](sysctl-audit.md)).
 
 Needs the metrics platform (`NETRA_METRICS_ENABLED=true`) and an agent new enough to run the collector; the endpoint returns 503 without the platform.
-
-## Vendor context
-
-Capacity alerts are common; a forecast to exhaustion is an operations feature of monitoring tools rather than of NDR or DDoS products. See [`RESEARCH-vendors-network.md`](research/RESEARCH-vendors-network.md).

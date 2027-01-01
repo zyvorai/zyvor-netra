@@ -8,8 +8,8 @@ python3 docs/sales/brochure/build.py --check    # also fails if any page's conte
 ```
 
 Standard library only. The PDF is rendered by the installed Google Chrome in headless mode (`CHROME=/path`
-selects another Chromium-based browser). Then copy the PDF to `../Zyvor-Netra-Product-Brochure.pdf` and
-`../../../website/static/sales/`.
+selects another Chromium-based browser). Then copy the PDF to
+`../../../website/static/sales/` (the only committed copy).
 
 | File | What |
 |---|---|
@@ -27,9 +27,9 @@ Re-check these when the product changes; a number in the brochure that is not in
 
 | Claim | Source |
 |---|---|
-| 53 dashboard pages | `pages` const in `web/src/lib/investigation.ts` (keep e2e-live in sync) |
+| 55 dashboard pages | `pages` const in `web/src/lib/investigation.ts` (keep e2e-live in sync) |
 | 8 eBPF objects, hooks, defaults, kernel needs (ring buffer 5.8+, batch reads 5.6+, TCX 6.6+, BTF only for drop attribution) | `bpf/netra_*.c`, `docs/standalone-ebpf.md`, `docs/edge-tcp-intel.md`, `docs/tcp-events.md`, `docs/drop-info.md`, `docs/l7-sampling.md`, `docs/tls-plaintext.md` |
-| 233 MCP tools (171 read, 62 mutating, off by default) | `website/src/data/facts.generated.json` from `scripts/gen-site-facts.py` |
+| 235 MCP tools (173 read, 62 mutating, off by default) | `website/src/data/facts.generated.json` from `scripts/gen-site-facts.py` |
 | Reason numbers differ by kernel (`NETFILTER_DROP` 8 on 6.8, 12 on 6.17); attribution card examples | `docs/drop-info.md` |
 | Alert poller 30 s; triggers (softnet drops, drop-rate spike > 3x average and >= 50, critical from 200, critical Congestion Map); 5 min dedup | `internal/alert/poller.go`, `docs/drop-diagnostics.md` |
 | Auto-capture opt-in; 10 min per-node cooldown; 5 concurrent; 60 s and 1000 pps defaults; store 50 files / 1 GB | `internal/alert/autocapture.go`, `internal/capture/artifact.go`, `docs/capture.md` |

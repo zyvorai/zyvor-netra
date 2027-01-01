@@ -70,5 +70,4 @@ summaries; Fleet shows tenant risk.
 - Drafts never auto-enforce  
 - Pair with [`threat-intel.md`](threat-intel.md) and [`firewall.md`](firewall.md) for leased apply  
 
-See [competitive-sse.md](research/competitive-sse.md), [competitive-quantum.md](research/competitive-quantum.md),
-[tls-fingerprints.md](tls-fingerprints.md), [buyers guide](sales/buyers-guide.md).
+See [tls-fingerprints.md](tls-fingerprints.md), [buyers guide](sales/buyers-guide.md).

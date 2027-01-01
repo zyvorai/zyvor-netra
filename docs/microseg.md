@@ -18,5 +18,5 @@ Never applies policy. Co-existence: [packetwolf.md](packetwolf.md).
 
 **UX:** Threat boards → Microseg.
 
-See [competitive-quantum.md](research/competitive-quantum.md), [zero-trust.md](zero-trust.md),
+See [zero-trust.md](zero-trust.md),
 [buyers guide](sales/buyers-guide.md).

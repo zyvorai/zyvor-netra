@@ -32,5 +32,4 @@ Helm: `fleet.clusterName`, `fleet.clusterTenant`, `fleet.peers`.
 
 Not SD-WAN. Axiom join can consume this later.
 
-See [fleet-tenants.md](fleet-tenants.md), [competitive-quantum.md](research/competitive-quantum.md),
-[buyers guide](sales/buyers-guide.md).
+See [fleet-tenants.md](fleet-tenants.md), [buyers guide](sales/buyers-guide.md).
