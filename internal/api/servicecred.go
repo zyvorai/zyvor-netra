@@ -4,6 +4,8 @@
 package api
 
 import (
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -123,15 +125,31 @@ const (
 )
 
 // credCache keeps bcrypt (about 50ms of CPU per credential) off the hot path.
-// It is keyed by the SHA-256 of the token, so no token is held in memory, and
+// It is keyed by an HMAC of the token under a per-process random key, so no
+// token is held in memory, and
 // bounded. A concurrency cap stops a flood of distinct bad tokens from taking
 // every core: callers over the cap are told to retry, not queued.
 type credCache struct {
-	mu    sync.Mutex
-	pos   map[[32]byte]credHit
-	neg   map[[32]byte]time.Time
-	sem   chan struct{}
-	clock func() time.Time // tests; nil means time.Now
+	mu      sync.Mutex
+	macOnce sync.Once
+	macKey  [32]byte
+	pos     map[[32]byte]credHit
+	neg     map[[32]byte]time.Time
+	sem     chan struct{}
+	clock   func() time.Time // tests; nil means time.Now
+}
+
+// key derives the cache key for a token.
+func (c *credCache) key(tok string) (out [32]byte) {
+	c.macOnce.Do(func() {
+		if _, err := rand.Read(c.macKey[:]); err != nil {
+			panic(err)
+		}
+	})
+	m := hmac.New(sha256.New, c.macKey[:])
+	_, _ = m.Write([]byte(tok))
+	copy(out[:], m.Sum(nil))
+	return out
 }
 
 type credHit struct {
@@ -244,7 +262,7 @@ func (s *Server) matchServiceCred(tok string) (principal, credResult) {
 	if s == nil || tok == "" || len(s.serviceCreds) == 0 {
 		return principal{}, credNoMatch
 	}
-	key := sha256.Sum256([]byte(tok))
+	key := s.credCache.key(tok)
 	now := s.credCache.now()
 	if hit, pos, neg := s.credCache.lookup(key, now); pos {
 		// serviceCreds is fixed after startup; the ID check is a guard, not a hot path.

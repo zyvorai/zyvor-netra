@@ -170,9 +170,9 @@ func (s *Server) tetragonEvents(w http.ResponseWriter, r *http.Request) {
 	if p, ok := principalFrom(r.Context()); ok && len(p.Namespaces) > 0 {
 		v.Nodes = nil
 	}
-	limit := int(queryInt(q, "limit", 100))
-	if limit < 1 || limit > 1000 {
-		limit = 100
+	limit := 100
+	if n := queryInt(q, "limit", 100); n >= 1 && n <= 1000 {
+		limit = int(n)
 	}
 	if len(v.Events) > limit {
 		v.Events = v.Events[:limit]
