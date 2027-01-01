@@ -632,7 +632,7 @@ func (a *Agent) loadAndAttach() error {
 	if err := a.attachEdgeIntel(ifs); err != nil {
 		return err
 	}
-	if err := a.attachCapture(ifs); err != nil {
+	if err := a.attachCapture(); err != nil {
 		return err
 	}
 	if err := a.attachTLSFP(); err != nil {
@@ -892,7 +892,7 @@ var captureMapNames = []string{"capture_spec", "capture_rate", "capture_events"}
 // doc comment and bpf/netra_capture.c's own header comment for why this
 // stays a separate object rather than a branch inside bpf/netra_tc.c: a bug
 // here can never affect a packet's verdict, only whether it gets captured.
-func (a *Agent) attachCapture(ifs []string) error {
+func (a *Agent) attachCapture() error {
 	mode := strings.ToLower(env("NETRA_CAPTURE", "auto")) // auto|off|required
 	if mode == "off" {
 		a.log.Info("packet capture skipped by NETRA_CAPTURE=off")
@@ -919,7 +919,7 @@ func (a *Agent) attachCapture(ifs []string) error {
 	a.captureCollection = coll
 	// With no TC interfaces configured (the default beside a CNI), capture on
 	// the uplinks: these programs only observe.
-	ifs = a.captureInterfaces()
+	ifs := a.captureInterfaces()
 	for _, name := range captureMapNames {
 		if m := coll.Maps[name]; m != nil {
 			p := filepath.Join(a.pinPath, name)
