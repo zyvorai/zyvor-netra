@@ -89,7 +89,7 @@ docs/tutorials/drop-incident-context.md  walkthrough: enable drop context, read 
 docs/tls-fingerprints.md  JA3/JA4 datapath + encrypted DNS; openssl+iperf3 CI smoke
 docs/p0-p5-surfaces.md    P0–P5 observe surface catalog (what / how / UX / APIs)
 docs/p5-surfaces.md       P5 residual boards (JA3 risk, ECH, exfil, lateral, …)
-docs/sales/               buyer guide + PDFs/PPTX + the brochure source (`brochure/`) — also on GitHub Pages /resources
+docs/sales/               buyer guide, pricing-sheet and brochure sources (PDFs/PPTX are in website/static/sales/)
 docs/sales/buyers-guide.md evaluation narrative for buyers (P0–P5 + checklist)
 docs/flow-log.md              queryable 7-day flow history, RED, inferred traces, stacks, kernel notes, pod warnings
 docs/agent-map-reads.md           How the agent reads its BPF maps
@@ -98,7 +98,6 @@ docs/app-categories.md            App / category catalog
 docs/auth-oidc-rbac.md            OIDC login, roles, and a locked-down `/metrics`
 docs/blast-radius.md              Multi-hop blast radius (`internal/insights.BlastRadius`)
 docs/capability-gated-deny.md     Capability-gated socket deny
-docs/research/competitive-sse.md           Cloud SSE / Zero Trust → Netra feature gaps
 docs/compliance.md                Compliance packs
 docs/destination-risk.md          Destination risk scoring
 docs/drop-explain.md              Unified Drop Explain
@@ -133,6 +132,5 @@ docs/tls-plaintext.md             TLS plaintext sampling (OpenSSL uprobes)
 docs/udp-flow-health.md           UDP flow health beyond DNS
 docs/workload-metrics-slo.md      Per-workload metrics, SLOs, and Prometheus Operator objects
 docs/zero-trust.md                Zero Trust suggestions (review-only)
-docs/research/competitive-observability.md  shipped observe versus Hubble-class and eBPF APM peers
 docs/ci.md                     every CI job, the use case it proves, its script and how to run it locally
 ```

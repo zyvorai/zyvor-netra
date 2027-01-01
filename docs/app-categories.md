@@ -19,4 +19,4 @@ MCP tool: `netra_ebpf_app_categories`. Resource: `netra://ebpf/app-categories`.
 
 **UX:** Threat boards → App categories.
 
-See [competitive-quantum.md](research/competitive-quantum.md), [buyers guide](sales/buyers-guide.md).
+See [buyers guide](sales/buyers-guide.md).

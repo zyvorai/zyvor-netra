@@ -7,7 +7,7 @@ deck and brochure in this folder.
 | Asset | Use |
 |---|---|
 | [Product Perspective](Zyvor-Netra-Product-Perspective.pdf) (PPTX too) | Short exec briefing |
-| [Product Brochure](Zyvor-Netra-Product-Brochure.pdf) (DOCX too) | Capability depth + suite placement |
+| [Product Brochure](Zyvor-Netra-Product-Brochure.pdf) | Capability depth + suite placement |
 | This guide | Evaluation narrative + P0–P5 feature map |
 | Technical catalog | [`../p0-p5-surfaces.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/p0-p5-surfaces.md) |
 
@@ -125,11 +125,6 @@ netrad (API · UI · HA) → operators (dashboard, CLI, MCP, ChatOps, SIEM)
 | Exfil | DLP payloads | DLP / sandbox | Fan-out / volume heuristics |
 | Microseg | Workload ZT | Zone policy | Drafts + PacketWolf for durable |
 | Remote users | ZTNA | VPN / SD-WAN | Out of scope |
-
-Internal strategy docs: SSE and NGFW comparisons avoid brand names
-([`../competitive-sse.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/research/competitive-sse.md), [`../competitive-quantum.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/research/competitive-quantum.md)).
-Peer eBPF observability gaps, which do name those products:
-[`../competitive-observability.md`](https://github.com/zyvorai/zyvor-netra/blob/main/docs/research/competitive-observability.md).
 
 ---
 

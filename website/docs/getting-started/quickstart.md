@@ -41,20 +41,20 @@ machine to reach the port-forward.
 The CLI is built from source (releases carry no binaries): `make install`, then
 `export NETRA_API_KEY=...` and `netractl status`.
 
-Open `https://127.0.0.1:30870` (self-signed TLS by default, so expect a browser warning). Sign in as `admin` with the controller API key as the password (`deploy-remote.sh` writes it to `~/.netra/api-key` on the host). The nav bar: **Overview**, **Pods**, **VMs**, **Network Health**, **Path Diagnostics**, **Drop Diagnostics**, **L7 Metadata**, **Surfaces**, **Features**, **Insights**, **Firewall**, **Live flows**, **Policies**, **Audit**.
+Open `https://127.0.0.1:30870` (self-signed TLS by default, so expect a browser warning). Sign in as `admin` with the controller API key as the password (`deploy-remote.sh` writes it to `~/.netra/api-key` on the host). The nav bar: **Overview**, **Pods**, **VMs**, **Health**, **Connect latency**, **Drops**, **HTTP & SNI**, **Threat boards**, **Features**, **Insights**, **Firewall**, **Hubble stream**, **Policies**, **Audit**.
 
 See [netractl CLI](./netractl) for PATH install, `~/.netra/env`, and
 `NETRA_TLS_INSECURE` when talking to a NodePort over a non-loopback address.
 
 | Page | What it's for |
 |---|---|
-| Overview | Agent/datapath health at a glance — Network Health score, L7 metadata, Insights summary |
+| Overview | Agent/datapath health at a glance — health score, L7 metadata, Insights summary |
 | Pods / VMs | Pick a workload for scoped live flows, create/delete `CiliumNetworkPolicy` rules, one-click lock down / unlock |
-| Network Health | TCP/DNS sockops health, anomalies, deterministic health score |
-| L7 Metadata | TLS SNI / HTTP Host observation and leased SNI deny |
+| Health | TCP/DNS sockops health, anomalies, deterministic health score |
+| HTTP & SNI | TLS SNI / HTTP Host observation and leased SNI deny |
 | Insights | Dependency graph, behavior/rate baselines, drift, exposure scoring, review-only policy drafts |
 | Firewall | Every eBPF-enforced rule in one place — deny lists, DDoS shield, NetPol allow/default-deny |
-| Live flows | Hubble stream when Cilium/Hubble is present, plus a 7-day flow history (pod, peer, port, RED, inferred paths). See the repo doc `docs/flow-log.md` |
+| Hubble stream / Flows | Hubble stream when Cilium/Hubble is present, plus a 7-day flow history (pod, peer, port, RED, inferred paths). See the repo doc `docs/flow-log.md` |
 | Policies | Guided `CiliumNetworkPolicy` builder + JSON workbench with preflight receipts |
 | Audit | Bounded control-plane audit feed |
 

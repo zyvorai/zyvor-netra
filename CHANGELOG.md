@@ -900,7 +900,7 @@ Known limitation: each agent reports only the 1000 flow rows with the most packe
   - Destination risk ranking (`GET /api/v1/insights/destination-risk`;
     `docs/destination-risk.md`).
 - **Docs: cloud SSE / Zero Trust → Netra fit map.** Internal
-  [`docs/research/competitive-sse.md`](docs/research/competitive-sse.md) (shadow SaaS, workload
+  `docs/research/competitive-sse.md` (shadow SaaS, workload
   DX scorecard, destination risk — no SWG/ZTNA/DLP clone); linked from
   packetwolf + NGFW competitive docs.
 - **P2 perimeter-NGFW fit surfaces.**
@@ -920,7 +920,7 @@ Known limitation: each agent reports only the 1000 flow rows with the most packe
   - Prevention coverage report (`GET /api/v1/report/prevention`;
     `docs/prevention-report.md`).
 - **Perimeter NGFW fit gaps (P0).** Internal strategy doc
-  [`docs/research/competitive-quantum.md`](docs/research/competitive-quantum.md) (no vendor
+  `docs/research/competitive-quantum.md` (no vendor
   branding) plus three Netra-fit capabilities:
   - **Live threat-intel pipeline** — `PUT/GET/DELETE /api/v1/intel/feed`,
     `GET /api/v1/intel/hits`, leased `POST /api/v1/intel/apply`

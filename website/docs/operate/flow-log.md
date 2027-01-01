@@ -160,7 +160,6 @@ was 1215 with no labels.
 
 ## See also
 
-- [competitive-observability.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/research/competitive-observability.md)
 - [l7-metadata.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/l7-metadata.md)
 - [experience.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/experience.md)
 - [investigation-ux.md](https://github.com/zyvorai/zyvor-netra/blob/main/docs/investigation-ux.md)

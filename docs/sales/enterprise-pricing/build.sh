@@ -13,7 +13,7 @@ for png in "$OUT"/*.png; do
   sips -s format jpeg -s formatOptions 90 "$png" --out "$HERE/$(basename "${png%.png}").jpg" >/dev/null
 done
 
-PDF="$HERE/../Zyvor-Netra-Enterprise-Pricing.pdf"
+PDF="$ROOT/website/static/sales/Zyvor-Netra-Enterprise-Pricing.pdf"
 python3 - "$OUT" "$PDF" <<'PYEOF'
 import glob, sys, fitz
 out, dest = sys.argv[1], sys.argv[2]
@@ -26,5 +26,4 @@ merged.set_metadata({"title": "Netra Enterprise packaging and pricing", "author"
 merged.save(dest, deflate=True, garbage=3)
 print("wrote", dest, merged.page_count, "pages")
 PYEOF
-cp "$PDF" "$ROOT/website/static/sales/Zyvor-Netra-Enterprise-Pricing.pdf"
-echo "sheets: $(command ls "$HERE"/0*.jpg | wc -l) JPEGs written; website copy updated"
+echo "sheets: $(command ls "$HERE"/0*.jpg | wc -l) JPEGs written; PDF written to website/static/sales"
