@@ -204,9 +204,9 @@ func (s *Server) l7RED(w http.ResponseWriter, r *http.Request) {
 		}
 		v.Services = kept
 	}
-	limit := int(queryInt(q, "limit", 200))
-	if limit < 1 || limit > 1000 {
-		limit = 200
+	limit := 200
+	if n := queryInt(q, "limit", 200); n >= 1 && n <= 1000 {
+		limit = int(n)
 	}
 	if len(v.Services) > limit {
 		v.Services = v.Services[:limit]
