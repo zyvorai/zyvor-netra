@@ -1,4 +1,4 @@
-// Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+// Copyright 2027 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 // Package tetragon reads the JSON export file of a Tetragon agent running
 // beside Netra: process exec/exit and file access events. It is read-only (it
