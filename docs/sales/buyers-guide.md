@@ -156,4 +156,4 @@ Same cluster is allowed; do not dual-own long-lived deny. Details:
 - Product site: https://zyvor.dev/netra  
 - Docs / downloads: https://zyvorai.github.io/zyvor-netra/resources  
 
-© 2026 Zyvor · Zyvor Production Licence v2.0
+© 2027 Zyvor · Zyvor Production Licence v2.0
