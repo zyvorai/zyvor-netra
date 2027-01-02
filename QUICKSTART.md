@@ -10,7 +10,7 @@ a kubeconfig; the [README](README.md#quickstart) shows how to install Helm and
 how to point it at K3s.
 
 ```bash
-git clone --branch v0.35.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
+git clone --branch v0.36.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
 helm upgrade --install netra ./helm/netra \
   --namespace netra-system --create-namespace
 kubectl -n netra-system rollout status deploy/netra --timeout=5m
@@ -32,7 +32,7 @@ export NETRA_API_KEY="$(kubectl -n netra-system get secret netra-auth -o jsonpat
 netractl status
 ```
 
-With netractl 0.35.0, run `netractl install` only for the first install: running
+With netractl 0.36.0, run `netractl install` only for the first install: running
 it again replaces the keys.
 
 Open the UI at `https://127.0.0.1:30870` (self-signed TLS by default) and sign in as `admin` with this install's API key as the password (`kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo`). Nav: **Overview**, **Pods**, **VMs**, **Health**, **Connect latency**, **Drops**, **HTTP & SNI**, **Threat boards**, **Features**, **Insights**, **Policies**, **Hubble stream**, **Firewall**, **Audit**.

@@ -28,8 +28,8 @@ make bpf
 Container images:
 
 ```bash
-docker build -t ghcr.io/zyvorai/netra:0.35.0 .
-docker build -f Dockerfile.agent -t ghcr.io/zyvorai/netra-agent:0.35.0 .
+docker build -t ghcr.io/zyvorai/netra:0.36.0 .
+docker build -f Dockerfile.agent -t ghcr.io/zyvorai/netra-agent:0.36.0 .
 ```
 
 Tagged releases publish both images (`linux/amd64` and `linux/arm64`) to `ghcr.io/zyvorai/netra` and
@@ -64,7 +64,7 @@ Install from the release tag, whose chart matches the published images (from
 `main` between releases they can differ):
 
 ```bash
-git clone --branch v0.35.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
+git clone --branch v0.36.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
 helm upgrade --install netra ./helm/netra \
   --namespace netra-system --create-namespace
 ```

@@ -32,7 +32,7 @@ def pause(ms):
 
 
 SCRIPT = [
-    cmd("git clone --branch v0.35.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra"),
+    cmd("git clone --branch v0.36.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra"),
     cmd("helm upgrade --install netra ./helm/netra --namespace netra-system --create-namespace"),
     out('Release "netra" does not exist. Installing it now.', DIM),
     out("NAME: netra"),

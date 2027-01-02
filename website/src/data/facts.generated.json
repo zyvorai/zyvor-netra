@@ -1,7 +1,7 @@
 {
-  "version": "0.35.0",
+  "version": "0.36.0",
   "mcpName": "io.github.zyvorai/netra",
-  "mcpImage": "ghcr.io/zyvorai/netra-mcp:0.35.0",
+  "mcpImage": "ghcr.io/zyvorai/netra-mcp:0.36.0",
   "mcpTools": 235,
   "mcpReadTools": 173,
   "mcpMutatingTools": 62,
