@@ -110,7 +110,7 @@ for node in $(kind get nodes); do docker exec "$node" sh -c 'mountpoint -q /sys/
 ```
 
 ```bash
-git clone --branch v0.35.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
+git clone --branch v0.36.0 https://github.com/zyvorai/zyvor-netra.git && cd zyvor-netra
 helm upgrade --install netra ./helm/netra --namespace netra-system --create-namespace
 kubectl -n netra-system rollout status deploy/netra --timeout=5m
 kubectl -n netra-system port-forward svc/netra 30870:30870
@@ -122,7 +122,7 @@ Open <https://127.0.0.1:30870> and accept the self-signed certificate. Sign in a
 kubectl -n netra-system get secret netra-auth -o jsonpath='{.data.api-key}' | base64 -d; echo
 ```
 
-The clone is the latest release, so the chart and the published images match. The chart generates the keys on the first install and keeps them when you run the command again. If you do change a key with chart 0.35.0, restart the pods so they read it: `kubectl -n netra-system rollout restart deploy/netra daemonset/netra-agent`.
+The clone is the latest release, so the chart and the published images match. The chart generates the keys on the first install and keeps them when you run the command again. If you do change a key with chart 0.36.0, restart the pods so they read it: `kubectl -n netra-system rollout restart deploy/netra daemonset/netra-agent`.
 
 **Headless server.** The port-forward listens on the server's loopback only. Either tunnel to it from your own machine (`ssh -L 30870:127.0.0.1:30870 user@server`, then open the same URL there), or publish a NodePort and open `https://<node-ip>:30870`:
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.36.0 — 2027-01-02
+
+**Upgrade notes:** upgrading restarts the pods once. `GET /api/v1/flows/summary` answers 503 (not 502) with Hubble disabled, and captures with no interface configured now attach to the default-route uplinks. For Gateway API older than 1.4 see the `BackendTLSPolicy` entry below.
+
+**Security:** dependencies and code scanning findings resolved, and installs no longer regenerate or replace your keys.
+
 - fix(health): DNS lookups that fail only because the resolver tries the pod's search suffixes no longer raise `dns-failure`, when the same workload did resolve the name.
 - fix(api): `/api/v1/flows/summary` answers 503 with the reason when Hubble is disabled, not 502.
 - fix(topology): ingress flows were drawn as a pod talking to itself, and flow history, export and drift recorded the pod's own address as the peer. The peer of an ingress row is now its source. Topology edges carry `direction` and, for ingress, `localPort`. History recorded before the upgrade is unchanged, so drift may list ingress peers as new once.
